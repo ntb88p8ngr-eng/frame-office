@@ -43,7 +43,7 @@ func _klick(k: Control) -> void:
 
 ## Klick auf einen beliebigen Schirm, Strahl von schräg oben
 func _klick_auf(s: Schirm, k: Control) -> void:
-	var px := k.get_global_rect().get_center() / Vector2(s.ansicht.size)
+	var px := k.get_global_rect().get_center() / Vector2(s.masse if s.masse.x > 0 else s.ansicht.size)
 	var q: Transform3D = s._quad.global_transform
 	var ziel := q * Vector3((px.x - 0.5) * s.mass.x, (0.5 - px.y) * s.mass.y, 0)
 	var von := ziel + q.basis.z.normalized() * 0.5

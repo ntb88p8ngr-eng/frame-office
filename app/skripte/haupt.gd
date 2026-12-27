@@ -16,10 +16,12 @@ var _gehalten := {}
 var einrichtung: Einrichtung
 var _farbton := 0.0
 var lebendig: Lebendig
+var scharf: Scharf
 
 
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF     # nur fliegende Dinge werden geglättet
+	Schirm.faktor = Einst.hole("schirm_schaerfe")
 	welt = Welt.new()
 	add_child(welt)
 	monitor = Schirm.new(Vector2i(1920, 1080), Vector2(1.7, 0.956))
@@ -56,6 +58,8 @@ func _ready() -> void:
 	lebendig = Lebendig.new()
 	add_child(lebendig)
 	_lebendig()
+	scharf = Scharf.new(spieler)
+	add_child(scharf)
 	_schirme_sammeln()
 	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
@@ -209,6 +213,10 @@ func _anwenden(n: String) -> void:
 			wand.visible = Einst.hole(n) == "pc"
 		"boden_spiegel", "leistung", "randschaerfe":
 			leistung.neu_einstellen()
+		"schirm_schaerfe":
+			Schirm.faktor = Einst.hole(n)
+			for s: Schirm in find_children("*", "Schirm", true, false):
+				s.schaerfen()
 		"drehschritt":
 			spieler.drehschritt = Einst.hole(n)
 		"tempo":

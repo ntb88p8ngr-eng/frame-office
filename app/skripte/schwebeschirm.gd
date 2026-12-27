@@ -44,6 +44,7 @@ func _ready() -> void:
 	_quad.material_override = material
 	_quad.visible = false                 # erst mit dem ersten Bild zeigen
 	quelle.neues_bild.connect(_mass_pruefen)
+	quelle.neues_bild.connect(func() -> void: neu_gezeichnet = true)
 	quelle.getrennt.connect(func(_t: String) -> void: schliessen())
 	_leiste_bauen()
 	formen()
@@ -98,6 +99,12 @@ func formen() -> void:
 		leiste.groesse(k)
 		leiste.position = Vector3(0, -mass.y / 2 - 0.065 * k - 0.02, 0.03)
 		leiste.rotation.x = deg_to_rad(-18)
+
+
+func ebenenmass() -> Dictionary:
+	if not _quad.visible or not quelle.textur:
+		return {}
+	return {"textur": quelle.textur, "mass": mass, "lage": _quad.global_transform, "radius": _radius(), "bgr": 1.0, "hell": helligkeit}
 
 
 ## Treffer auf der gewölbten Fläche: jedes Teilstück einzeln

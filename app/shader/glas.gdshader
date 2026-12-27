@@ -28,7 +28,8 @@ void fragment() {
 	vec3 t = max((kasten_max - ort) / r, (kasten_min - ort) / r);
 	vec3 d = normalize(ort + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
 	vec2 uv = richtung_uv(d);
-	vec3 bild = textureLod(spiegel_a, uv, 0.5).rgb * max(warm_staerke * schalter.x, 0.08) + textureLod(spiegel_b, uv, 0.5).rgb * akzent_licht * schalter.y;
+	float lod = max(2.0, ruhige_stufe(dFdx(d), dFdy(d), textureSize(spiegel_a, 0).x) + 1.0);
+	vec3 bild = textureLod(spiegel_a, uv, lod).rgb * max(warm_staerke * schalter.x, 0.08) + textureLod(spiegel_b, uv, lod).rgb * akzent_licht * schalter.y;
 	float f = glanz + (0.8 - glanz) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-	ALBEDO = tonwert(bild * f);
+	ALBEDO = tonwert(min(bild, vec3(4.0)) * f);
 }

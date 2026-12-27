@@ -38,7 +38,8 @@ void fragment() {
 	vec3 t = max((kasten_max - o) / r, (kasten_min - o) / r);
 	vec3 d = normalize(o + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
 	vec2 uv = richtung_uv(d);
-	vec3 bild = textureLod(spiegel_a, uv, 1.0).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.0).rgb * akzent;
+	float stufe = max(2.0, ruhige_stufe(dFdx(d), dFdy(d), textureSize(spiegel_a, 0).x) + 1.0);
+	vec3 bild = textureLod(spiegel_a, uv, stufe).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, stufe).rgb * akzent;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float rand = pow(1.0 - nv, 3.0);
 	float f = 0.035 + 0.65 * pow(1.0 - nv, 5.0);

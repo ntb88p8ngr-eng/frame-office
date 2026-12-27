@@ -50,6 +50,8 @@ void fragment() {
 	vec3 n = normalize(norm);
 	float f = 0.05 + 0.6 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
 	vec2 uv = richtung_uv(reflect(-v, n));
-	vec3 bild = textureLod(spiegel_a, uv, 1.0).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.0).rgb * akzent;
+	vec3 dr = reflect(-v, n);
+	float stufe = max(2.0, ruhige_stufe(dFdx(dr), dFdy(dr), textureSize(spiegel_a, 0).x) + 1.0);
+	vec3 bild = textureLod(spiegel_a, uv, stufe).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, stufe).rgb * akzent;
 	ALBEDO = tonwert(mix(aus, mix(fluid, wachs, k), an) + min(bild, vec3(6.0)) * f + hervor * f);
 }

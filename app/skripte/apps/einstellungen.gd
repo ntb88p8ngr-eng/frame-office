@@ -27,6 +27,10 @@ func bauen() -> void:
 		["Anzahl der Monitore", _wahl(["1", "2", "3", "4", "5", "6"], "studio_anzahl", [1, 2, 3, 4, 5, 6])],
 		["Größe", _zoll_regler, _zoll],
 	])
+	_gruppe("Schärfe der Bildschirme", [
+		["Auflösung", _wahl(["Full HD", "1440p", "4K"], "schirm_schaerfe", [1.0, 1.3333, 2.0])],
+		["Direkt auf die Linsen (Versuch, am schärfsten)", UI.schalter(Einst.hole("schirm_ebenen"), func(w: bool) -> void: Einst.setze("schirm_ebenen", w))],
+	])
 	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
 	_gruppe("Geräusche", [
 		["Dinge und Schalter", UI.regler(0, 1, Einst.hole("effekte"), func(w: float) -> void: Einst.setze("effekte", w))],

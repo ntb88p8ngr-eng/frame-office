@@ -58,11 +58,12 @@ void fragment() {
 	vec3 o = (nach_lokal * vec4(ort, 1.0)).xyz;
 	vec3 t = max((kasten_max - o) / r, (kasten_min - o) / r);
 	vec3 d = normalize(o + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
-	float knick = min(length(fwidth(norm)) * 0.6, 0.6);
+	float knick = min(length(fwidth(norm)) * 1.0, 0.7);
 	float rau = clamp(UV.x + knick, 0.03, 1.0);
 	vec2 uv = richtung_uv(d);
-	vec3 bild = textureLod(spiegel_a, uv, rau * 6.5).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, rau * 6.5).rgb * akzent;
-	bild = min(bild, vec3(mix(9.0, 0.6, smoothstep(0.08, 0.36, rau)))) + zusatz * (1.0 - rau) * 0.25;
+	float lod = max(max(rau * 6.5, 1.5), ruhige_stufe(dFdx(d), dFdy(d), textureSize(spiegel_a, 0).x) + 1.0);
+	vec3 bild = textureLod(spiegel_a, uv, lod).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, lod).rgb * akzent;
+	bild = min(bild, vec3(mix(3.0, 0.6, smoothstep(0.08, 0.36, rau)))) + zusatz * (1.0 - rau) * 0.25;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float f = 0.045 + (max(1.0 - rau, 0.045) - 0.045) * pow(1.0 - nv, 5.0) * (1.0 - knick);
 	vec3 matt = grund * licht + bild * f;

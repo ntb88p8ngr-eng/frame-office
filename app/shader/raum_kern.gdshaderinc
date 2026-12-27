@@ -55,7 +55,7 @@ void fragment() {
 	}
 	vec3 warm = vec3(warm_staerke * schalter.x);
 	vec3 akzent = akzent_licht * schalter.y;
-	vec3 licht = texture(licht_a, UV2, -1.5).rgb * warm + texture(licht_b, UV2, -1.5).rgb * akzent + texture(licht_c, UV2, -1.0).rgb;
+	vec3 licht = texture(licht_a, UV2, -0.5).rgb * warm + texture(licht_b, UV2, -0.5).rgb * akzent + texture(licht_c, UV2, -0.5).rgb;
 	warm = max(warm, vec3(0.10));         // Spiegelungen der Stadt bleiben auch ohne Lampen
 
 	vec3 r = reflect(-v, n);
@@ -64,13 +64,13 @@ void fragment() {
 	float weg = min(min(t.x, t.y), t.z);
 	vec3 d = normalize(p + r * max(weg, 0.0) - kasten_ort);
 	// Wo die Fläche innerhalb eines Pixels umknickt (Fasen), rauer rechnen: verhindert Glitzern in VR
-	float knick = min(length(fwidth(norm)) * 0.9, 0.7);
-	float rau = clamp(rauheit + knick + (st - 0.5) * struktur_kraft * 0.3, 0.02, 1.0);
-	float lod = rau * 6.5;
+	float knick = min(length(fwidth(norm)) * 1.2, 0.8);
+	float rau = clamp(rauheit + knick + (st - 0.5) * struktur_kraft * 0.08, 0.02, 1.0);
+	float lod = max(max(rau * 6.5, 1.5), ruhige_stufe(dFdx(d), dFdy(d), textureSize(spiegel_a, 0).x) + 1.0);
 	vec2 uv = richtung_uv(d);
 	vec3 bild = textureLod(spiegel_a, uv, lod).rgb * warm + textureLod(spiegel_b, uv, lod).rgb * akzent;
 	// Auf rauen Flächen dürfen einzelne Lampen nicht als helle Punkte aufblitzen
-	bild *= min(1.0, mix(12.0, 0.6, smoothstep(0.08, 0.36, rau)) / max(max(bild.r, bild.g), max(bild.b, 0.001)));
+	bild *= min(1.0, mix(3.0, 0.6, smoothstep(0.08, 0.36, rau)) / max(max(bild.r, bild.g), max(bild.b, 0.001)));
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float f = glanz + (max(1.0 - rau, glanz) - glanz) * pow(1.0 - nv, 5.0) * (1.0 - knick);
 	float nah = clamp(dot(licht, vec3(0.6)) * 4.0 + 0.25, 0.0, 1.0);

@@ -3,7 +3,7 @@ extends Node
 
 signal schweben_gewuenscht(fenster: Dictionary, programm: Dictionary)
 
-const GROESSE := Vector2i(1600, 900)
+const GROESSE := Vector2i(1920, 1080)
 
 var _liste: Array[Dictionary] = []
 var _bilder := {}

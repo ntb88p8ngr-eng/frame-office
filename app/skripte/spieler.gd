@@ -29,12 +29,14 @@ var _tunnel: MeshInstance3D      ## engeres Sichtfeld beim Laufen
 var _tunnel_soll := 0.0
 var _unterwegs := false
 var menue_tafel: HandMenue
+var ursprung: Node3D             ## Nullpunkt der Brille im Raum
 var stick_belegt: Array[bool] = [false, false]   ## Flipper oder Spielautomat benutzt gerade diesen Stick
 
 
 func _ready() -> void:
 	_wurzel = XROrigin3D.new()
 	add_child(_wurzel)
+	ursprung = _wurzel
 	var xr := XRServer.find_interface("OpenXR")
 	if xr and not OS.get_cmdline_user_args().has("--flach") and (xr.is_initialized() or xr.initialize()):
 		vr = true

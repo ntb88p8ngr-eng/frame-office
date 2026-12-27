@@ -18,6 +18,10 @@ var kamera := Callable()        ## liefert die Kamera, um Zeichnen außerhalb de
 var geschwister: Array[Schirm] = []
 var gezeichnet := 0
 static var grenze := 60.0      ## Obergrenze aus der Leistungsregelung
+static var faktor := 1.3333    ## Bildpunkte je Punkt der Oberfläche; mehr ist schärfer
+var neu_gezeichnet := true     ## für die scharfe Ebene: Inhalt hat sich geändert
+var masse := Vector2i.ZERO     ## Größe der Oberfläche, unabhängig von der Schärfe
+var _ebene_an := false
 var _eigen := false
 var _seit := 0.0
 var _aktiv_bis := 0
@@ -31,7 +35,10 @@ func _init(pixel := Vector2i(1920, 1080), mass_ := Vector2(1.7, 0.956), geteilt:
 		ansicht = geteilt
 	else:
 		ansicht = SubViewport.new()
-		ansicht.size = pixel
+		masse = pixel
+		ansicht.size = Vector2i((Vector2(pixel) * faktor).round())
+		ansicht.size_2d_override = pixel
+		ansicht.size_2d_override_stretch = true
 		ansicht.disable_3d = true
 		ansicht.gui_embed_subwindows = true
 		ansicht.handle_input_locally = false
@@ -73,7 +80,30 @@ func _process(dt: float) -> void:
 func zeichnen() -> void:
 	_seit = 0
 	gezeichnet += 1
+	neu_gezeichnet = true
+	for s in geschwister:
+		s.neu_gezeichnet = true
 	ansicht.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Schärfe der Oberfläche ändern: gleiche Aufteilung, mehr Bildpunkte
+func schaerfen() -> void:
+	if _eigen and masse.x > 0:
+		ansicht.size = Vector2i((Vector2(masse) * faktor).round())
+		zeichnen()
+
+
+## Beschreibt die Fläche für Scharf. Leer, wenn sie sich nicht als Ebene eignet.
+func ebenenmass() -> Dictionary:
+	return {"textur": ansicht.get_texture(), "mass": mass, "lage": _quad.global_transform, "radius": INF, "bgr": 0.0, "hell": helligkeit}
+
+
+## Als Ebene zeigt die Brille das Bild selbst, die Fläche im Raum bleibt leer
+func als_ebene(an: bool) -> void:
+	_ebene_an = an
+	_quad.transparency = 0.0
+	_quad.layers = 0 if an else 1
+	neu_gezeichnet = true
 
 
 func wecken(ms := 1200) -> void:
@@ -134,7 +164,7 @@ func finger(spitze: Vector3) -> Dictionary:
 
 
 func _pixel(p: Vector3) -> Vector2:
-	return Vector2(p.x / mass.x + 0.5, 0.5 - p.y / mass.y) * Vector2(ansicht.size)
+	return Vector2(p.x / mass.x + 0.5, 0.5 - p.y / mass.y) * Vector2(ansicht.size_2d_override if ansicht.size_2d_override_stretch else ansicht.size)
 
 
 func zeigen(pixel: Vector2) -> void:
