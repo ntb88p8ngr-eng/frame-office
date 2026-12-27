@@ -110,33 +110,82 @@ func eigene_umgebung() -> bool:
 	return Einst.hole("programme_eigen") and OS.execute("sh", ["-c", "command -v gamescope"]) == 0
 
 
-## Startet ein Programm und wartet auf sein Fenster. Leer, wenn keines erscheint.
-## In einer eigenen unsichtbaren Sitzung bekommt es Eingaben, ohne SteamOS zu stören.
+## Protokoll des letzten Starts, damit sich Fehler finden lassen
+static func protokoll() -> String:
+	return ProjectSettings.globalize_path("user://programmstart.log")
+
+
+static func letzte_zeilen(n := 14) -> String:
+	var z := FileAccess.get_file_as_string(protokoll()).strip_edges().split("\n")
+	return "\n".join(z.slice(-n))
+
+
+## Umgebung für fremde Programme: nichts von Steam, und immer X11. Über Wayland landet das Fenster
+## sonst in einem anderen Bildschirm, den die Spiegelung nicht sieht.
+const UMGEBUNG := "unset LD_PRELOAD LD_LIBRARY_PATH WAYLAND_DISPLAY GAMESCOPE_WAYLAND_DISPLAY SDL_VIDEO_DRIVER SDL_GAMECONTROLLERCONFIG STEAM_RUNTIME STEAM_RUNTIME_LIBRARY_PATH XR_RUNTIME_JSON; \
+[ -n \"$SYSTEM_PATH\" ] && export PATH=\"$SYSTEM_PATH\"; \
+export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 CLUTTER_BACKEND=x11 MOZ_ENABLE_WAYLAND=0 ELECTRON_OZONE_PLATFORM_HINT=x11 OZONE_PLATFORM=x11; "
+
+
+## Flatpak-Programme bekommen X11 ausdrücklich, sonst wählen sie Wayland
+static func fuer_x11(befehl: String) -> String:
+	var r := RegEx.create_from_string("^(\\S*/)?flatpak\\s+run\\s")
+	var m := r.search(befehl)
+	if m == null:
+		return befehl
+	return m.get_string() + "--nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 --env=QT_QPA_PLATFORM=xcb --env=MOZ_ENABLE_WAYLAND=0 --env=ELECTRON_OZONE_PLATFORM_HINT=x11 " + befehl.substr(m.get_end())
+
+
+## Startet ein Programm und wartet auf sein Fenster. Leer, wenn keines erscheint; der Grund steht dann in "fehler".
+## In einer eigenen unsichtbaren Sitzung bekommt es Eingaben, ohne SteamOS zu stören. Klappt das nicht, startet es normal.
+var fehler := ""
+var schritt := ""                 ## was gerade passiert, für die Anzeige
+var _abgebrochen := false
+
+
+func abbrechen() -> void:
+	_abgebrochen = true
+
+
 func starten(e: Dictionary, zusatz := "") -> Dictionary:
+	fehler = ""
+	_abgebrochen = false
+	var f := FileAccess.open(protokoll(), FileAccess.WRITE)
+	if f:
+		f.close()
 	if eigene_umgebung():
-		var f := await _starten(e, zusatz, true)
-		if f:
-			return f
-	return await _starten(e, zusatz, false)
+		schritt = "Eigene Umgebung"
+		var a := await _starten(e, zusatz, true)
+		if a or _abgebrochen:
+			return a
+	schritt = "Direkter Start"
+	var b := await _starten(e, zusatz, false)
+	if b.is_empty() and not _abgebrochen:
+		fehler = letzte_zeilen()
+	return b
 
 
 func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 	var vorher := {}
 	for f in await Fenster.liste():
 		vorher[f.display + f.id] = true
-	var befehl: String = e.befehl + ((" " + _q(zusatz)) if zusatz else "")
+	var befehl: String = fuer_x11(e.befehl) + ((" " + _q(zusatz)) if zusatz else "")
 	if e.get("terminal", false):
-		befehl = "sh -c 'for t in konsole xterm; do command -v $t >/dev/null && exec $t -e \"$0\"; done' " + _q(befehl)
-	var vor := "cd \"$HOME\"; unset LD_PRELOAD; "
+		befehl = "for t in konsole xterm; do command -v $t >/dev/null && exec $t -e sh -c %s; done" % _q(befehl)
+	var log := _q(protokoll())
+	var kern := "cd \"$HOME\"; " + UMGEBUNG
 	if eigen:
-		vor += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- " % [GROESSE.x, GROESSE.y, GROESSE.x, GROESSE.y]
+		# Manche Starter geben sofort zurück, ihr Fenster kommt später: die Umgebung bleibt dann noch offen
+		kern += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- sh -c %s" % [GROESSE.x, GROESSE.y, GROESSE.x, GROESSE.y,
+			_q("a=$(date +%%s); %s; [ $(($(date +%%s)-a)) -lt 8 ] && sleep 3600" % befehl)]
 	else:
-		vor += "exec "
-	var pid := OS.create_process("/bin/sh", ["-c", vor + befehl])
+		kern += befehl
+	var pid := OS.create_process("/bin/sh", ["-c", "{ echo '== %s: %s'; %s; } >>%s 2>&1" % ["eigene Umgebung" if eigen else "direkt", befehl.replace("'", ""), kern, log]])
 	if pid <= 0:
 		return {}
-	var ende := Time.get_ticks_msec() + 30000
-	while Time.get_ticks_msec() < ende:
+	var beginn := Time.get_ticks_msec()
+	var frist := 40000 if eigen else 25000
+	while Time.get_ticks_msec() - beginn < frist and not _abgebrochen:
 		await get_tree().create_timer(0.5).timeout
 		var bestes := {}
 		for f in await Fenster.liste():
@@ -147,7 +196,10 @@ func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 			bestes["programm"] = e.name
 			return bestes
 		if eigen and not OS.is_process_running(pid):
-			return {}
+			return {}                        # gamescope wollte nicht
+	if eigen or _abgebrochen:
+		OS.execute("pkill", ["-TERM", "-P", str(pid)])
+		OS.kill(pid)
 	return {}
 
 

@@ -6,7 +6,7 @@ signal geaendert(name_: String)
 const DATEI := "user://einstellungen.cfg"
 const STANDARD := {
 	"akzent": Color(1.0, 0.33, 0.07), "akzent_kraft": 1.0, "warm_kraft": 1.0, "farbwechsel": false,
-	"monitor_groesse": 1.0, "monitor_abstand": 0.0, "wand_an": true, "spiegelung": true, "helligkeit": 1.0,
+	"monitor_groesse": 1.0, "monitor_abstand": 0.0, "wand_an": true, "boden_spiegel": false, "kopfhoehe": 0.0, "moonlight_pc": "", "moonlight_start": false, "helligkeit": 1.0,
 	"drehschritt": 30.0, "tempo": 2.0, "lautstaerke": 0.8, "hintergrund": 0, "wetter_ort": {}, "auto_update": true,
 	"eingaben": true, "bildrate": 60, "zeichnung": 0, "rekord_schlange": 0,
 	"studio_anzahl": 3, "studio_zoll": 34.0, "studio_apps": ["", "", "", "", "", ""],

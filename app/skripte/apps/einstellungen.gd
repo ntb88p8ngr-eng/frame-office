@@ -5,6 +5,7 @@ var _update: Label
 var _such: Button
 var _messung: Label
 var _zoll: Label
+var _hoehe: Label
 var _zoll_regler: HSlider
 var _waehler: Array[Callable] = []
 
@@ -27,10 +28,14 @@ func bauen() -> void:
 		["Größe", _zoll_regler, _zoll],
 	])
 	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
+	_hoehe = UI.text("", 28, 520, UI.LEISE)
+	_hoehe.custom_minimum_size.x = 150
 	_gruppe("Bewegung", [
 		["Drehen in Schritten von", _wahl(["15°", "30°", "45°", "90°"], "drehschritt", [15.0, 30.0, 45.0, 90.0])],
 		["Linker Stick", _wahl(["Laufen", "Teleport"], "stick_links", ["laufen", "teleport"])],
 		["Rechter Stick nach vorn", _wahl(["Teleport", "Nur drehen"], "stick_rechts", ["teleport", "drehen"])],
+		["Augenhöhe", UI.regler(-0.8, 1.2, Einst.hole("kopfhoehe"), func(w: float) -> void: Einst.setze("kopfhoehe", w)), _hoehe],
+		["Augenhöhe schnell setzen", UI.knopf("Sitzend 1,20 m", func() -> void: _auf_hoehe(1.20)), UI.knopf("Stehend 1,70 m", func() -> void: _auf_hoehe(1.70)), UI.knopf("Echt", func() -> void: Einst.setze("kopfhoehe", 0.0))],
 		["Im Sitzen spielen: beim Gehen auf Stehhöhe", UI.schalter(Einst.hole("stehhoehe"), func(w: bool) -> void: Einst.setze("stehhoehe", w))],
 		["Sichtfeld beim Laufen verengen", UI.schalter(Einst.hole("blende"), func(w: bool) -> void: Einst.setze("blende", w))],
 		["Lauftempo", UI.regler(0.8, 4, Einst.hole("tempo"), func(w: float) -> void: Einst.setze("tempo", w))],
@@ -52,7 +57,7 @@ func bauen() -> void:
 	_messung = UI.text("Messe …", 27, 480, UI.LEISE)
 	_gruppe("Leistung", [
 		["Qualität", _wahl(["Automatisch", "Schön", "Ausgewogen", "Schnell"], "leistung", [0, 1, 2, 3])],
-		["Spiegelnder Boden", UI.schalter(Einst.hole("spiegelung"), func(w: bool) -> void: Einst.setze("spiegelung", w))],
+		["Boden wie ein Spiegel", UI.schalter(Einst.hole("boden_spiegel"), func(w: bool) -> void: Einst.setze("boden_spiegel", w))],
 		["Bildrand gröber zeichnen (Versuch)", UI.schalter(Einst.hole("randschaerfe"), func(w: bool) -> void: Einst.setze("randschaerfe", w))],
 		["", _messung],
 	])
@@ -77,10 +82,15 @@ func bauen() -> void:
 
 ## Übernimmt Werte, die anderswo geändert wurden (Bedienfeld, anderer Monitor)
 func _abgleichen(_n: String) -> void:
+	_hoehe.text = "%s cm" % ("%+d" % roundi(float(Einst.hole("kopfhoehe")) * 100))
 	_zoll.text = "%d Zoll" % roundi(Einst.hole("studio_zoll"))
 	_zoll_regler.set_value_no_signal(Einst.hole("studio_zoll"))
 	for w: Callable in _waehler:
 		w.call()
+
+
+func _auf_hoehe(h: float) -> void:
+	(get_tree().current_scene.get("spieler") as Spieler).auf_hoehe(h)
 
 
 func _status(t: String, bereit: bool) -> void:

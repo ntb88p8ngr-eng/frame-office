@@ -7,6 +7,7 @@ signal heim
 
 var _gitter: GridContainer
 var _spieler: Spieler
+var _hoehe: Label
 
 
 func _init(s: Spieler = null) -> void:
@@ -28,12 +29,31 @@ func _ready() -> void:
 	z.add_child(UI.dehnen(UI.text("Wohin?", 44, 700)))
 	z.add_child(UI.knopf("Schließen", func() -> void: visible = false, false, 30))
 	v.add_child(z)
+	var h := UI.zeile(14)
+	_hoehe = UI.text("", 32, 600)
+	_hoehe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(_hoehe)
+	for k: Array in [["−", -0.05], ["+", 0.05]]:
+		var b := UI.knopf(k[0], func() -> void:
+			_spieler.hoeher(k[1])
+			_hoehe_zeigen(), false, 44)
+		b.custom_minimum_size = Vector2(110, 84)
+		h.add_child(b)
+	h.add_child(UI.knopf("Zurück auf 0", func() -> void:
+		Einst.setze("kopfhoehe", 0.0)
+		_hoehe_zeigen(), false, 28))
+	v.add_child(h)
 	_gitter = GridContainer.new()
 	_gitter.columns = 2
 	_gitter.add_theme_constant_override("h_separation", 16)
 	_gitter.add_theme_constant_override("v_separation", 16)
 	v.add_child(UI.rolle(_gitter))
 	visible = false
+
+
+func _hoehe_zeigen() -> void:
+	_hoehe.text = "Augenhöhe %s m" % ("%.2f" % _spieler.augenhoehe()).replace(".", ",")
+	wecken()
 
 
 func umschalten(hand: Node3D) -> void:
@@ -48,6 +68,7 @@ func umschalten(hand: Node3D) -> void:
 		b.custom_minimum_size = Vector2(404, 92)
 		_gitter.add_child(b)
 	visible = true
+	_hoehe_zeigen()
 	var k := _spieler.kamera
 	var vor := -k.global_basis.z
 	vor.y = 0

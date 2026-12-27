@@ -17,20 +17,15 @@ void vertex() {
 
 void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
-	float st = texture(struktur, ort.xz * 0.28).r;
-	float fein = texture(struktur, ort.zx * 1.3).r;
-	vec3 farbe = vec3(0.060, 0.063, 0.072) * (0.55 + st * 0.9) * (0.85 + fein * 0.3);
+	// Epoxidharz: gegossen, ohne Fugen, mit weicher Wolkung und feinen Chips
+	float wolke = texture(struktur, ort.xz * 0.045).r * 0.6 + texture(struktur, ort.zx * 0.13 + 0.37).r * 0.4;
+	float chips = texture(struktur, ort.xz * 2.3).r;
+	vec3 farbe = mix(vec3(0.150, 0.158, 0.172), vec3(0.215, 0.222, 0.236), smoothstep(0.25, 0.75, wolke));
+	farbe *= 0.94 + 0.12 * chips;
 	vec3 licht = texture(licht_a, UV2, -1.5).rgb * warm_staerke + texture(licht_b, UV2, -1.5).rgb * akzent_licht;
-	// Fugen alle 1,2 m
-	vec2 g = abs(fract(ort.xz / 1.2 + 0.5) - 0.5) * 1.2;
-	vec2 b = fwidth(ort.xz);
-	vec2 k = smoothstep(vec2(0.0025) + b, vec2(0.0025), g) * clamp(0.005 / max(b, vec2(0.0001)), 0.0, 1.0);
-	float fuge = max(k.x, k.y);
 	float nv = clamp(v.y, 0.0, 1.0);
-	float f = 0.16 + 0.70 * pow(1.0 - nv, 3.0);
-	f *= mix(0.72, 1.08, smoothstep(0.25, 0.75, st * 0.7 + fein * 0.3));
-	f = clamp(f * (1.0 - 0.8 * fuge), 0.0, 0.93);
-	vec3 matt = tonwert(farbe * licht * (1.0 - 0.6 * fuge));
+	float f = 0.030 + 0.26 * pow(1.0 - nv, 4.0);
+	vec3 matt = tonwert(farbe * licht);
 	if (planar > 0.5) {
 		// darunter liegt der gespiegelte Raum
 		ALBEDO = matt;
@@ -40,8 +35,8 @@ void fragment() {
 		vec3 t = max((vec3(9.4, 3.4, 6.0) - ort) / r, (vec3(-5.0, 0.0, -6.0) - ort) / r);
 		vec3 d = normalize(ort + r * max(min(min(t.x, t.y), t.z), 0.0) - vec3(0.2, 1.45, 0.0));
 		vec2 uv = richtung_uv(d);
-		vec3 bild = textureLod(spiegel_a, uv, 1.5).rgb * warm_staerke + textureLod(spiegel_b, uv, 1.5).rgb * akzent_licht;
-		ALBEDO = mix(matt, tonwert(bild), f);
+		vec3 bild = textureLod(spiegel_a, uv, 4.0).rgb * warm_staerke + textureLod(spiegel_b, uv, 4.0).rgb * akzent_licht;
+		ALBEDO = tonwert(farbe * licht + min(bild, vec3(2.5)) * f);
 		ALPHA = 1.0;
 	}
 }

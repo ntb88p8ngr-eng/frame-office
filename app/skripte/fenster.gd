@@ -25,7 +25,7 @@ func verfuegbar() -> bool:
 ## Fragt die offenen Fenster ab, ohne die Darstellung anzuhalten.
 func liste() -> Array[Dictionary]:
 	var aus := []
-	var id := WorkerThreadPool.add_task(func() -> void: OS.execute(helfer(), ["liste"], aus))
+	var id := WorkerThreadPool.add_task(func() -> void: OS.execute("timeout", ["6", helfer(), "liste"], aus))
 	while not WorkerThreadPool.is_task_completed(id):
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(id)
@@ -40,7 +40,7 @@ func liste() -> Array[Dictionary]:
 
 func ist_stream(e: Dictionary) -> bool:
 	var s := (String(e.klasse) + " " + String(e.titel)).to_lower()
-	return "streaming_client" in s or "steam link" in s or "steamlink" in s
+	return "streaming_client" in s or "steam link" in s or "steamlink" in s or "moonlight" in s
 
 
 ## Obergrenze aus der Leistungsregelung
