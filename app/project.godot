@@ -37,7 +37,10 @@ theme/default_font_multichannel_signed_distance_field=false
 
 [physics]
 
-common/physics_ticks_per_second=10
+common/physics_ticks_per_second=72
+common/max_physics_steps_per_frame=6
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 

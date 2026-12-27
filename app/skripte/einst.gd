@@ -12,6 +12,7 @@ const STANDARD := {
 	"studio_anzahl": 3, "studio_zoll": 34.0, "studio_apps": ["", "", "", "", "", ""],
 	"programme": [], "programme_eigen": true, "stick_links": "laufen", "stick_rechts": "teleport", "blende": true, "stehhoehe": true,
 	"claude_modell": "", "claude_zugriff": true,
+	"effekte": 0.8, "umgebung": 0.5, "schritte": true, "flipper_ton": 0.9, "flipper_liste": [], "rekord_boxsack": 0, "rekord_papier": 0.0,
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
 }
 

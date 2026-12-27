@@ -14,9 +14,11 @@ var studio: Studio
 var schwebende: Array[SchwebeSchirm] = []
 var _gehalten := {}
 var _farbton := 0.0
+var lebendig: Lebendig
 
 
 func _ready() -> void:
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF     # nur fliegende Dinge werden geglättet
 	welt = Welt.new()
 	add_child(welt)
 	monitor = Schirm.new(Vector2i(1920, 1080), Vector2(1.7, 0.956))
@@ -47,6 +49,9 @@ func _ready() -> void:
 	add_child(studio)
 	Programme.schweben_gewuenscht.connect(schweben)
 	spieler.greifen.connect(_greifen)
+	lebendig = Lebendig.new()
+	add_child(lebendig)
+	_lebendig()
 	_schirme_sammeln()
 	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
@@ -79,7 +84,16 @@ func _schirme_sammeln() -> void:
 	for s in schwebende:
 		l.append(s)
 		l.append(s.leiste)
+	if lebendig:
+		l.append_array(lebendig.schirme())
 	spieler.schirme = l
+
+
+## Bewegliche Dinge. Solange der Flügel fehlt, nur das Chefbüro.
+func _lebendig() -> void:
+	var l: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fluegel.json"))
+	Kollision.aus(welt.get_node("Buero"), Kollision.WELT, Lebendig.LUECKEN)
+	lebendig.aufbauen(self, {"flipper": l.flipper, "schalter_chef": l.schalter_chef})
 
 
 ## Zeigt ein Linux-Fenster frei im Raum
