@@ -234,6 +234,7 @@ func _lauf() -> void:
 	_haupt.spieler.setzen("chef")
 
 	await _claude()
+	await load("res://skripte/pruefung_team.gd").new().lauf(self)
 	await _programme()
 	await _teleport()
 
