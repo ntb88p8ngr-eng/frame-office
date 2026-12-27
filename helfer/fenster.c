@@ -2,6 +2,8 @@
  *
  *   fenster liste
  *       je Zeile: display \t id \t breite \t hoehe \t klasse \t titel
+ *   fenster uebersicht
+ *       je Bildschirm eine Zeile für die Fehlersuche
  *   fenster spiegeln DISPLAY ID PFAD FPS
  *       schreibt Bilder nach PFAD.0 .. PFAD.2 (BGRX) und Angaben nach PFAD.kopf
  *       liest Eingaben von stdin:  m x y | d taste | u taste | k keysym 0/1 | r bilder_pro_s
@@ -104,12 +106,14 @@ static void titel(Display *d, Window w, char *aus, size_t n)
 	sauber(aus);
 }
 
+static int kleinste_b = 300, kleinste_h = 200;   /* mit "alles" auch kleine und namenlose Fenster */
+
 static int ausgeben(Display *d, const char *dn, Window w)
 {
 	XWindowAttributes a;
 	fehler = 0;
 	if (!p_XGetWindowAttributes(d, w, &a) || fehler || a.map_state != IsViewable || a.class != InputOutput) return 0;
-	if (a.width < 300 || a.height < 200) return 0;
+	if (a.width < kleinste_b || a.height < kleinste_h) return 0;
 	char t[512], k[256] = "";
 	XClassHint h = {0};
 	titel(d, w, t, sizeof t);
@@ -119,7 +123,10 @@ static int ausgeben(Display *d, const char *dn, Window w)
 		if (h.res_name) p_XFree(h.res_name);
 	}
 	sauber(k);
-	if (!t[0] && !k[0]) return 0;
+	if (!t[0] && !k[0]) {
+		if (kleinste_b > 100) return 0;
+		snprintf(t, sizeof t, "Fenster");
+	}
 	printf("%s\t0x%lx\t%d\t%d\t%s\t%s\n", dn, w, a.width, a.height, k, t);
 	return 1;
 }
@@ -135,7 +142,24 @@ static void baum(Display *d, const char *dn, Window w, int tiefe)
 	if (k) p_XFree(k);
 }
 
-static int liste(void)
+static int zaehlen(Display *d, Window w, int tiefe, int *alle, int *sichtbar)
+{
+	Window r, e, *k = NULL;
+	unsigned n = 0;
+	if (!p_XQueryTree(d, w, &r, &e, &k, &n)) return 0;
+	for (unsigned i = 0; i < n; i++) {
+		XWindowAttributes a;
+		if (p_XGetWindowAttributes(d, k[i], &a)) {
+			(*alle)++;
+			if (a.map_state == IsViewable) (*sichtbar)++;
+		}
+		if (tiefe < 1) zaehlen(d, k[i], tiefe + 1, alle, sichtbar);
+	}
+	if (k) p_XFree(k);
+	return 0;
+}
+
+static int liste(int uebersicht)
 {
 	DIR *o = opendir("/tmp/.X11-unix");
 	struct dirent *e;
@@ -153,7 +177,11 @@ static int liste(void)
 		if (k == 0) {
 			alarm(2);
 			Display *d = p_XOpenDisplay(dn);
-			if (d) baum(d, dn, p_XDefaultRootWindow(d), 0);
+			if (uebersicht) {
+				int alle = 0, sichtbar = 0;
+				if (d) zaehlen(d, p_XDefaultRootWindow(d), 0, &alle, &sichtbar);
+				printf("Bildschirm %s: %s, %d Fenster, %d sichtbar\n", dn, d ? "offen" : "verschlossen", alle, sichtbar);
+			} else if (d) baum(d, dn, p_XDefaultRootWindow(d), 0);
 			fflush(stdout);
 			_exit(0);
 		}
@@ -354,7 +382,12 @@ static int spiegeln(const char *dn, Window w, double fps)
 int main(int n, char **a)
 {
 	if (!laden()) { puts("fehler X11 fehlt"); return 2; }
-	if (n == 2 && !strcmp(a[1], "liste")) return liste();
+	if (n == 2 && !strcmp(a[1], "liste")) return liste(0);
+	if (n == 2 && !strcmp(a[1], "alles")) {
+		kleinste_b = kleinste_h = 48;
+		return liste(0);
+	}
+	if (n == 2 && !strcmp(a[1], "uebersicht")) return liste(1);
 	if (n == 6 && !strcmp(a[1], "spiegeln")) {
 		snprintf(pfad, sizeof pfad, "%s", a[4]);
 		signal(SIGTERM, ende);

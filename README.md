@@ -38,8 +38,10 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegun
 Apps: Steam Link, Claude, Überwachung, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
 
 **PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
-Mit [Moonlight](https://flathub.org/apps/com.moonlight_stream.Moonlight) auf der Brille und Sunshine auf dem PC läuft der PC stattdessen als Fenster auf dem Monitor weiter.
-Einrichten in der App Steam Link: installieren, einmal koppeln, verbinden. Auf Wunsch verbindet er sich bei jedem Start selbst.
+Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, beide in der App Steam Link:
+
+- **Steam Link** in Valves Fassung für ARM64 (gedacht für den Raspberry Pi). Die App holt sie direkt von Valve und prüft Valves Signatur. Auf der Steam Frame noch nicht erprobt.
+- **[Moonlight](https://flathub.org/apps/com.moonlight_stream.Moonlight)** mit Sunshine auf dem PC: installieren, einmal koppeln, verbinden. Auf Wunsch verbindet es sich bei jedem Start selbst.
 
 **Steam Link** nutzt das vorinstallierte Steam. Läuft der PC-Stream in einem anderen Tab, erkennt die App sein Fenster und zeigt es auf dem Monitor.
 **Fenster** macht dasselbe mit jedem anderen offenen Programm.
@@ -51,6 +53,11 @@ Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach �
 Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
+
+### Taskmanager
+
+Die App „Taskmanager“ zeigt alles, was aus dem Büro gestartet wurde, auch Programme ohne sichtbares Fenster. Dort lassen sie sich anzeigen oder beenden.
+Findet ein Start kein Fenster, beendet Frame Office das Programm von selbst und schreibt die Lage nach `~/.local/share/frame-office/programmstart.log`.
 
 ## KI-Büro
 

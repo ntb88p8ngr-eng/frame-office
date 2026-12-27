@@ -13,6 +13,7 @@ const APPS := [
 	{"id": "claude", "name": "Claude", "icon": "claude", "farbe": Color(0.75, 0.35, 0.2)},
 	{"id": "ueberwachung", "name": "Überwachung", "icon": "ueberwachung", "farbe": Color(0.24, 0.28, 0.7)},
 	{"id": "programme", "name": "Programme", "icon": "programme", "farbe": Color(0.15, 0.16, 0.2)},
+	{"id": "aufgaben", "name": "Taskmanager", "icon": "aufgaben", "farbe": Color(0.1, 0.35, 0.3)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
 	{"id": "fotos", "name": "Fotos", "icon": "fotos", "farbe": Color(0.08, 0.42, 0.5)},

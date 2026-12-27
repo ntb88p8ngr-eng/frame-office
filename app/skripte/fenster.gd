@@ -23,14 +23,10 @@ func verfuegbar() -> bool:
 
 
 ## Fragt die offenen Fenster ab, ohne die Darstellung anzuhalten.
-func liste() -> Array[Dictionary]:
-	var aus := []
-	var id := WorkerThreadPool.add_task(func() -> void: OS.execute("timeout", ["6", helfer(), "liste"], aus))
-	while not WorkerThreadPool.is_task_completed(id):
-		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(id)
+func liste(auch_kleine := false) -> Array[Dictionary]:
+	var roh := await Shell.warte(["timeout", "6", helfer(), "alles" if auch_kleine else "liste"])
 	var erg: Array[Dictionary] = []
-	for z in ("".join(aus)).split("\n", false):
+	for z in String(roh.text).split("\n", false):
 		var t := z.split("\t")
 		if t.size() < 6 or t[4] == "Frame Office" or t[5] == "Frame Office":
 			continue
