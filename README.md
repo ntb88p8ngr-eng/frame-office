@@ -34,7 +34,7 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegun
 
 ## Chef-PC
 
-Apps: Steam Link, Claude, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
+Apps: Steam Link, Claude, Überwachung, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
 
 **Steam Link** nutzt das vorinstallierte Steam. Läuft der PC-Stream in einem anderen Tab, erkennt die App sein Fenster und zeigt es auf dem Monitor.
 **Fenster** macht dasselbe mit jedem anderen offenen Programm.
@@ -46,6 +46,25 @@ Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach �
 Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
+
+## KI-Büro
+
+Zwei Teamräume mit je vier Plätzen und ein Büroleiter, gemacht für Spieleentwicklung. Alle arbeiten in der Cloud über deine API-Keys, auf der Brille läuft davon nichts.
+
+**So geht's:** Ziel an der Zieltafel oder in der App Überwachung setzen. Der Büroleiter plant, stellt bis zu acht Leute ein, verteilt die Arbeit und räumt am Ende auf. Du kannst auch selbst einstellen, Aufträge geben und entlassen.
+
+**Claude-Leute** laufen als [Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview): Jede Person hat eine eigene Linux-Maschine bei Anthropic, kann Code ausführen, testen und Bilder machen und arbeitet weiter, wenn die Brille aus ist.
+Ohne Zugang dazu und bei allen anderen Anbietern gibt es nur Werkzeuge für Dateien im Projekt.
+
+**Reden:** Person anklicken und sprechen oder schreiben. Es antwortet ihr Assistent, die Arbeit läuft weiter. Neue Anweisungen kommen dran, sobald der jetzige Schritt fertig ist.
+**Fragen** erscheinen auf jedem Monitor, am PC der Person und auf den Tafeln. Bleibt eine liegen, kommt die Person nach drei Minuten zu dir ins Büro. Mikrofon und Stimmen brauchen einen OpenAI-Key.
+
+**Kosten:** höchstens 3 $ je Auftrag und 15 $ je Ziel, danach wird gefragt. Beides ist in der Überwachung einstellbar. Preise zeigt die App nur, wenn der Anbieter sie meldet, sonst Tokens. Die Tokens des Büroleiters und der Gespräche zählen nicht zum Budget.
+
+**Wandtafeln** in jedem Raum zeigen Bilder, Aufgaben, Fragen, Ziel und mehr. „Anpassen“ antippen, Felder verschieben, vergrößern, tauschen.
+**Archiv:** alle Projekte mit Bildern und Dateien, auf der Leinwand vorführen oder von einer Person erklären lassen.
+
+Projekte liegen in `~/FrameOffice/Projekte/<projekt>/` (`dateien/`, `bilder/`, `projekt.json`). Mit GitHub-Repo und Token arbeiten alle in einem eigenen Zweig `frame-office/<projekt>`. Der Token liegt bei den API-Keys.
 
 ## Studio-Schreibtisch
 
