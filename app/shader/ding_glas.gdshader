@@ -33,19 +33,15 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	vec3 n = normalize(norm);
 	n *= sign(dot(n, v) + 1e-6);
-	vec3 r = mat3(nach_lokal) * reflect(-v, n) + vec3(1e-5);
-	vec3 o = (nach_lokal * vec4(ort, 1.0)).xyz;
-	vec3 t = max((kasten_max - o) / r, (kasten_min - o) / r);
-	vec3 d = normalize(o + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
-	vec2 uv = richtung_uv(d);
-	float stufe = max(2.0, ruhige_stufe(dFdx(d), dFdy(d), textureSize(spiegel_a, 0).x) + 1.0);
-	vec3 bild = textureLod(spiegel_a, uv, stufe).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, stufe).rgb * akzent;
+	// Glanzlicht nach der Flächennormale statt Spiegelbild
+	vec2 uv = richtung_uv(normalize(mat3(nach_lokal) * normalize(norm) + vec3(1e-4)));
+	vec3 bild = textureLod(spiegel_a, uv, 3.6).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 3.6).rgb * akzent;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float rand = pow(1.0 - nv, 3.0);
-	float f = 0.035 + 0.65 * pow(1.0 - nv, 5.0);
+	float f = 0.05 + 0.20 * rand;
 	vec3 licht = licht_a * warm + licht_b * akzent + licht_c * 1.5 + zusatz;
 	float dicht = 1.0 - min(farbe.r, min(farbe.g, farbe.b));
-	vec3 c = min(bild, vec3(9.0)) * f + farbe * licht * (0.012 + 0.40 * rand + 0.40 * dicht) + hervor * vec3(1.0, 0.72, 0.45) * rand * 0.7;
+	vec3 c = min(bild, vec3(1.6)) * f + farbe * licht * (0.012 + 0.40 * rand + 0.40 * dicht) + hervor * vec3(1.0, 0.72, 0.45) * rand * 0.7;
 	// Der Hintergrund ist schon durch die Tonwertkurve: nur den Zuwachs draufgeben, sonst wird Glas milchig
 	ALBEDO = max(tonwert(c + vec3(0.09)) - tonwert(vec3(0.09)), vec3(0.0)) + tonwert(farbe * licht * 0.5) * dicht * 0.55;
 	ALPHA = clamp(0.02 + 0.20 * rand + dicht * 0.55, 0.0, 0.92);

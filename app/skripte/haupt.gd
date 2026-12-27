@@ -17,6 +17,8 @@ var einrichtung: Einrichtung
 var _farbton := 0.0
 var lebendig: Lebendig
 var scharf: Scharf
+var steuerung: Steuerung
+var tastatur: SchwebeTastatur
 
 
 func _ready() -> void:
@@ -38,6 +40,12 @@ func _ready() -> void:
 	spieler = Spieler.new()
 	spieler.schirme = [monitor, wand]
 	add_child(spieler)
+	spieler.menue_tafel.haupt = self
+	steuerung = Steuerung.new(spieler)
+	add_child(steuerung)
+	tastatur = SchwebeTastatur.new(spieler)
+	tastatur.ziel = func() -> Schirm: return spieler.aktiv if is_instance_valid(spieler.aktiv) and spieler.aktiv.nimmt_tasten else monitor
+	add_child(tastatur)
 	spieler.aktiv = monitor
 	monitor.geschwister = [wand]
 	wand.geschwister = [monitor]
@@ -61,6 +69,8 @@ func _ready() -> void:
 	scharf = Scharf.new(spieler)
 	add_child(scharf)
 	_schirme_sammeln()
+	for b: Dictionary in Einst.hole("bilder"):
+		_bild_hin(b)
 	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
 	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_inhalt", "drehschritt", "tempo"]:
@@ -90,7 +100,7 @@ func _ready() -> void:
 
 
 func _schirme_sammeln() -> void:
-	var l: Array[Schirm] = [monitor, wand, spieler.menue_tafel]
+	var l: Array[Schirm] = [monitor, wand, spieler.menue_tafel, tastatur]
 	l.append_array(studio.schirme())
 	if einrichtung:
 		l.append_array(einrichtung.schirme())
@@ -117,6 +127,7 @@ func schweben(fenster_: Dictionary, programm: Dictionary) -> void:
 	add_child(s)
 	s.verbinden(fenster_)
 	s.vor_blick()
+	steuerung.wie_immer(s.quelle, programm)
 	s.geschlossen.connect(func(_s: SchwebeSchirm) -> void: _schweben_weg(s))
 	s.auf_monitor.connect(func(_s: SchwebeSchirm) -> void:
 		_schweben_weg(s)
@@ -125,12 +136,116 @@ func schweben(fenster_: Dictionary, programm: Dictionary) -> void:
 	_schirme_sammeln()
 
 
+func _dazu(s: SchwebeSchirm) -> void:
+	s.geschlossen.connect(func(_s: SchwebeSchirm) -> void: _schweben_weg(s))
+	schwebende.append(s)
+	_schirme_sammeln()
+
+
+## Ein weiteres Chef-OS, das frei im Raum schwebt
+func os_fenster(app := "") -> SchwebeSchirm:
+	var o := ChefOS.new()
+	o.nebenan = true
+	var s := SchwebeSchirm.new({}, spieler, o)
+	s.set_meta("titel", "Chef-OS")
+	add_child(s)
+	koppeln(s, o)
+	s.vor_blick()
+	_dazu(s)
+	if app:
+		o.oeffnen.call_deferred(app)
+	return s
+
+
+## Der Linux-Desktop als schwebendes Fenster; läuft er schon, kommt er zu dir
+func desktop() -> void:
+	for s in schwebende:
+		if s.programm.get("id", "") == "desktop":
+			s.vor_blick()
+			return
+	os_.programm(Programme.desktop(), true)
+
+
+func bild_aufhaengen(pfad: String) -> void:
+	_bild_hin({"pfad": pfad})
+	_bilder_merken()
+
+
+func _bild_hin(b: Dictionary) -> void:
+	var i := Image.load_from_file(b.pfad) if FileAccess.file_exists(b.pfad) else null
+	if i == null or i.is_empty():
+		return
+	var f := 1920.0 / maxi(i.get_width(), i.get_height())
+	if f < 1.0:
+		i.resize(maxi(int(i.get_width() * f), 1), maxi(int(i.get_height() * f), 1), Image.INTERPOLATE_LANCZOS)
+	var t := UI.bildflaeche(ImageTexture.create_from_image(i))
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var s := SchwebeSchirm.new({}, spieler, t, i.get_size())
+	s.set_meta("titel", String(b.pfad).get_file())
+	s.set_meta("pfad", b.pfad)
+	s.woelbung = 0.0
+	s.breite = b.get("breite", 0.9)
+	s.rate = func() -> float: return 0.2
+	add_child(s)
+	if b.has("lage"):
+		s.global_transform = b.lage
+	else:
+		s.vor_blick()
+	_dazu(s)
+
+
+func _bilder_merken() -> void:
+	var l := []
+	for s in schwebende:
+		if s.has_meta("pfad"):
+			l.append({"pfad": s.get_meta("pfad"), "lage": s.global_transform, "breite": s.breite})
+	Einst.setze("bilder", l)
+
+
+## Foto aus Sicht des Spielers, landet bei den Bildern
+func foto() -> void:
+	await get_tree().create_timer(0.35).timeout
+	var v := SubViewport.new()
+	v.size = Vector2i(1920, 1080)
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ONCE
+	v.world_3d = get_world_3d()
+	var k := Camera3D.new()
+	k.fov = 62
+	k.near = 0.05
+	k.far = 200
+	v.add_child(k)
+	add_child(v)
+	k.global_transform = spieler.kamera.global_transform
+	k.make_current()
+	Klang.spiele("schalter_an", k.global_position, 0.6, 1.5)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var b := v.get_texture().get_image()
+	v.queue_free()
+	var o := OS.get_environment("HOME").path_join("FrameOffice/Fotos")
+	DirAccess.make_dir_recursive_absolute(o)
+	var p := o.path_join("Büro %s.jpg" % Time.get_datetime_string_from_system(false, true).replace(":", "-"))
+	if b and b.save_jpg(p, 0.92) == OK:
+		_os_im_blick().hinweis("Foto gespeichert", p.get_file(), "Aufhängen", func() -> void: bild_aufhaengen(p))
+
+
+## Licht in dem Zimmer, in dem man steht
+func licht_umschalten() -> void:
+	var z := Grundriss.zimmer(Vector2(spieler.kamera.global_position.x, spieler.kamera.global_position.z))
+	var r: String = Welt.RAUM_VON.get(z, z)
+	var an := welt.schalter(r).length() > 0.3
+	welt.licht(r, 0.0 if an else 1.0, 0.0 if an else 1.0)
+
+
 func _schweben_weg(s: SchwebeSchirm) -> void:
 	if s not in schwebende:
 		return
 	schwebende.erase(s)
 	_schirme_sammeln()
 	s.quelle.trennen("")
+	if s.has_meta("pfad"):
+		_bilder_merken()
 	s.queue_free()
 
 
@@ -139,8 +254,15 @@ func _greifen(h: Dictionary, an: bool) -> void:
 	if not an:
 		if is_instance_valid(_gehalten.get(nr)):
 			_gehalten[nr].loslassen()
+			if _gehalten[nr].has_meta("pfad"):
+				_bilder_merken()
 		_gehalten.erase(nr)
 		return
+	for t: Schirm in [spieler.menue_tafel, tastatur]:
+		if t.visible and (h.schirm == t or t.global_position.distance_to(h.ziel.global_position) < 0.22):
+			_gehalten[nr] = t
+			t.call("packen", h.ziel)
+			return
 	for s in schwebende:
 		if h.schirm == s or h.schirm == s.leiste or s.global_position.distance_to(h.ziel.global_position) < 0.25:
 			_gehalten[nr] = s
@@ -157,6 +279,12 @@ func koppeln(s: Schirm, o: ChefOS) -> void:
 		if o.offen and o.offen.info.id in ["steamlink", "fenster"]:
 			s.zeichnen())
 	o.hinsetzen.connect(func(wo: String) -> void: spieler.setzen(wo))
+	o.tastatur_gewuenscht.connect(func(an: bool) -> void:
+		if an:
+			spieler.aktiv = s
+			tastatur.auf(true)
+		elif tastatur.von_selbst:
+			tastatur.zu())
 	o.beenden.connect(func() -> void: _schluss(0))
 	o.neustart.connect(func() -> void: _schluss(NEUSTART))
 
@@ -174,6 +302,8 @@ func _reste_melden() -> void:
 func _schluss(code: int) -> void:
 	os_.fenster.trennen("")
 	studio.schliessen()
+	_bilder_merken()
+	spieler.ort_merken()
 	Programme.alle_beenden()
 	for s in schwebende:
 		s.quelle.trennen("")

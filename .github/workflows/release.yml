@@ -78,7 +78,7 @@ jobs:
           mkdir -p aus/app
           ~/godot/godot --headless --path app --export-release "Steam Frame" "$PWD/aus/app/frame-office.arm64"
           helfer/bauen.sh aus/app aarch64
-          cp starter/frame-office.sh starter/steamlink-holen.sh starter/steamlink-start.sh app/icons/app.svg aus/app/
+          cp starter/frame-office.sh starter/steamlink-holen.sh starter/steamlink-start.sh starter/desktop-start.sh app/icons/app.svg aus/app/
           mv aus/app/app.svg aus/app/frame-office.svg
           echo "$version" > aus/app/version.txt
           file aus/app/frame-office.arm64 | grep -q "ARM aarch64"

@@ -8,5 +8,5 @@ cc=cc
 [ "$arch" = "$(uname -m)" ] || cc="$arch-linux-gnu-gcc"
 mkdir -p "$ziel"
 # X11-Header sind auf allen Architekturen gleich
-"$cc" -std=gnu11 -O2 -Wall -Wextra -idirafter /usr/include -o "$ziel/fenster" "$hier/fenster.c" -ldl
+"$cc" -std=gnu11 -O2 -Wall -Wextra -idirafter /usr/include -o "$ziel/fenster" "$hier/fenster.c" "$hier/gamepad.c" -ldl
 "${cc%gcc}strip" "$ziel/fenster" 2>/dev/null || strip "$ziel/fenster"

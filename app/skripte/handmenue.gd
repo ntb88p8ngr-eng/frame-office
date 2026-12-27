@@ -1,18 +1,29 @@
 class_name HandMenue
 extends Schirm
-## Reisemenü: kleine Tafel vor der Hand mit allen Orten im Büro.
+## Handmenü wie im SteamVR Home: Schnellzugriffe, Orte zum Hinspringen, schwebende Fenster, Raum und Körperhöhe.
+## Öffnet sich mit A oder X vor der Hand, lässt sich greifen und verschieben. Es wird nie als scharfe Ebene gezeigt,
+## damit es auch dann sichtbar bleibt, wenn SteamVR die Ebenen anders behandelt als erwartet.
 
 signal reisen(ort: String)
-signal heim
 
-var _gitter: GridContainer
+const FLAECHE := Vector2i(1240, 900)
+
+var haupt: Node3D
 var _spieler: Spieler
+var _reiter := "schnell"
+var _koepfe: VBoxContainer
+var _inhalt: VBoxContainer
+var _titel: Label
+var _status: Label
 var _hoehe: Label
+var _gepackt: Node3D
+var _griff: Transform3D
 
 
 func _init(s: Spieler = null) -> void:
-	super(Vector2i(900, 760), Vector2(0.36, 0.304))
+	super(FLAECHE, Vector2(0.496, 0.36))
 	_spieler = s
+	nimmt_tasten = false
 
 
 func _ready() -> void:
@@ -21,16 +32,256 @@ func _ready() -> void:
 	var p := PanelContainer.new()
 	p.theme = UI.thema()
 	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	p.add_theme_stylebox_override("panel", UI.box(UI.GRUND, 0, 34))
+	p.add_theme_stylebox_override("panel", UI.box(Color(0.045, 0.05, 0.068), 0, 26))
 	ansicht.add_child(p)
-	var v := UI.spalte(22)
-	p.add_child(v)
+	var z := UI.zeile(24)
+	p.add_child(z)
+	_koepfe = UI.spalte(12)
+	_koepfe.custom_minimum_size.x = 236
+	z.add_child(_koepfe)
+	var v := UI.spalte(18)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z.add_child(v)
+	var k := UI.zeile(14)
+	_titel = UI.text("", 40, 700)
+	_titel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	k.add_child(_titel)
+	_status = UI.text("", 26, 500, UI.LEISE)
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	k.add_child(_status)
+	k.add_child(UI.symbol("zu", func() -> void: visible = false, 68))
+	v.add_child(k)
+	_inhalt = UI.spalte(16)
+	_inhalt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(UI.rolle(_inhalt))
+	visible = false
+
+
+func ebenenmass() -> Dictionary:
+	return {}
+
+
+func umschalten(hand: Node3D) -> void:
+	if visible:
+		visible = false
+		return
+	visible = true
+	_zeigen(_reiter)
+	var k := _spieler.kamera
+	var vor := -k.global_basis.z
+	vor.y = 0
+	vor = vor.normalized() if vor.length() > 0.1 else Vector3.FORWARD
+	global_position = hand.global_position + Vector3(0, 0.20, 0) + vor * 0.16 if hand else k.global_position + vor * 0.55 + Vector3(0, -0.02, 0)
+	var d := global_position - k.global_position
+	if d.length() > 0.05:
+		look_at(global_position + d, Vector3.UP)
+	wecken()
+
+
+func packen(hand_: Node3D) -> void:
+	_gepackt = hand_
+	_griff = hand_.global_transform.affine_inverse() * global_transform
+
+
+func loslassen() -> void:
+	_gepackt = null
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	if is_instance_valid(_gepackt):
+		global_transform = (_gepackt.global_transform * _griff).orthonormalized()
+
+
+# ------------------------------------------------------------------ Aufbau
+func _zeigen(r: String) -> void:
+	_reiter = r
+	UI.leeren(_koepfe)
+	for a: Array in [["schnell", "Schnellzugriff"], ["orte", "Orte"], ["fenster", "Fenster"], ["bilder", "Bilder"], ["raum", "Raum"]]:
+		var b := UI.knopf(a[1], func() -> void: _zeigen(a[0]), a[0] == r, 28)
+		b.custom_minimum_size = Vector2(236, 84)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_koepfe.add_child(b)
+		if a[0] == r:
+			_titel.text = a[1]
+	var platz := Control.new()
+	platz.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_koepfe.add_child(platz)
+	var t := Time.get_time_dict_from_system()
+	var akku := ChefOS.akku()
+	_status.text = "%02d:%02d%s" % [t.hour, t.minute, "  ·  %d %%" % akku if akku >= 0 else ""]
+	UI.leeren(_inhalt)
+	call("_" + r)
+	wecken()
+
+
+func _kacheln(l: Array, spalten := 3) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = spalten
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	for a: Array in l:
+		var b := UI.knopf(a[0], func() -> void:
+			(a[1] as Callable).call()
+			wecken(), a.size() > 2 and a[2], 28)
+		b.custom_minimum_size = Vector2((920 - 14 * (spalten - 1)) / float(spalten), 106)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		g.add_child(b)
+	_inhalt.add_child(g)
+	return g
+
+
+func _dann(tun: Callable) -> Callable:
+	return func() -> void:
+		visible = false
+		tun.call()
+
+
+func _schnell() -> void:
+	_kacheln([
+		["Chef-OS schwebend", _dann(func() -> void: haupt.os_fenster()), true],
+		["Tastatur", func() -> void: SchwebeTastatur.jetzt.umschalten()],
+		["Linux-Desktop", _dann(func() -> void: haupt.desktop())],
+		["Zurück an den Platz", _dann(func() -> void: _spieler.setzen("chef"))],
+		["Licht an / aus", func() -> void: haupt.licht_umschalten()],
+		["Foto machen", func() -> void:
+			visible = false
+			haupt.foto()],
+		["Bild aufhängen", func() -> void: _zeigen("bilder")],
+		["Fernbedienung", func() -> void: SchwebeTastatur.jetzt.fern()],
+		["Taskmanager", _dann(func() -> void: haupt.os_fenster("aufgaben"))],
+	])
+	_inhalt.add_child(UI.trenner())
 	var z := UI.zeile(16)
-	z.add_child(UI.dehnen(UI.text("Wohin?", 44, 700)))
-	z.add_child(UI.knopf("Schließen", func() -> void: visible = false, false, 30))
-	v.add_child(z)
+	var l := UI.text("Lautstärke", 28, 500)
+	l.custom_minimum_size.x = 250
+	z.add_child(l)
+	var r := UI.regler(0, 1, 0.5, func(w: float) -> void: OS.create_process("wpctl", ["set-volume", "@DEFAULT_AUDIO_SINK@", "%.2f" % w]))
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z.add_child(r)
+	_inhalt.add_child(z)
+	_lautstaerke(r)
+	_regler("Lampen", 0, 1.6, "warm_kraft")
+	_regler("Lichtlinien", 0, 2, "akzent_kraft")
+
+
+func _lautstaerke(r: HSlider) -> void:
+	var e := await Shell.warte(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+	if is_instance_valid(r) and String(e.text).begins_with("Volume:"):
+		r.set_value_no_signal(float(String(e.text).get_slice(" ", 1)))
+
+
+func _regler(name_: String, von: float, bis: float, schluessel: String) -> void:
+	var z := UI.zeile(16)
+	var l := UI.text(name_, 28, 500)
+	l.custom_minimum_size.x = 250
+	z.add_child(l)
+	var r := UI.regler(von, bis, Einst.hole(schluessel), func(w: float) -> void: Einst.setze(schluessel, w))
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	z.add_child(r)
+	_inhalt.add_child(z)
+
+
+func _orte() -> void:
+	var l := []
+	for o: String in Grundriss.orte:
+		l.append([Grundriss.orte[o][0], _dann(func() -> void: reisen.emit(o))])
+	_kacheln(l)
+	_inhalt.add_child(UI.trenner())
+	var z := UI.zeile(14)
+	z.add_child(UI.dehnen(UI.text("Eigene Punkte", 32, 650)))
+	z.add_child(UI.knopf("Diesen Ort merken", func() -> void:
+		var liste: Array = (Einst.hole("eigene_orte") as Array).duplicate(true)
+		var k := _spieler.kamera
+		liste.append({"name": "%s %d" % [Grundriss.NAMEN.get(Grundriss.zimmer(Vector2(k.global_position.x, k.global_position.z)), "Punkt"), liste.size() + 1], "x": k.global_position.x, "z": k.global_position.z, "gier": k.global_rotation.y})
+		Einst.setze("eigene_orte", liste)
+		_zeigen("orte"), true, 27))
+	_inhalt.add_child(z)
+	var eigene: Array = Einst.hole("eigene_orte")
+	if eigene.is_empty():
+		_inhalt.add_child(UI.text("Stell dich an eine Stelle und merke sie dir. Sie erscheint dann hier.", 25, 430, UI.LEISE))
+	for i in eigene.size():
+		var e: Dictionary = eigene[i]
+		var y := UI.zeile(12)
+		var b := UI.knopf(e.name, _dann(func() -> void: _spieler.springen(Vector3(e.x, 0, e.z), e.gier)), false, 28)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 84
+		y.add_child(b)
+		y.add_child(UI.symbol("loeschen", func() -> void:
+			var liste: Array = (Einst.hole("eigene_orte") as Array).duplicate(true)
+			liste.remove_at(i)
+			Einst.setze("eigene_orte", liste)
+			_zeigen("orte"), 84))
+		_inhalt.add_child(y)
+
+
+func _fenster() -> void:
+	var offen: Array[SchwebeSchirm] = haupt.schwebende
+	_kacheln([["Chef-OS", _dann(func() -> void: haupt.os_fenster()), true], ["Linux-Desktop", _dann(func() -> void: haupt.desktop())], ["Alle zu mir holen", func() -> void:
+		for i in offen.size():
+			offen[i].vor_blick()
+			offen[i].global_position += _spieler.kamera.global_basis.x * (i - (offen.size() - 1) / 2.0) * 0.5
+		visible = false]])
+	for s in offen:
+		var y := UI.zeile(12)
+		var t := UI.text(s.titel(), 28, 560)
+		t.clip_text = true
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		y.add_child(t)
+		y.add_child(UI.knopf("Holen", _dann(func() -> void: s.vor_blick()), false, 26))
+		y.add_child(UI.knopf("Schließen", func() -> void:
+			s.beenden()
+			_zeigen("fenster"), false, 26))
+		_inhalt.add_child(y)
+	var pr: Array = Programme.auf_startseite()
+	if pr:
+		_inhalt.add_child(UI.text("Programme schwebend starten", 32, 650))
+		var l := []
+		for p: Dictionary in pr:
+			l.append([p.name, _dann(func() -> void: haupt.os_.programm(p, true))])
+		_kacheln(l)
+
+
+func _bilder() -> void:
+	var heim := OS.get_environment("HOME")
+	var l := AppBasis.dateien([OS.get_system_dir(OS.SYSTEM_DIR_PICTURES), heim.path_join("Pictures"), heim.path_join("Bilder"), heim.path_join("FrameOffice"), OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)], ["png", "jpg", "jpeg", "webp"], 4, 60)
+	if l.is_empty():
+		_inhalt.add_child(UI.text("Keine Bilder gefunden. Leg welche in den Ordner Bilder oder mach ein Foto.", 27, 430, UI.LEISE))
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 12)
+	_inhalt.add_child(g)
+	for p in l:
+		if _reiter != "bilder" or not is_instance_valid(g):
+			return
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(218, 150)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for s in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(s, UI.box(Color(1, 1, 1, {"normal": 0.06, "hover": 0.2, "pressed": 0.3}[s]), 14, 6))
+		b.pressed.connect(_dann(func() -> void: haupt.bild_aufhaengen(p)))
+		g.add_child(b)
+		var bild: Array = [null]
+		var id := WorkerThreadPool.add_task(func() -> void:
+			var i := Image.load_from_file(p)
+			if i and not i.is_empty():
+				var f := 300.0 / maxi(i.get_width(), i.get_height())
+				i.resize(maxi(int(i.get_width() * f), 1), maxi(int(i.get_height() * f), 1), Image.INTERPOLATE_BILINEAR)
+				bild[0] = i)
+		while not WorkerThreadPool.is_task_completed(id):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(id)
+		if is_instance_valid(b) and bild[0]:
+			b.icon = ImageTexture.create_from_image(bild[0])
+			zeichnen()
+
+
+func _raum() -> void:
 	var h := UI.zeile(14)
-	_hoehe = UI.text("", 32, 600)
+	_hoehe = UI.text("", 30, 600)
 	_hoehe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(_hoehe)
 	for k: Array in [["−", -0.05], ["+", 0.05]]:
@@ -39,42 +290,32 @@ func _ready() -> void:
 			_hoehe_zeigen(), false, 44)
 		b.custom_minimum_size = Vector2(110, 84)
 		h.add_child(b)
-	h.add_child(UI.knopf("Zurück auf 0", func() -> void:
+	h.add_child(UI.knopf("Auf 0", func() -> void:
 		Einst.setze("kopfhoehe", 0.0)
 		_hoehe_zeigen(), false, 28))
-	v.add_child(h)
-	_gitter = GridContainer.new()
-	_gitter.columns = 2
-	_gitter.add_theme_constant_override("h_separation", 16)
-	_gitter.add_theme_constant_override("v_separation", 16)
-	v.add_child(UI.rolle(_gitter))
-	visible = false
+	_inhalt.add_child(h)
+	_hoehe_zeigen()
+	_inhalt.add_child(UI.trenner())
+	_schalter("Bildschirme direkt auf die Linsen (am schärfsten)", "schirm_ebenen")
+	_inhalt.add_child(UI.text("Bleiben Bildschirme schwarz oder liegen sie falsch, hier ausschalten.", 23, 430, UI.LEISE))
+	_schalter("Beim Laufen das Sichtfeld verengen", "blende")
+	_schalter("Schritte hören", "schritte")
+	_inhalt.add_child(UI.trenner())
+	_kacheln([
+		["Alles aufräumen", func() -> void: haupt.lebendig.aufraeumen()],
+		["Neu starten", func() -> void: haupt._schluss(haupt.NEUSTART)],
+		["Büro verlassen", func() -> void: haupt._schluss(0)],
+	])
+
+
+func _schalter(text: String, schluessel: String) -> void:
+	var z := UI.zeile(16)
+	z.add_child(UI.dehnen(UI.text(text, 28, 480)))
+	z.add_child(UI.schalter(Einst.hole(schluessel), func(w: bool) -> void: Einst.setze(schluessel, w)))
+	_inhalt.add_child(z)
 
 
 func _hoehe_zeigen() -> void:
-	_hoehe.text = "Augenhöhe %s m" % ("%.2f" % _spieler.augenhoehe()).replace(".", ",")
-	wecken()
-
-
-func umschalten(hand: Node3D) -> void:
-	if visible:
-		visible = false
-		return
-	UI.leeren(_gitter)
-	for o: String in Grundriss.orte:
-		var b := UI.knopf(Grundriss.orte[o][0], func() -> void:
-			visible = false
-			reisen.emit(o), false, 34)
-		b.custom_minimum_size = Vector2(404, 92)
-		_gitter.add_child(b)
-	visible = true
-	_hoehe_zeigen()
-	var k := _spieler.kamera
-	var vor := -k.global_basis.z
-	vor.y = 0
-	vor = vor.normalized() if vor.length() > 0.1 else Vector3.FORWARD
-	global_position = hand.global_position + Vector3(0, 0.16, 0) + vor * 0.12 if hand else k.global_position + vor * 0.55 + Vector3(0, -0.02, 0)
-	var d := global_position - k.global_position
-	if d.length() > 0.05:
-		look_at(global_position + d, Vector3.UP)
-	wecken()
+	if is_instance_valid(_hoehe):
+		_hoehe.text = "Augenhöhe %s m" % ("%.2f" % _spieler.augenhoehe()).replace(".", ",")
+		wecken()

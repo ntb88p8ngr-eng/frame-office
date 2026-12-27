@@ -22,8 +22,7 @@ void fragment() {
 	vec2 f = fract(UV / z), n = floor(UV / z), b = fwidth(UV) / z;
 	vec2 r = smoothstep(vec2(0.02) - b, vec2(0.02) + b, f) * smoothstep(vec2(0.02) - b, vec2(0.02) + b, 1.0 - f);
 	float scheibe = r.x * r.y * smoothstep(0.12 - b.y, 0.12 + b.y, f.y);
-	vec3 d = reflect(normalize(ort - CAMERA_POSITION_WORLD), normalize(norm));
-	vec3 spiegel = dekodieren(pow(textureLod(stadt, richtung_uv(d), max(ruhige_stufe(dFdx(d), dFdy(d), textureSize(stadt, 0).x) + 1.0, 1.5)).rgb, vec3(0.4545))) * 0.35;
+	vec3 spiegel = vec3(0.020, 0.022, 0.032);
 	float an = step(0.55, zufall(n));
 	vec3 innen = mix(vec3(0.9, 0.55, 0.28), vec3(0.75, 0.8, 0.9), step(0.8, zufall(n + 7.0))) * an * (0.12 + 0.30 * zufall(n + 3.0)) * mix(0.5, 1.0, f.y);
 	ALBEDO = tonwert(mix(vec3(0.012, 0.013, 0.016), innen + spiegel, scheibe));

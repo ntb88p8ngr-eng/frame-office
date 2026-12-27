@@ -233,13 +233,13 @@ func _lauf() -> void:
 	Einst.setze("studio_zoll", 34.0)
 	_haupt.spieler.setzen("chef")
 
-	await _claude()
-	await load("res://skripte/pruefung_team.gd").new().lauf(self)
-	await load("res://skripte/pruefung_etage.gd").new().laufen(self)
-	await _programme()
-	await _aufgaben()
-	await _teleport()
-	await PruefungDinge.new().lauf(self, _haupt)
+	# FO_NUR=team,dinge prüft nur diese Teile
+	var teile := {"claude": _claude, "team": func() -> void: await load("res://skripte/pruefung_team.gd").new().lauf(self),
+		"etage": func() -> void: await load("res://skripte/pruefung_etage.gd").new().laufen(self), "programme": _programme, "aufgaben": _aufgaben,
+		"eingaben": _eingaben_neu, "teleport": _teleport, "dinge": func() -> void: await PruefungDinge.new().lauf(self, _haupt)}
+	for t: String in teile:
+		if not OS.get_environment("FO_NUR") or t in OS.get_environment("FO_NUR").split(","):
+			await (teile[t] as Callable).call()
 
 	# Leistungsregelung
 	var l := Leistung.new(_haupt.welt, false)
@@ -380,6 +380,141 @@ func _programme() -> void:
 		Programme.entfernen(a.id)
 
 
+## Schwebende Tastatur, Weitergabe der Controller, ruhiger Zeiger, Handmenü
+func _eingaben_neu() -> void:
+	var h: Node3D = get_tree().current_scene
+	var ta: SchwebeTastatur = h.tastatur
+	var e := MitschriftSchirm.new()
+	add_child(e)
+	ta.ziel = func() -> Schirm: return e
+	Einst.setze("tastatur_layout", "de")
+	ta.seite = "tasten"
+	ta.auf()
+	ta._bauen()
+	var tippe := func(name_: String) -> void:
+		for i in ta._tasten.size():
+			var t: Dictionary = ta._tasten[i].t
+			if t and (t.normal == name_ or t.name == name_):
+				ta.druecken(true, ta._tasten[i].r.get_center())
+				ta.druecken(false, ta._tasten[i].r.get_center())
+				return
+	for k in ["Umschalt", "h", "a", "´", "e", "Alt Gr", "q", "ß", "Rück", "Strg", "c", "Enter"]:
+		tippe.call(k)
+	_soll("Schwebende Tastatur schreibt", e.text == "Haé@ß" and e.codes.has(KEY_BACKSPACE) and e.codes.has(KEY_ENTER), [e.text, e.codes])
+	_soll("Strg kommt an", e.codes.has(KEY_CTRL) and not e.text.contains("c"))
+	# Beide Hände gleichzeitig: zwei Tasten bleiben getrennt
+	var a := ta._tasten.filter(func(x: Dictionary) -> bool: return x.t and x.t.normal in ["f", "j"])
+	ta.druecken(true, a[0].r.get_center())
+	ta.druecken(true, a[1].r.get_center())
+	ta.druecken(false, a[0].r.get_center())
+	_soll("Zwei Finger, zwei Tasten", ta._unten.size() == 1 and e.text.ends_with("fj"), e.text)
+	ta.druecken(false, a[1].r.get_center())
+	var layouts := []
+	for id: String in Tastenlayout.NAMEN:
+		Einst.setze("tastatur_layout", id)
+		layouts.append(ta._tasten.filter(func(x: Dictionary) -> bool: return x.t and not x.t.name).map(func(x: Dictionary) -> String: return x.t.normal).slice(12, 18))
+	_soll("Belegungen unterscheiden sich", layouts.size() == 5 and layouts[0] != layouts[1] and layouts[1] != layouts[3], layouts)
+	Einst.setze("tastatur_layout", "de")
+	ta.ziel = func() -> Schirm: return h.monitor
+	ta.zu()
+	e.queue_free()
+	# Fernbedienung
+	var st := Steuerung.new(h.spieler)
+	add_child(st)
+	st.set_process(false)
+	var q := MitschriftQuelle.new()
+	add_child(q)
+	st.nehmen(q, "fern")
+	var w := {"ls": Vector2.ZERO, "rs": Vector2(0, 0.9), "lt": 0.0, "rt": 0.0, "lg": 0.0, "rg": 0.0, "a": false, "b": false, "x": false, "y": false, "lk": false, "rk": false, "menue": false}
+	st.auswerten(w, 0.02)
+	w.rs = Vector2.ZERO
+	st.auswerten(w, 0.02)
+	w.a = true
+	st.auswerten(w, 0.02)
+	w.a = false
+	st.auswerten(w, 0.02)
+	_soll("Fernbedienung: hoch und Enter", q.tasten == [KEY_UP, KEY_ENTER], q.tasten)
+	_soll("Controller gehört dem Programm", h.spieler.tasten_belegt)
+	w.lg = 1.0
+	w.rg = 1.0
+	for i in 30:
+		st.auswerten(w, 0.02)
+	_soll("Beide Greiftasten geben ihn zurück", st.art == "" and not h.spieler.tasten_belegt)
+	Steuerung.jetzt = h.steuerung
+	st.queue_free()
+	q.queue_free()
+	# Zeiger: Beim Drücken kippt die Hand, der Klick bleibt trotzdem am Ziel
+	var hand := {"spur": [], "halt": null, "halt_seit": 0}
+	var s: Schirm = h.monitor
+	for i in 12:
+		h.spieler._ruhig(hand, s, Vector2(500, 500), 0.0, false)
+		await get_tree().create_timer(0.012).timeout
+	var p := Vector2.ZERO
+	for i in 6:
+		p = h.spieler._ruhig(hand, s, Vector2(500 + i * 4, 500 + i * 3), 0.2 + i * 0.12, i > 3)
+		await get_tree().create_timer(0.012).timeout
+	_soll("Klick bleibt am Ziel", p.distance_to(Vector2(500, 500)) < 2.0, p)
+	for i in 10:
+		p = h.spieler._ruhig(hand, s, Vector2(560 + i * 20, 520), 0.9, true)
+	_soll("Weites Ziehen folgt der Hand", p.x > 600, p)
+	# Handmenü und schwebendes OS
+	var m: HandMenue = h.spieler.menue_tafel
+	m.umschalten(null)
+	for r in ["schnell", "orte", "fenster", "raum"]:
+		m._zeigen(r)
+		await get_tree().process_frame
+	_soll("Handmenü hat alle Seiten", m.visible and m._inhalt.get_child_count() > 3)
+	m.umschalten(null)
+	var f: SchwebeSchirm = h.os_fenster("rechner")
+	await _warte(0.5)
+	_soll("Schwebendes Chef-OS mit App", (f.inhalt as ChefOS).offen != null and f in h.schwebende)
+	f.beenden()
+	await _warte(0.2)
+	var bild := Image.create_empty(400, 300, false, Image.FORMAT_RGB8)
+	bild.save_png("user://probe.png")
+	h.bild_aufhaengen(ProjectSettings.globalize_path("user://probe.png"))
+	_soll("Bild hängt und wird gemerkt", h.schwebende.size() == 1 and (Einst.hole("bilder") as Array).size() == 1)
+	h.schwebende[0].beenden()
+	_soll("Bild wieder weg", (Einst.hole("bilder") as Array).is_empty())
+	# Startpunkt
+	Einst.setze("startpunkt", "kantine")
+	h.spieler.zum_start()
+	_soll("Startpunkt wählbar", Grundriss.zimmer(Vector2(h.spieler.kamera.global_position.x, h.spieler.kamera.global_position.z)) == "kantine", h.spieler.kamera.global_position)
+	Einst.setze("startpunkt", "chef")
+	h.spieler.zum_start()
+
+
+class MitschriftSchirm:
+	extends Schirm
+	var text := ""
+	var codes := []
+
+	func taste(e: InputEvent) -> void:
+		if e is InputEventKey and e.pressed:
+			if e.unicode:
+				text += char(e.unicode)
+			else:
+				codes.append(e.keycode)
+
+
+class MitschriftQuelle:
+	extends Fensterspiegel
+	var tasten := []
+
+	func _init() -> void:
+		set_process(false)
+
+	func _ready() -> void:
+		set_process(false)
+
+	func laeuft() -> bool:
+		return true
+
+	func taste(e: InputEventKey) -> void:
+		if e.pressed:
+			tasten.append(e.keycode)
+
+
 ## Taskmanager: Zuordnung an einer nachgestellten Prozessliste
 func _aufgaben() -> void:
 	var roh := "1000\n==\n" + "\n".join(["10 1 1000 900 0.5 9000 steam steam -tenfoot", "20 1 1000 60 2.0 50000 gamescope gamescope --backend headless -W 1 -- sh -c flatpak run org.example.Malen",
@@ -413,6 +548,7 @@ func _teleport() -> void:
 	s.springen(Vector3(-3.6, 0, 0.5), 0.0)
 	_soll("Versetzt", s.kamera.global_position.distance_to(Vector3(-3.6, 1.68, 0.5)) < 0.05, s.kamera.global_position)
 	s.menue_tafel.umschalten(null)
+	s.menue_tafel._zeigen("orte")
 	await _warte(0.2)
 	await _klick_auf(s.menue_tafel, _knopf(s.menue_tafel.ansicht, "Studio-Tisch"))
 	await _warte(0.2)

@@ -379,8 +379,11 @@ static int spiegeln(const char *dn, Window w, double fps)
 	}
 }
 
+int gamepad(void);
+
 int main(int n, char **a)
 {
+	if (n == 2 && !strcmp(a[1], "gamepad")) return gamepad();
 	if (!laden()) { puts("fehler X11 fehlt"); return 2; }
 	if (n == 2 && !strcmp(a[1], "liste")) return liste(0);
 	if (n == 2 && !strcmp(a[1], "alles")) {

@@ -35,12 +35,7 @@ void fragment() {
 		ALBEDO = matt;
 		ALPHA = 1.0 - f;
 	} else {
-		vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)) + vec3(1e-5);
-		vec3 t = max((vec3(9.4, 3.4, 6.0) - ort) / r, (vec3(-5.0, 0.0, -6.0) - ort) / r);
-		vec3 d = normalize(ort + r * max(min(min(t.x, t.y), t.z), 0.0) - vec3(0.2, 1.45, 0.0));
-		vec2 uv = richtung_uv(d);
-		vec3 bild = textureLod(spiegel_a, uv, 4.0).rgb * max(warm, vec3(0.1)) + textureLod(spiegel_b, uv, 4.0).rgb * akzent;
-		ALBEDO = tonwert(farbe * licht + min(bild, vec3(2.5)) * f);
+		ALBEDO = matt;
 		ALPHA = 1.0;
 	}
 }

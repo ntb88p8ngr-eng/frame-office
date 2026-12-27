@@ -1,12 +1,13 @@
 class_name SchwebeSchirm
 extends Schirm
-## Schwebendes, auf Wunsch gewölbtes Fenster im Raum mit Leiste wie bei der Steam Frame:
+## Schwebendes, auf Wunsch gewölbtes Fenster mit einem Linux-Programm oder eigenem Inhalt (Chef-OS, Bild).
+## Leiste wie bei der Steam Frame:
 ## verschieben, Größe, Wölbung, an eine Hand heften, Kino, auf einen Monitor legen.
 
 signal geschlossen(s: SchwebeSchirm)
 signal auf_monitor(s: SchwebeSchirm)
 
-const LEISTE := Vector2i(1180, 104)
+const LEISTE := Vector2i(1500, 104)
 const TEILE := 28
 
 var quelle := Fensterspiegel.new()
@@ -22,12 +23,19 @@ var _kino := false
 var _vorher: Array = []
 var _gepackt: Node3D
 var _griff: Transform3D
+var inhalt: Control                  ## eigener Inhalt statt eines Linux-Fensters
+var _knopf_steuerung: Button
 
 
-func _init(e: Dictionary = {}, wer: Spieler = null) -> void:
-	super(Vector2i(8, 8), Vector2(1.4, 0.7875))
-	_eigen = false
-	ansicht.render_target_update_mode = SubViewport.UPDATE_DISABLED
+func _init(e: Dictionary = {}, wer: Spieler = null, eigen: Control = null, pixel := Vector2i(1920, 1080)) -> void:
+	super(pixel if eigen else Vector2i(8, 8), Vector2(1.4, 0.7875))
+	inhalt = eigen
+	if eigen:
+		ansicht.add_child(eigen)
+		_verhaeltnis = float(pixel.y) / pixel.x
+	else:
+		_eigen = false
+		ansicht.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	spieler = wer
 	programm = e
 	add_child(quelle)
@@ -37,6 +45,10 @@ func _ready() -> void:
 	super()
 	_spiegelquad.queue_free()
 	_spiegelquad = null
+	if inhalt:
+		_leiste_bauen()
+		formen()
+		return
 	material = ShaderMaterial.new()
 	material.shader = load("res://shader/schirm.gdshader")
 	material.set_shader_parameter("bild", quelle.textur)
@@ -102,6 +114,8 @@ func formen() -> void:
 
 
 func ebenenmass() -> Dictionary:
+	if inhalt:
+		return {"textur": ansicht.get_texture(), "mass": mass, "lage": _quad.global_transform, "radius": _radius(), "bgr": 0.0, "hell": helligkeit}
 	if not _quad.visible or not quelle.textur:
 		return {}
 	return {"textur": quelle.textur, "mass": mass, "lage": _quad.global_transform, "radius": _radius(), "bgr": 1.0, "hell": helligkeit}
@@ -126,7 +140,7 @@ func treffer(von: Vector3, richtung: Vector3) -> Dictionary:
 		var p := o + d * s
 		var q := (p - a).dot((b - a).normalized()) / a.distance_to(b)
 		if s > 0 and q >= 0 and q <= 1 and absf(p.y) <= mass.y / 2:
-			return {"abstand": s, "punkt": _quad.global_transform * p, "pixel": Vector2((i + q) / n, 0.5 - p.y / mass.y)}
+			return {"abstand": s, "punkt": _quad.global_transform * p, "pixel": Vector2((i + q) / n, 0.5 - p.y / mass.y) * _pixelmass()}
 	return {}
 
 
@@ -139,16 +153,30 @@ func finger(spitze: Vector3) -> Dictionary:
 	var tiefe := p.z if r == INF else r - Vector2(p.x, r - p.z).length()
 	if absf(u) > 0.5 or absf(p.y) > mass.y / 2 or tiefe > 0.12 or tiefe < -0.06:
 		return {}
-	return {"tiefe": tiefe, "pixel": Vector2(u + 0.5, 0.5 - p.y / mass.y), "punkt": _quad.global_transform * _punkt(u, p.y)}
+	return {"tiefe": tiefe, "pixel": Vector2(u + 0.5, 0.5 - p.y / mass.y) * _pixelmass(), "punkt": _quad.global_transform * _punkt(u, p.y)}
 
 
 # ------------------------------------------------------------------ Eingaben gehen direkt ins Programm
+func _pixelmass() -> Vector2:
+	return Vector2(masse) if inhalt else Vector2.ONE
+
+
+func spanne() -> float:
+	return _pixelmass().x
+
+
 func zeigen(pixel: Vector2) -> void:
+	if inhalt:
+		super(pixel)
+		return
 	_letzte = pixel
 	quelle.zeiger(pixel)
 
 
-func druecken(an: bool, pixel := _letzte, _doppelt := false) -> void:
+func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:
+	if inhalt:
+		super(an, pixel, doppelt)
+		return
 	if an != _gedrueckt:
 		_gedrueckt = an
 		quelle.zeiger(pixel)
@@ -156,25 +184,45 @@ func druecken(an: bool, pixel := _letzte, _doppelt := false) -> void:
 
 
 func rollen(richtung: float) -> void:
+	if inhalt:
+		super(richtung)
+		return
 	quelle.rad(richtung > 0)
 
 
 func taste(e: InputEvent) -> void:
-	if e is InputEventKey:
+	if inhalt:
+		super(e)
+	elif e is InputEventKey:
 		quelle.taste(e)
 
 
 func schreibt() -> bool:
-	return true
+	return super() if inhalt else true
 
 
 func schliessen() -> void:
 	geschlossen.emit(self)
 
 
+## Schließen samt Programm
+func beenden() -> void:
+	if not inhalt:
+		Programme.beenden(quelle.eintrag)
+	schliessen()
+
+
+func titel() -> String:
+	if inhalt:
+		return String(get_meta("titel", "Chef-OS"))
+	return programm.get("name", quelle.eintrag.get("titel", "Programm"))
+
+
 # ------------------------------------------------------------------ Leiste
 func _leiste_bauen() -> void:
-	leiste = Schirm.new(LEISTE, Vector2(0.944, 0.0832))
+	var lang := LEISTE if not inhalt else Vector2i(900, LEISTE.y)
+	leiste = Schirm.new(lang, Vector2(lang) * 0.0008)
+	leiste.nimmt_tasten = false
 	leiste.rate = func() -> float: return 2.0
 	add_child(leiste)
 	var p := PanelContainer.new()
@@ -198,15 +246,26 @@ func _leiste_bauen() -> void:
 		var b := UI.knopf(k[0], k[1], false, 40)
 		b.custom_minimum_size.x = 84
 		z.add_child(b)
-	for k: Array in [["bogen", _woelben], ["hand", _heften], ["kino", _kino_umschalten], ["fenster", func() -> void: auf_monitor.emit(self)]]:
-		if k[0] == "fenster":
-			z.add_child(UI.knopf("Auf Monitor", k[1], false, 26))
-		else:
-			z.add_child(UI.symbol(k[0], k[1], 76))
-	z.add_child(UI.knopf("Schließen", func() -> void:
-		Programme.beenden(quelle.eintrag)
-		schliessen(), false, 26))
+	for k: Array in [["bogen", _woelben], ["hand", _heften], ["kino", _kino_umschalten]]:
+		z.add_child(UI.symbol(k[0], k[1], 76))
+	if not inhalt:
+		z.add_child(UI.symbol("tastatur", func() -> void:
+			spieler.aktiv = self
+			SchwebeTastatur.jetzt.umschalten(), 76))
+		_knopf_steuerung = UI.knopf("Controller", func() -> void: Steuerung.jetzt.weiter(quelle), false, 26)
+		_knopf_steuerung.custom_minimum_size.x = 220
+		z.add_child(_knopf_steuerung)
+		Steuerung.jetzt.geaendert.connect(_steuerung_zeigen)
+		z.add_child(UI.knopf("Auf Monitor", func() -> void: auf_monitor.emit(self), false, 26))
+	z.add_child(UI.knopf("Schließen", beenden, false, 26))
 	leiste.ansicht.add_child(p)
+
+
+func _steuerung_zeigen() -> void:
+	var a := Steuerung.jetzt.an(quelle)
+	_knopf_steuerung.text = "Controller" if a == "" else Steuerung.jetzt.text()
+	_knopf_steuerung.add_theme_stylebox_override("normal", UI.box(UI.KARTE_HELL if a == "" else Color(UI.AKZENT, 0.85), 22, 18))
+	leiste.zeichnen()
 
 
 func _groesser(f: float) -> void:
@@ -293,6 +352,8 @@ func _greifen() -> void:
 
 
 func _process(dt: float) -> void:
+	if inhalt:
+		super(dt)
 	if is_instance_valid(_gepackt):
 		global_transform = (_gepackt.global_transform * _griff).orthonormalized()
 		return

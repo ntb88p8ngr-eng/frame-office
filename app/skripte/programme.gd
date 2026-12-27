@@ -212,7 +212,7 @@ func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 		return {}
 	_gestartet.append(pid)
 	var beginn := Time.get_ticks_msec()
-	var frist := 40000 if eigen else 25000
+	var frist := maxi(40000 if eigen else 25000, int(e.get("frist", 0)) * 1000)
 	while Time.get_ticks_msec() - beginn < frist and not _abgebrochen:
 		await get_tree().create_timer(0.5).timeout
 		var bestes := {}
@@ -290,6 +290,17 @@ func web(adresse: String) -> Dictionary:
 # ------------------------------------------------------------------ Startseite
 func auf_startseite() -> Array:
 	return Einst.hole("programme")
+
+
+## Der Linux-Desktop als Programm
+func desktop() -> Dictionary:
+	return {"id": "desktop", "name": "Desktop", "befehl": "bash %s %d %d" % [_q(skript("desktop-start.sh")), GROESSE.x, GROESSE.y], "symbol": "", "terminal": false, "frist": 60}
+
+
+## Mitgeliefertes Skript, neben dem Programm oder beim Entwickeln im Quellordner
+static func skript(name_: String) -> String:
+	var p := OS.get_executable_path().get_base_dir().path_join(name_)
+	return p if FileAccess.file_exists(p) else ProjectSettings.globalize_path("res://").path_join("../starter/" + name_).simplify_path()
 
 
 func hinzufuegen(e: Dictionary) -> void:

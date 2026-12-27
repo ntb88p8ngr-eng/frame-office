@@ -21,6 +21,8 @@ static var grenze := 60.0      ## Obergrenze aus der Leistungsregelung
 static var faktor := 1.3333    ## Bildpunkte je Punkt der Oberfläche; mehr ist schärfer
 var neu_gezeichnet := true     ## für die scharfe Ebene: Inhalt hat sich geändert
 var masse := Vector2i.ZERO     ## Größe der Oberfläche, unabhängig von der Schärfe
+var nimmt_tasten := true       ## bekommt nach einem Klick die Tastatureingaben
+var mehrere_zeiger := false    ## beide Hände dürfen gleichzeitig zeigen (Tastatur)
 var _ebene_an := false
 var _eigen := false
 var _seit := 0.0
@@ -165,6 +167,11 @@ func finger(spitze: Vector3) -> Dictionary:
 
 func _pixel(p: Vector3) -> Vector2:
 	return Vector2(p.x / mass.x + 0.5, 0.5 - p.y / mass.y) * Vector2(ansicht.size_2d_override if ansicht.size_2d_override_stretch else ansicht.size)
+
+
+## Breite der Fläche in den Einheiten von treffer().pixel
+func spanne() -> float:
+	return float(ansicht.size_2d_override.x if ansicht.size_2d_override_stretch else ansicht.size.x)
 
 
 func zeigen(pixel: Vector2) -> void:
