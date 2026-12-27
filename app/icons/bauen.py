@@ -59,6 +59,8 @@ icon("claude", "#f2b48c", "#c25a34",
 icon("programme", "#30343f", "#12141a",
      "".join(f'<rect x="{58 + c * 76}" y="{58 + r * 76}" width="62" height="62" rx="16" fill="{f}"/>' for r, c, f in ((0, 0, "#ff8a3c"), (0, 1, "#5aa9ff"), (1, 0, "#4fd08a")))
      + strich("M165 142 V188 M142 165 H188", 14))
+icon("aufgaben", "#2fb59a", "#0a4a45",
+     strich("M44 140 H84 L104 84 L136 188 L160 116 L172 140 H212", 17))
 icon("team", "#7c6bff", "#3b2bb0",
      "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{W}" opacity="{o}"/><path d="M{x - b} {y + h} Q{x - b} {y + r + 8} {x} {y + r + 8} Q{x + b} {y + r + 8} {x + b} {y + h} Z" fill="{W}" opacity="{o}"/>'
              for x, y, r, b, h, o in ((76, 104, 20, 32, 74, .6), (180, 104, 20, 32, 74, .6), (128, 96, 28, 46, 104, 1))))

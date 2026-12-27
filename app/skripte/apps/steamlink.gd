@@ -12,6 +12,8 @@ var _mond: Control                 ## Karte für Moonlight
 var _mond_text: Label
 var _mond_pc: LineEdit
 var _mond_knopf: Button
+var _link_text: Label
+var _link_knopf: Button
 var _mond_koppeln: Button
 var _mond_laeuft := false
 
@@ -68,6 +70,16 @@ func _mondkarte() -> Control:
 	var v := UI.spalte(14)
 	k.add_child(v)
 	v.add_child(UI.text("PC-Stream, der im Büro weiterläuft", 34, 700))
+	var s := UI.zeile(14)
+	v.add_child(s)
+	_link_text = UI.text("", 25, 430, UI.LEISE)
+	_link_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_link_text.size_flags_horizontal = SIZE_EXPAND_FILL
+	s.add_child(_link_text)
+	_link_knopf = UI.knopf("", _link_los, true, 28)
+	_link_knopf.size_flags_vertical = SIZE_SHRINK_CENTER
+	s.add_child(_link_knopf)
+	v.add_child(UI.trenner())
 	_mond_text = UI.text("", 25, 430, UI.LEISE)
 	_mond_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_mond_text)
@@ -103,9 +115,52 @@ func _mond_stand(neu := false) -> void:
 	_mond_knopf.text = "Verbinden" if da else "Moonlight installieren"
 	_mond_pc.visible = da
 	_mond_koppeln.visible = da
-	_mond_text.text = "SteamVR lässt nur eine VR-App gleichzeitig zu. Deshalb endet der Steam-Link-Stream, sobald eine andere VR-App startet. " + \
-		("Moonlight läuft daneben als Fenster weiter. Auf dem PC brauchst du dafür Sunshine. Einmal „Koppeln“, dann „Verbinden“." if da else
-		"Mit Moonlight (kostenlos, von Flathub) läuft dein PC stattdessen hier auf dem Monitor. Auf dem PC brauchst du dafür Sunshine.")
+	_mond_text.text = "Moonlight: Auf dem PC brauchst du dafür Sunshine. Einmal „Koppeln“, dann „Verbinden“." if da else \
+		"Oder Moonlight (kostenlos, von Flathub). Auf dem PC brauchst du dafür Sunshine."
+	var link := FileAccess.file_exists(_link_pfad())
+	_link_knopf.text = "Steam Link starten" if link else "Steam Link holen"
+	_link_text.text = "SteamVR lässt nur eine VR-App gleichzeitig zu, darum endet dein Stream beim Start. Steam Link als eigenes Fenster läuft hier im Büro weiter." + \
+		("" if link else " Geholt wird Valves ARM64-Fassung, direkt von Valve und mit geprüfter Signatur. Ob sie auf der Brille läuft, ist noch nicht erprobt.")
+
+
+static func _link_pfad() -> String:
+	return OS.get_environment("HOME").path_join(".local/share/SteamLink/steamlink.sh")
+
+
+static func _holer() -> String:
+	var p := OS.get_executable_path().get_base_dir().path_join("steamlink-holen.sh")
+	return p if FileAccess.file_exists(p) else ProjectSettings.globalize_path("res://").path_join("../starter/steamlink-holen.sh").simplify_path()
+
+
+## Steam Link als normales Programm: läuft in seiner eigenen Umgebung und erscheint auf dem Monitor
+func _link_los() -> void:
+	if _mond_laeuft:
+		return
+	_mond_laeuft = true
+	if not FileAccess.file_exists(_link_pfad()):
+		_link_text.text = "Lade Steam Link von Valve …"
+		var aus := []
+		var code := [1]
+		var id := WorkerThreadPool.add_task(func() -> void:
+			code[0] = OS.execute("sh", ["-c", "unset LD_PRELOAD LD_LIBRARY_PATH; bash " + Programme._q(_holer())], aus, true))
+		while not WorkerThreadPool.is_task_completed(id):
+			await get_tree().create_timer(0.5).timeout
+		WorkerThreadPool.wait_for_task_completion(id)
+		if code[0] != 0:
+			_mond_laeuft = false
+			_link_text.text = "Das hat nicht geklappt: " + "".join(aus).strip_edges().right(300)
+			return
+	_link_text.text = "Steam Link startet …"
+	var f: Dictionary = await Programme.starten({"name": "Steam Link", "befehl": Programme._q(_link_pfad()) + " --size 1600x900", "symbol": "", "terminal": false})
+	_mond_laeuft = false
+	if f.is_empty():
+		_link_text.text = "Steam Link zeigt kein Fenster. " + Programme.fehler.right(400)
+		return
+	os.fenster.verbinden(f)
+	if os.offen == self:
+		_zeigen()
+	else:
+		os.oeffnen("steamlink")
 
 
 func _mond_los() -> void:

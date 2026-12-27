@@ -52,6 +52,7 @@ func _ready() -> void:
 	Einst.geaendert.connect(_anwenden)
 	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_an", "drehschritt", "tempo"]:
 		_anwenden(n)
+	get_tree().create_timer(5.0).timeout.connect(_reste_melden)
 	if Einst.hole("moonlight_start") and Einst.hole("moonlight_pc"):
 		get_tree().create_timer(3.0).timeout.connect(func() -> void: os_.oeffnen("steamlink", "moonlight"))
 	# Meldet dem Starter nach ein paar Sekunden, dass diese Version läuft
@@ -134,9 +135,20 @@ func koppeln(s: Schirm, o: ChefOS) -> void:
 	o.neustart.connect(func() -> void: _schluss(NEUSTART))
 
 
+## Sind von früher noch unsichtbare Programme übrig?
+func _reste_melden() -> void:
+	var n := 0
+	for a in await Aufgaben.liste():
+		if a.art == "eigen" and not a.fenster:
+			n += 1
+	if n:
+		os_.hinweis("Taskmanager", "Ein Programm läuft noch unsichtbar im Hintergrund." if n == 1 else "%d Programme laufen noch unsichtbar im Hintergrund." % n, "Ansehen", func() -> void: os_.oeffnen("aufgaben"), 14)
+
+
 func _schluss(code: int) -> void:
 	os_.fenster.trennen("")
 	studio.schliessen()
+	Programme.alle_beenden()
 	for s in schwebende:
 		s.quelle.trennen("")
 	Einst.sichern()

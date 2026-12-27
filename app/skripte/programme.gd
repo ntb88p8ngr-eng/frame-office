@@ -141,6 +141,8 @@ static func fuer_x11(befehl: String) -> String:
 var fehler := ""
 var schritt := ""                 ## was gerade passiert, für die Anzeige
 var _abgebrochen := false
+var _gestartet: Array[int] = []
+var gezeigt := {}                 ## Name -> Bildschirm und Fenster, damit der Taskmanager sie wiedererkennt
 
 
 func abbrechen() -> void:
@@ -153,6 +155,10 @@ func starten(e: Dictionary, zusatz := "") -> Dictionary:
 	var f := FileAccess.open(protokoll(), FileAccess.WRITE)
 	if f:
 		f.close()
+	if not zusatz:
+		var schon := await _laeuft_schon(e)
+		if schon:
+			return schon
 	if eigene_umgebung():
 		schritt = "Eigene Umgebung"
 		var a := await _starten(e, zusatz, true)
@@ -165,15 +171,36 @@ func starten(e: Dictionary, zusatz := "") -> Dictionary:
 	return b
 
 
+## Viele Programme laufen nur einmal: Ein zweiter Start reicht an das erste weiter und zeigt hier nichts.
+## Hat das erste ein Fenster, nehmen wir es. Hängt es unsichtbar im Hintergrund, muss es vorher weg.
+func _laeuft_schon(e: Dictionary) -> Dictionary:
+	var weg := false
+	for a in await Aufgaben.liste():
+		if a.art == "flatpak" or not (String(a.name).to_lower() == String(e.name).to_lower() or (a.flatpak and String(a.flatpak) in String(e.befehl))):
+			continue
+		if a.fenster:
+			var f: Dictionary = a.fenster.duplicate()
+			f["aufgabe"] = a
+			f["programm"] = e.name
+			return f
+		schritt = "Räume den alten Start weg"
+		Aufgaben.beenden(a)
+		weg = true
+	if weg:
+		await get_tree().create_timer(3.6).timeout
+	return {}
+
+
 func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 	var vorher := {}
-	for f in await Fenster.liste():
+	for f in await Fenster.liste(true):
 		vorher[f.display + f.id] = true
+		vorher[f.display] = true
 	var befehl: String = fuer_x11(e.befehl) + ((" " + _q(zusatz)) if zusatz else "")
 	if e.get("terminal", false):
 		befehl = "for t in konsole xterm; do command -v $t >/dev/null && exec $t -e sh -c %s; done" % _q(befehl)
 	var log := _q(protokoll())
-	var kern := "cd \"$HOME\"; " + UMGEBUNG
+	var kern := "cd \"$HOME\"; " + UMGEBUNG + "export FRAME_OFFICE_PROGRAMM=%s; " % _q(String(e.name).replace("\n", " "))
 	if eigen:
 		# Manche Starter geben sofort zurück, ihr Fenster kommt später: die Umgebung bleibt dann noch offen
 		kern += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- sh -c %s" % [GROESSE.x, GROESSE.y, GROESSE.x, GROESSE.y,
@@ -183,29 +210,57 @@ func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 	var pid := OS.create_process("/bin/sh", ["-c", "{ echo '== %s: %s'; %s; } >>%s 2>&1" % ["eigene Umgebung" if eigen else "direkt", befehl.replace("'", ""), kern, log]])
 	if pid <= 0:
 		return {}
+	_gestartet.append(pid)
 	var beginn := Time.get_ticks_msec()
 	var frist := 40000 if eigen else 25000
 	while Time.get_ticks_msec() - beginn < frist and not _abgebrochen:
 		await get_tree().create_timer(0.5).timeout
 		var bestes := {}
-		for f in await Fenster.liste():
-			if not vorher.has(f.display + f.id) and (bestes.is_empty() or f.breite * f.hoehe > bestes.breite * bestes.hoehe):
+		# In einem neuen Bildschirm gehört jedes Fenster zum Programm, auch ein kleines oder namenloses
+		for f in await Fenster.liste(true):
+			var gross: bool = f.breite >= 300 and f.hoehe >= 200 and f.titel != "Fenster"
+			if (gross or (not vorher.has(f.display) and Time.get_ticks_msec() - beginn > 6000)) and not vorher.has(f.display + f.id) and (bestes.is_empty() or f.breite * f.hoehe > bestes.breite * bestes.hoehe):
 				bestes = f
 		if bestes:
 			bestes["pid"] = pid
 			bestes["programm"] = e.name
+			gezeigt[e.name] = bestes.display + bestes.id
 			return bestes
 		if eigen and not OS.is_process_running(pid):
 			return {}                        # gamescope wollte nicht
-	if eigen or _abgebrochen:
-		OS.execute("pkill", ["-TERM", "-P", str(pid)])
-		OS.kill(pid)
+	# Ohne Fenster bleibt nichts im Hintergrund hängen
+	await _diagnose(pid)
+	gruppe_beenden(pid)
 	return {}
 
 
+## Schreibt ins Protokoll, was die Brille gerade zeigt: hilft, wenn ein Fenster nicht auftaucht
+func _diagnose(pid: int) -> void:
+	var e := await Shell.warte(["sh", "-c", "timeout 6 %s uebersicht; for p in $(ps -o pid= -s %d | head -14); do printf '%%s ' \"$(cat /proc/$p/comm 2>/dev/null)\"; tr '\\0' '\\n' </proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY)=' | tr '\\n' ' '; echo; done" % [_q(Fenster.helfer()), pid]], true)
+	var f := FileAccess.open(protokoll(), FileAccess.READ_WRITE)
+	if f:
+		f.seek_end()
+		f.store_string("\n-- Lage nach dem Warten --\n" + e.text)
+
+
 func beenden(f: Dictionary) -> void:
-	if f.get("pid", 0) > 0 and OS.is_process_running(f.pid):
-		OS.create_process("kill", ["-TERM", str(f.pid)])
+	if f.has("aufgabe"):
+		Aufgaben.beenden(f.aufgabe)
+	elif f.get("pid", 0) > 0:
+		gruppe_beenden(f.pid)
+
+
+## Beendet ein gestartetes Programm mit allem, was dazugehört. Erst höflich, dann mit Nachdruck.
+static func gruppe_beenden(pid: int) -> void:
+	if pid > 1:
+		OS.create_process("sh", ["-c", "pkill -TERM -s %d; kill -TERM -%d 2>/dev/null; sleep 3; pkill -KILL -s %d; kill -KILL -%d 2>/dev/null; true" % [pid, pid, pid, pid]])
+
+
+## Alles beenden, was dieses Frame Office gestartet hat (beim Schließen der App)
+func alle_beenden() -> void:
+	for pid in _gestartet:
+		gruppe_beenden(pid)
+	_gestartet.clear()
 
 
 ## Öffnet eine Adresse im Standardbrowser und liefert dessen Fenster

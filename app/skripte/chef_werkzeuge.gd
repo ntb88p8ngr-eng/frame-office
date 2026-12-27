@@ -125,12 +125,6 @@ static func _kurz(t: String) -> String:
 
 
 func _befehl(b: String) -> String:
-	var aus := []
-	var code := [0]
-	var id := WorkerThreadPool.add_task(func() -> void:
-		code[0] = OS.execute("timeout", ["120", "bash", "-c", "cd \"$HOME\"; exec </dev/null; " + b], aus, true))
-	while not WorkerThreadPool.is_task_completed(id):
-		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(id)
-	var t := "".join(aus).strip_edges()
-	return _kurz("%s%s" % [t if t else "(keine Ausgabe)", "\n[Zeitlimit von 120 s erreicht]" if code[0] == 124 else "\n[Fehlercode %d]" % code[0] if code[0] != 0 else ""])
+	var e := await Shell.warte(["timeout", "120", "bash", "-c", "cd \"$HOME\"; exec </dev/null; " + b], true)
+	var t: String = e.text.strip_edges()
+	return _kurz("%s%s" % [t if t else "(keine Ausgabe)", "\n[Zeitlimit von 120 s erreicht]" if e.code == 124 else "\n[Fehlercode %d]" % e.code if e.code != 0 else ""])

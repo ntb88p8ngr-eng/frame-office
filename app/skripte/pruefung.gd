@@ -235,6 +235,7 @@ func _lauf() -> void:
 
 	await _claude()
 	await _programme()
+	await _aufgaben()
 	await _teleport()
 
 	# Leistungsregelung
@@ -374,6 +375,30 @@ func _programme() -> void:
 	OS.kill(int(e.get("pid", 0))) if int(e.get("pid", 0)) > 0 else null
 	for a: Dictionary in Programme.auf_startseite().duplicate():
 		Programme.entfernen(a.id)
+
+
+## Taskmanager: Zuordnung an einer nachgestellten Prozessliste
+func _aufgaben() -> void:
+	var roh := "1000\n==\n" + "\n".join(["10 1 1000 900 0.5 9000 steam steam -tenfoot", "20 1 1000 60 2.0 50000 gamescope gamescope --backend headless -W 1 -- sh -c flatpak run org.example.Malen",
+		"21 20 1000 60 3.0 90000 malen /app/bin/malen", "30 1 1000 50 1.0 40000 gamescope gamescope --backend headless -- xclock", "31 30 1000 50 1.0 20000 xclock xclock", "40 1 1000 50 1.0 20000 bwrap bwrap --args", "41 40 1000 50 9.0 70000 radio radio", "50 1 0 5 0 10 root root"]) + \
+		"\n==\n30\tUhr\tD::5\t\n31\tUhr\tD::9\t\n==\n40 41 org.example.Radio\n"
+	var f: Array[Dictionary] = [{"display": ":9", "id": "0x1", "titel": "xclock", "breite": 640, "hoehe": 360}]
+	var l := Aufgaben.auswerten(roh, f, 99, false)
+	_soll("Taskmanager: drei Programme", l.map(func(x: Dictionary) -> String: return "%s/%s/%d" % [x.name, x.art, x.pids.size()]) == ["Uhr/eigen/2", "Malen/rest/2", "Radio/flatpak/2"], l)
+	_soll("Taskmanager: Fenster gefunden", not l[0].fenster.is_empty() and l[1].fenster.is_empty())
+	l = Aufgaben.auswerten(roh, f, 99, true)
+	_soll("Taskmanager: Steam ist geschützt", l.any(func(x: Dictionary) -> bool: return x.name == "steam" and x.system))
+	var e := await Shell.warte(["sh", "-c", "x=5; printf '%s|' \"$x  \\\\\" $(echo a b) `echo c`; exit 3"])
+	_soll("Befehle kommen unverändert an", e.text == "5  \\|a|b|c|" and e.code == 3, e)
+	# Echt: ein Programm ohne Fenster starten und beenden
+	var pid := OS.create_process("sh", ["-c", "export FRAME_OFFICE_PROGRAMM=Probe; sleep 300 & sleep 300"])
+	await _warte(1.2)
+	l = await Aufgaben.liste()
+	var da := l.filter(func(x: Dictionary) -> bool: return x.name == "Probe")
+	_soll("Taskmanager: findet ein unsichtbares Programm", da.size() == 1 and da[0].art == "eigen" and not da[0].fenster, l)
+	if da:
+		Aufgaben.beenden(da[0])
+		_soll("Taskmanager: beendet es ganz", await _warte_auf(func() -> bool: return OS.execute("sh", ["-c", "pgrep -r R,S,D -s %d" % pid]) != 0, 6.0))
 
 
 func _teleport() -> void:
