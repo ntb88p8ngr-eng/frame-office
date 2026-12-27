@@ -1,0 +1,6 @@
+app/.godot/
+helfer/build/
+__pycache__/
+aus/
+bau/
+*.blend1

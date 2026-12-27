@@ -1,0 +1,63 @@
+extends Node
+## Einstellungen, dauerhaft gespeichert. Autoload "Einst".
+
+signal geaendert(name_: String)
+
+const DATEI := "user://einstellungen.cfg"
+const STANDARD := {
+	"akzent": Color(1.0, 0.33, 0.07), "akzent_kraft": 1.0, "warm_kraft": 1.0, "farbwechsel": false,
+	"monitor_groesse": 1.0, "monitor_abstand": 0.0, "wand_an": true, "spiegelung": true, "helligkeit": 1.0,
+	"drehschritt": 30.0, "tempo": 2.0, "lautstaerke": 0.8, "hintergrund": 0, "wetter_ort": {}, "auto_update": true,
+	"eingaben": true, "bildrate": 60, "zeichnung": 0, "rekord_schlange": 0,
+	"leistung": 0, "stufe": 2, "randschaerfe": false,
+}
+
+var _cfg := ConfigFile.new()
+var _schmutzig := false
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(ordner())
+	_cfg.load(DATEI)
+	anwenden_ton()
+
+
+func hole(name_: String) -> Variant:
+	return _cfg.get_value("allgemein", name_, STANDARD.get(name_))
+
+
+func setze(name_: String, wert: Variant) -> void:
+	_cfg.set_value("allgemein", name_, wert)
+	geaendert.emit(name_)
+	if name_ == "lautstaerke":
+		anwenden_ton()
+	if not _schmutzig:
+		_schmutzig = true
+		get_tree().create_timer(0.8).timeout.connect(sichern)
+
+
+func sichern() -> void:
+	if _schmutzig:
+		_schmutzig = false
+		_cfg.save(DATEI)
+
+
+func anwenden_ton() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(hole("lautstaerke"), 0.0001)))
+
+
+func _exit_tree() -> void:
+	sichern()
+
+
+## Ordner für Notizen, Zeichnungen und später Projekte
+func ordner(unter := "") -> String:
+	var p := OS.get_environment("HOME").path_join("FrameOffice").path_join(unter)
+	if unter:
+		DirAccess.make_dir_recursive_absolute(p)
+	return p
+
+
+func version() -> String:
+	var p := OS.get_executable_path().get_base_dir().path_join("version.txt")
+	return FileAccess.get_file_as_string(p).strip_edges() if FileAccess.file_exists(p) else "Entwicklung"

@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
+#include "gemeinsam.gdshaderinc"
+
+uniform float art = 0.0; // 0 warm, 1 Akzentlinie, 2 leuchtender Kern
+uniform vec3 warm_farbe = vec3(1.0, 0.74, 0.46);
+
+varying vec3 ort;
+
+void vertex() {
+	ort = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 c;
+	if (art < 0.5) {
+		c = mix(warm_farbe, vec3(1.0), 0.25) * (0.05 + 6.0 * warm_staerke);
+	} else if (art < 1.5) {
+		c = akzent_licht * 6.0 + vec3(0.35) * dot(akzent_licht, vec3(0.333));
+	} else {
+		float y = abs(ort.y);
+		float welle = 0.5 + 0.5 * sin(ort.z * 0.9 + TIME * 0.25);
+		c = akzent_licht * mix(1.0, 2.6, smoothstep(0.0, 3.0, y)) * mix(0.8, 1.1, welle) + vec3(0.02);
+	}
+	ALBEDO = tonwert(c);
+}

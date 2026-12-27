@@ -1,0 +1,71 @@
+config_version=5
+
+[application]
+
+config/name="Frame Office"
+config/version="0.1.0"
+run/main_scene="res://haupt.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(0.02, 0.022, 0.03, 1)
+boot_splash/show_image=false
+config/icon="res://icons/app.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="frame-office"
+
+[audio]
+
+general/text_to_speech=false
+
+[autoload]
+
+Einst="*res://skripte/einst.gd"
+Fenster="*res://skripte/fenster.gd"
+Aktuell="*res://skripte/aktuell.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/vsync/vsync_mode=0
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=false
+
+[physics]
+
+common/physics_ticks_per_second=10
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=0
+lights_and_shadows/directional_shadow/size=1024
+environment/defaults/default_clear_color=Color(0.01, 0.012, 0.02, 1)
+
+[shader_globals]
+
+warm_staerke={
+"type": "float",
+"value": 1.0
+}
+akzent_licht={
+"type": "vec3",
+"value": Vector3(1, 0.33, 0.07)
+}
+belichtung={
+"type": "float",
+"value": 1.5
+}
+
+[xr]
+
+openxr/enabled=true
+openxr/reference_space=2
+openxr/startup_alert=false
+openxr/form_factor=0
+shaders/enabled=true

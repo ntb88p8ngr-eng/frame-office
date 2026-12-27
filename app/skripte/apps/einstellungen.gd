@@ -1,0 +1,101 @@
+extends AppBasis
+
+var _inhalt: VBoxContainer
+var _update: Label
+var _such: Button
+var _messung: Label
+
+
+func bauen() -> void:
+	var v := rahmen("Einstellungen")
+	_inhalt = UI.spalte(24)
+	v.add_child(UI.rolle(_inhalt))
+	_gruppe("Monitor", [
+		["Größe", UI.regler(0.6, 1.5, Einst.hole("monitor_groesse"), func(w: float) -> void: Einst.setze("monitor_groesse", w))],
+		["Näher heran", UI.regler(0, 0.6, Einst.hole("monitor_abstand"), func(w: float) -> void: Einst.setze("monitor_abstand", w))],
+		["Helligkeit", UI.regler(0.3, 1.3, Einst.hole("helligkeit"), func(w: float) -> void: Einst.setze("helligkeit", w))],
+		["Bild auch an der Wand zeigen", UI.schalter(Einst.hole("wand_an"), func(w: bool) -> void: Einst.setze("wand_an", w))],
+	])
+	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
+	_gruppe("Bewegung", [
+		["Drehen in Schritten von", _wahl(["15°", "30°", "45°", "90°"], "drehschritt", [15.0, 30.0, 45.0, 90.0])],
+		["Lauftempo", UI.regler(0.8, 4, Einst.hole("tempo"), func(w: float) -> void: Einst.setze("tempo", w))],
+		["Platz am Schreibtisch", UI.knopf("Hinsetzen", func() -> void: os.hinsetzen.emit())],
+	])
+	_gruppe("Stream und Fenster", [
+		["Bilder pro Sekunde", _wahl(["30", "60", "90"], "bildrate", [30, 60, 90])],
+		["Zeiger und Tasten weitergeben", UI.schalter(Einst.hole("eingaben"), func(w: bool) -> void: Einst.setze("eingaben", w))],
+	])
+	_messung = UI.text("Messe …", 27, 480, UI.LEISE)
+	_gruppe("Leistung", [
+		["Qualität", _wahl(["Automatisch", "Schön", "Ausgewogen", "Schnell"], "leistung", [0, 1, 2, 3])],
+		["Spiegelnder Boden", UI.schalter(Einst.hole("spiegelung"), func(w: bool) -> void: Einst.setze("spiegelung", w))],
+		["Bildrand gröber zeichnen (Versuch)", UI.schalter(Einst.hole("randschaerfe"), func(w: bool) -> void: Einst.setze("randschaerfe", w))],
+		["", _messung],
+	])
+	if os.has_meta("leistung"):
+		var l: Leistung = os.get_meta("leistung")
+		l.gemessen.connect(func() -> void: _messung.text = l.text())
+	_update = UI.text("Version " + Einst.version(), 28, 480, UI.LEISE)
+	_such = UI.knopf("Nach Updates suchen", func() -> void: Aktuell.pruefen())
+	_gruppe("Frame Office", [
+		["Automatisch aktualisieren", UI.schalter(Einst.hole("auto_update"), func(w: bool) -> void: Einst.setze("auto_update", w))],
+		["", _update, _such],
+		["", UI.knopf("Frame Office beenden", func() -> void: os.beenden.emit())],
+	])
+	Aktuell.status.connect(_status)
+	_status(Aktuell.text, Aktuell.bereit)
+
+
+func _status(t: String, bereit: bool) -> void:
+	_update.text = "Version %s%s" % [Einst.version(), "  ·  " + t if t else ""]
+	if bereit and _such.text != "Neu starten":
+		_such.text = "Neu starten"
+		for v: Dictionary in _such.pressed.get_connections():
+			_such.pressed.disconnect(v.callable)
+		_such.pressed.connect(func() -> void: os.neustart.emit())
+
+
+func _gruppe(titel: String, zeilen: Array) -> void:
+	_inhalt.add_child(UI.text(titel, 27, 640, UI.LEISE))
+	var k := UI.karte(30, UI.KARTE, 32)
+	_inhalt.add_child(k)
+	var v := UI.spalte(16)
+	k.add_child(v)
+	for i in zeilen.size():
+		var z: Array = zeilen[i]
+		var h := UI.zeile(30)
+		h.custom_minimum_size.y = 68
+		if z[0]:
+			var l := UI.text(z[0], 30, 500)
+			l.custom_minimum_size.x = 560
+			if not z[1] is HSlider:
+				l.size_flags_horizontal = SIZE_EXPAND_FILL
+			h.add_child(l)
+		for q: Control in z.slice(1):
+			if q is Label:
+				q.size_flags_horizontal = SIZE_EXPAND_FILL
+			q.size_flags_vertical = SIZE_SHRINK_CENTER
+			h.add_child(q)
+		v.add_child(h)
+		if i < zeilen.size() - 1:
+			v.add_child(UI.trenner())
+
+
+func _wahl(namen: Array, schluessel: String, werte: Array) -> HBoxContainer:
+	var z := UI.zeile(10)
+	var kn := []
+	var malen := func() -> void:
+		for i in kn.size():
+			var an: bool = is_equal_approx(float(Einst.hole(schluessel)), float(werte[i]))
+			kn[i].add_theme_stylebox_override("normal", UI.box(Color(UI.AKZENT, 0.85) if an else UI.KARTE_HELL, 20, 18))
+			kn[i].add_theme_color_override("font_color", Color(0.09, 0.04, 0) if an else UI.TEXT)
+	for i in namen.size():
+		var b := UI.knopf(namen[i], func() -> void:
+			Einst.setze(schluessel, werte[i])
+			malen.call(), false, 26)
+		b.custom_minimum_size.x = 130
+		kn.append(b)
+		z.add_child(b)
+	malen.call()
+	return z

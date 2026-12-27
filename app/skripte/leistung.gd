@@ -1,0 +1,154 @@
+class_name Leistung
+extends Node
+## Hält die Bildrate: misst verpasste Bilder und Grafikzeit und wählt danach die Qualitätsstufe.
+## Beginnt vorsichtig, wird schöner, solange Luft ist, und geht sofort zurück, wenn Bilder fehlen.
+
+signal gemessen
+
+const STUFEN := [
+	# Auflösung, MSAA, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s
+	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 2, "stream": 90, "name": "Schön"},
+	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 1, "stream": 60, "name": "Hoch"},
+	{"aufl": 1.0, "msaa": Viewport.MSAA_2X, "spiegel": 1, "stream": 30, "name": "Ausgewogen"},
+	{"aufl": 0.9, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "name": "Schnell"},
+	{"aufl": 0.75, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "name": "Sparsam"},
+]
+const START := 2
+const FENSTER := 2.0          # Sekunden je Messung
+
+var stufe := START
+var bilder := 0.0
+var grafik_ms := 0.0
+var takt := 1.0 / 72.0
+var _welt: Welt
+var _xr: XRInterface
+var _letzte := 0
+var _n := 0
+var _verpasst := 0
+var _gpu := 0.0
+var _seit := 0.0
+var _warm := 4.0
+var _gut := 0
+var _sperre := 0.0            # bis dahin keine höhere Stufe
+var _rueckfaelle := 0
+var _sichtbar := true
+
+
+func _init(welt: Welt, vr: bool) -> void:
+	_welt = welt
+	if vr:
+		_xr = XRServer.find_interface("OpenXR")
+
+
+func _ready() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	if _xr:
+		_xr.connect("session_focussed", func() -> void: _aktiv(true))
+		_xr.connect("session_visible", func() -> void: _aktiv(false))
+	stufe = clampi(Einst.hole("stufe"), 0, STUFEN.size() - 1)
+	neu_einstellen()
+
+
+func _aktiv(an: bool) -> void:
+	_sichtbar = an
+	_warm = 2.0
+
+
+## Nach Änderungen in den Einstellungen
+func neu_einstellen() -> void:
+	var w: int = Einst.hole("leistung")
+	if w > 0:
+		stufe = [0, 0, 2, 3][w]
+	_anwenden()
+
+
+func _anwenden() -> void:
+	var s: Dictionary = STUFEN[stufe]
+	var v := get_viewport()
+	v.msaa_3d = s.msaa
+	_welt.spiegelung(s.spiegel if Einst.hole("spiegelung") else 0)
+	Fenster.hoechstens(s.stream)
+	v.vrs_mode = Viewport.VRS_XR if _xr and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED
+	if _xr:
+		_xr.set("render_target_size_multiplier", s.aufl)
+		var raten: Array = _xr.call("get_available_display_refresh_rates")
+		if raten:
+			raten.sort()
+			var ziel: float = raten[-1] if not raten.has(90.0) else 90.0
+			if stufe >= STUFEN.size() - 1:
+				for r: float in raten:
+					if r >= 72.0:
+						ziel = r
+						break
+			if not is_equal_approx(_xr.call("get_display_refresh_rate"), ziel):
+				_xr.call("set_display_refresh_rate", ziel)
+	_warm = 1.5
+	_zurueck()
+
+
+func _zurueck() -> void:
+	_n = 0
+	_verpasst = 0
+	_gpu = 0
+	_seit = 0
+
+
+func _process(_dt: float) -> void:
+	var jetzt := Time.get_ticks_usec()
+	var d := (jetzt - _letzte) / 1e6
+	_letzte = jetzt
+	if d > 0.5 or not _sichtbar:
+		return
+	if _warm > 0:
+		_warm -= d
+		return
+	_n += 1
+	_seit += d
+	if d > takt * 1.5:
+		_verpasst += 1
+	_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if _seit >= FENSTER:
+		_auswerten()
+		_zurueck()
+
+
+func _auswerten() -> void:
+	bilder = _n / _seit
+	grafik_ms = _gpu / _n
+	var hz := 0.0
+	if _xr:
+		hz = _xr.call("get_display_refresh_rate")
+	else:
+		hz = minf(DisplayServer.screen_get_refresh_rate(), 60.0)
+	takt = 1.0 / (hz if hz > 30.0 else 72.0)
+	gemessen.emit()
+	if int(Einst.hole("leistung")) > 0:
+		return
+	var n := entscheiden(stufe, float(_verpasst) / _n, grafik_ms / 1000.0 / takt, Time.get_ticks_msec() / 1000.0)
+	if n != stufe:
+		stufe = n
+		Einst.setze("stufe", n)
+		_anwenden()
+
+
+## Reine Entscheidung, damit sie sich prüfen lässt.
+## fehlt: Anteil verpasster Bilder, last: Grafikzeit im Verhältnis zur Zeit je Bild (0 = unbekannt)
+func entscheiden(jetzige: int, fehlt: float, last: float, zeit: float) -> int:
+	if fehlt > 0.05 or last > 0.92:
+		_gut = 0
+		_rueckfaelle += 1
+		_sperre = zeit + 30.0 * pow(2, mini(_rueckfaelle, 5))
+		return mini(jetzige + 1, STUFEN.size() - 1)
+	if fehlt > 0.01:
+		_gut = 0
+		return jetzige
+	_gut += 1
+	var genug := 3 if last > 0.0 else 8
+	if _gut >= genug and zeit > _sperre and last < 0.55 and jetzige > 0:
+		_gut = 0
+		return jetzige - 1
+	return jetzige
+
+
+func text() -> String:
+	return "%d Bilder/s  ·  Grafik %s ms  ·  Stufe „%s“" % [roundi(bilder), ("%.1f" % grafik_ms).replace(".", ","), STUFEN[stufe].name]

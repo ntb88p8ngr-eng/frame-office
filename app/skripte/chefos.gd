@@ -1,0 +1,463 @@
+class_name ChefOS
+extends Control
+## Das kleine Betriebssystem auf dem Chef-PC: Startbildschirm, Dock, Apps, Tastatur, Mitteilungen.
+
+signal hinsetzen
+signal beenden
+signal neustart
+
+const APPS := [
+	{"id": "steamlink", "name": "Steam Link", "icon": "steamlink", "farbe": Color(0.07, 0.24, 0.38)},
+	{"id": "fenster", "name": "Fenster", "icon": "fenster", "farbe": Color(0.2, 0.23, 0.3)},
+	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
+	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
+	{"id": "fotos", "name": "Fotos", "icon": "fotos", "farbe": Color(0.08, 0.42, 0.5)},
+	{"id": "malen", "name": "Malen", "icon": "malen", "farbe": Color(0.35, 0.2, 0.7)},
+	{"id": "wetter", "name": "Wetter", "icon": "wetter", "farbe": Color(0.12, 0.38, 0.75)},
+	{"id": "uhr", "name": "Uhr", "icon": "uhr", "farbe": Color(0.1, 0.11, 0.15)},
+	{"id": "rechner", "name": "Rechner", "icon": "rechner", "farbe": Color(0.12, 0.13, 0.17)},
+	{"id": "schlange", "name": "Neon-Schlange", "icon": "schlange", "farbe": Color(0.05, 0.42, 0.3)},
+	{"id": "musik", "name": "Musik", "icon": "musik", "farbe": Color(0.8, 0.15, 0.3)},
+	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
+	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
+]
+const DOCK := ["steamlink", "musik", "licht", "einstellungen"]
+const PALETTEN := [
+	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
+	[Color(0.02, 0.05, 0.07), Color(0.03, 0.34, 0.33), Color(0.05, 0.13, 0.32)],
+	[Color(0.045, 0.025, 0.08), Color(0.42, 0.10, 0.36), Color(0.13, 0.12, 0.44)],
+	[Color(0.03, 0.03, 0.035), Color(0.16, 0.16, 0.18), Color(0.08, 0.085, 0.1)],
+]
+
+var offen: AppBasis
+var _apps := {}
+var _icons := {}
+var _start: Control
+var _ebene: Control
+var _rueck: ColorRect
+var _leiste: Control
+var _balken: Button
+var _tastatur: Tastatur
+var _tast_an := false
+var _uhr: Label
+var _akku: Label
+var _hinweise: VBoxContainer
+var _wetterkachel: VBoxContainer
+var _uhrkachel: Control
+var _pfeil: Control
+var _letzter_zeiger := 0
+var _bewegt_bis := 0
+
+
+func _ready() -> void:
+	theme = UI.thema()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var h := ColorRect.new()
+	h.set_anchors_preset(PRESET_FULL_RECT)
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shader/hintergrund.gdshader")
+	h.material = m
+	add_child(h)
+	_faerben(m)
+	Einst.geaendert.connect(func(n: String) -> void:
+		if n == "hintergrund":
+			_faerben(m)
+		elif n == "wetter_ort":
+			wetter_laden())
+	_startseite()
+	_rueck = ColorRect.new()
+	_rueck.color = UI.GRUND.darkened(0.3)
+	_rueck.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_rueck.visible = false
+	add_child(_rueck)
+	_ebene = Control.new()
+	_ebene.set_anchors_preset(PRESET_FULL_RECT)
+	_ebene.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_ebene)
+	_statusleiste()
+	_tastatur = Tastatur.new()
+	_tastatur.position = Vector2(150, 1090)
+	_tastatur.size = Vector2(1620, Tastatur.HOEHE)
+	_tastatur.custom_minimum_size = _tastatur.size
+	_tastatur.visible = false
+	_tastatur.schliessen.connect(func() -> void:
+		get_viewport().gui_release_focus()
+		_tastatur_zeigen(false))
+	add_child(_tastatur)
+	_balken = Button.new()
+	_balken.focus_mode = FOCUS_NONE
+	_balken.size = Vector2(520, 44)
+	_balken.position = Vector2(700, 1036)
+	for z in ["normal", "hover", "pressed"]:
+		_balken.add_theme_stylebox_override(z, StyleBoxEmpty.new())
+	_balken.draw.connect(func() -> void:
+		var hell := 1.0 if _balken.is_hovered() else 0.62
+		_balken.draw_style_box(UI.box(Color(1, 1, 1, hell), 5), Rect2(120, 20, 280, 9)))
+	_balken.pressed.connect(nach_hause)
+	_balken.visible = false
+	add_child(_balken)
+	_hinweise = UI.spalte(12)
+	_hinweise.position = Vector2(1300, 70)
+	_hinweise.custom_minimum_size = Vector2(580, 0)
+	_hinweise.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_hinweise)
+	get_viewport().gui_focus_changed.connect(_fokus)
+	_pfeil = Control.new()
+	_pfeil.mouse_filter = MOUSE_FILTER_IGNORE
+	_pfeil.z_index = 100
+	_pfeil.draw.connect(func() -> void:
+		_pfeil.draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.35), true, -1, true)
+		_pfeil.draw_circle(Vector2.ZERO, 8, Color.WHITE, true, -1, true))
+	_pfeil.visible = false
+	add_child(_pfeil)
+	var t := Timer.new()
+	t.wait_time = 1
+	t.autostart = true
+	t.timeout.connect(_sekunde)
+	add_child(t)
+	_sekunde()
+	wetter_laden()
+
+
+func _faerben(m: ShaderMaterial) -> void:
+	var p: Array = PALETTEN[clampi(Einst.hole("hintergrund"), 0, PALETTEN.size() - 1)]
+	for i in 3:
+		m.set_shader_parameter("c%d" % i, p[i])
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouse:
+		_letzter_zeiger = Time.get_ticks_msec()
+		_pfeil.visible = true
+		_pfeil.position = e.position
+	elif e is InputEventKey and e.pressed and not e.has_meta("schirm"):
+		if _tast_an and e.keycode != KEY_ESCAPE:
+			_tastatur_zeigen(false)          # echte Tastatur im Einsatz
+		if e.keycode == KEY_ESCAPE and offen and not (offen.info.id in ["steamlink", "fenster"] and Fenster.laeuft()):
+			nach_hause()
+			accept_event()
+
+
+func _process(_dt: float) -> void:
+	if _pfeil.visible and Time.get_ticks_msec() - _letzter_zeiger > 2500:
+		_pfeil.visible = false
+
+
+## Gewünschte Bilder pro Sekunde ohne Eingaben: ruhige Flächen kosten so fast nichts
+func bildrate() -> float:
+	if Time.get_ticks_msec() < _bewegt_bis:
+		return 60.0
+	return offen.rate if offen else 8.0
+
+
+func _bewegt(ms := 450) -> void:
+	_bewegt_bis = maxi(_bewegt_bis, Time.get_ticks_msec() + ms)
+
+
+# ------------------------------------------------------------------ Startseite
+func _startseite() -> void:
+	_start = Control.new()
+	_start.set_anchors_preset(PRESET_FULL_RECT)
+	_start.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_start)
+	# Kacheln links
+	var links := UI.spalte(28)
+	links.position = Vector2(96, 118)
+	links.custom_minimum_size = Vector2(500, 0)
+	_start.add_child(links)
+	var k1 := UI.karte(0, Color(0.03, 0.035, 0.05, 0.55), 40)
+	k1.custom_minimum_size = Vector2(500, 330)
+	_uhrkachel = Control.new()
+	_uhrkachel.draw.connect(_uhr_malen)
+	k1.add_child(_uhrkachel)
+	k1.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "uhr"))
+	links.add_child(k1)
+	var k2 := UI.karte(32, Color(0.10, 0.30, 0.62, 0.62), 40)
+	k2.custom_minimum_size = Vector2(500, 330)
+	_wetterkachel = UI.spalte(4)
+	k2.add_child(_wetterkachel)
+	k2.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "wetter"))
+	links.add_child(k2)
+	# App-Raster rechts
+	var raster := GridContainer.new()
+	raster.columns = 5
+	raster.position = Vector2(690, 118)
+	raster.add_theme_constant_override("h_separation", 52)
+	raster.add_theme_constant_override("v_separation", 40)
+	_start.add_child(raster)
+	for a in APPS:
+		if a.id not in DOCK:
+			raster.add_child(_appknopf(a, 164, true))
+	# Dock
+	var dock := PanelContainer.new()
+	dock.add_theme_stylebox_override("panel", UI.box(Color(1, 1, 1, 0.13), 52, 24))
+	var z := UI.zeile(34)
+	dock.add_child(z)
+	for d in DOCK:
+		z.add_child(_appknopf(info(d), 140, false))
+	dock.position = Vector2(1920 / 2.0 - (140 * 4 + 34 * 3 + 48) / 2.0, 846)
+	_start.add_child(dock)
+
+
+func info(id: String) -> Dictionary:
+	for a in APPS:
+		if a.id == id:
+			return a
+	return {}
+
+
+func _kachel(e: InputEvent, id: String) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		oeffnen(id)
+
+
+func _appknopf(a: Dictionary, d: int, mit_name: bool) -> Control:
+	var v := UI.spalte(10)
+	var b := TextureButton.new()
+	b.texture_normal = load("res://icons/%s.svg" % a.icon)
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.custom_minimum_size = Vector2(d, d)
+	b.focus_mode = FOCUS_NONE
+	b.pivot_offset = Vector2(d, d) / 2
+	b.mouse_entered.connect(func() -> void: b.create_tween().tween_property(b, "scale", Vector2.ONE * 1.05, 0.1))
+	b.mouse_exited.connect(func() -> void: b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))
+	b.button_down.connect(func() -> void: b.modulate = Color(0.72, 0.72, 0.72))
+	b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
+	b.pressed.connect(func() -> void: oeffnen(a.id))
+	b.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_icons[a.id] = b
+	v.add_child(b)
+	if mit_name:
+		var l := UI.text(a.name, 25, 560)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.custom_minimum_size = Vector2(d + 24, 0)
+		v.add_child(l)
+	return v
+
+
+func _uhr_malen() -> void:
+	var t := Time.get_datetime_dict_from_system()
+	var m := Vector2(168, 165)
+	_uhrkachel.draw_circle(m, 122, Color(1, 1, 1, 0.94), true, -1, true)
+	for i in 60:
+		var r := Vector2.from_angle(i * TAU / 60)
+		var lang := 18.0 if i % 5 == 0 else 7.0
+		_uhrkachel.draw_line(m + r * 112, m + r * (112 - lang), Color(0.08, 0.09, 0.12, 0.9 if i % 5 == 0 else 0.35), 4 if i % 5 == 0 else 2, true)
+	var zeiger := func(anteil: float, l: float, d: float, f: Color) -> void:
+		var r := Vector2.from_angle(anteil * TAU - PI / 2)
+		_uhrkachel.draw_line(m - r * 14, m + r * l, f, d, true)
+	var dunkel := Color(0.08, 0.09, 0.12)
+	zeiger.call((t.hour % 12 + t.minute / 60.0) / 12.0, 62.0, 10.0, dunkel)
+	zeiger.call((t.minute + t.second / 60.0) / 60.0, 92.0, 7.0, dunkel)
+	zeiger.call(t.second / 60.0, 98.0, 3.0, UI.AKZENT)
+	_uhrkachel.draw_circle(m, 8, UI.AKZENT, true, -1, true)
+	var tage := ["SONNTAG", "MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG", "FREITAG", "SAMSTAG"]
+	_uhrkachel.draw_string(UI.schrift(700), Vector2(322, 122), tage[t.weekday], HORIZONTAL_ALIGNMENT_LEFT, 170, 22, UI.AKZENT)
+	_uhrkachel.draw_string(UI.schrift(650), Vector2(318, 216), str(t.day), HORIZONTAL_ALIGNMENT_LEFT, -1, 96, UI.TEXT)
+	_uhrkachel.draw_string(UI.schrift(500), Vector2(322, 256), MONATE[t.month - 1], HORIZONTAL_ALIGNMENT_LEFT, 170, 26, UI.LEISE)
+
+
+const MONATE := ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+
+
+func _statusleiste() -> void:
+	_leiste = Control.new()
+	_leiste.set_anchors_preset(PRESET_TOP_WIDE)
+	_leiste.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_leiste)
+	_uhr = UI.text("", 27, 650)
+	_uhr.position = Vector2(56, 18)
+	_leiste.add_child(_uhr)
+	var r := UI.zeile(14)
+	r.position = Vector2(1690, 18)
+	r.custom_minimum_size = Vector2(174, 0)
+	r.alignment = BoxContainer.ALIGNMENT_END
+	for s in ["wlan", "akku"]:
+		var i := UI.bildflaeche(load("res://icons/z_%s.svg" % s))
+		i.custom_minimum_size = Vector2(34, 34)
+		if s == "akku":
+			_akku = UI.text("", 24, 600)
+			r.add_child(i)
+			r.add_child(_akku)
+		else:
+			r.add_child(i)
+	_leiste.add_child(r)
+
+
+static func akku() -> int:
+	var d := DirAccess.open("/sys/class/power_supply")
+	if d:
+		for n in d.get_directories():
+			var p := "/sys/class/power_supply/%s/" % n
+			if FileAccess.get_file_as_string(p + "type").strip_edges() == "Battery" and FileAccess.file_exists(p + "capacity"):
+				return int(FileAccess.get_file_as_string(p + "capacity"))
+	return -1
+
+
+func _sekunde() -> void:
+	var t := Time.get_datetime_dict_from_system()
+	_uhr.text = "%02d:%02d" % [t.hour, t.minute]
+	_uhrkachel.queue_redraw()
+	if t.second % 20 == 0 or _akku.text.is_empty():
+		var a := akku()
+		_akku.text = "%d %%" % a if a >= 0 else "Netz"
+
+
+# ------------------------------------------------------------------ Apps
+func oeffnen(id: String, ziel: Variant = null) -> void:
+	_bewegt()
+	if offen and offen.info.id == id:
+		offen.gezeigt(ziel)
+		return
+	if offen:
+		_schliessen(false)
+	if not _apps.has(id):
+		var a: AppBasis = load("res://skripte/apps/%s.gd" % id).new()
+		a.os = self
+		a.info = info(id)
+		a.set_anchors_preset(PRESET_FULL_RECT)
+		var rahmen := PanelContainer.new()
+		rahmen.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		rahmen.set_anchors_preset(PRESET_FULL_RECT)
+		rahmen.clip_contents = true
+		var g := Panel.new()
+		g.add_theme_stylebox_override("panel", UI.box(UI.GRUND, 0))
+		rahmen.add_child(g)
+		rahmen.add_child(a)
+		_ebene.add_child(rahmen)
+		_apps[id] = a
+		a.bauen()
+	offen = _apps[id]
+	var r: Control = offen.get_parent()
+	r.visible = true
+	_ebene.move_child(r, -1)
+	var k: Control = _icons[id]
+	var mitte := k.global_position + k.size / 2
+	r.pivot_offset = mitte
+	r.scale = Vector2.ONE * 0.12
+	r.modulate.a = 0
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(r, "scale", Vector2.ONE, 0.32)
+	tw.tween_property(r, "modulate:a", 1.0, 0.14)
+	tw.tween_property(_start, "modulate:a", 0.0, 0.2)
+	tw.chain().tween_callback(func() -> void:
+		_start.visible = offen == null
+		_rueck.visible = offen != null)
+	_balken.visible = true
+	offen.gezeigt(ziel)
+
+
+func nach_hause() -> void:
+	if offen:
+		_schliessen(true)
+
+
+func _schliessen(animiert: bool) -> void:
+	_bewegt()
+	var a := offen
+	offen = null
+	get_viewport().gui_release_focus()
+	_tastatur_zeigen(false)
+	a.verborgen()
+	leiste_zeigen(true)
+	var r: Control = a.get_parent()
+	if not animiert:
+		r.visible = false
+		return
+	_balken.visible = false
+	_rueck.visible = false
+	_start.visible = true
+	var k: Control = _icons[a.info.id]
+	r.pivot_offset = k.global_position + k.size / 2
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(r, "scale", Vector2.ONE * 0.1, 0.28)
+	tw.tween_property(r, "modulate:a", 0.0, 0.2)
+	tw.tween_property(_start, "modulate:a", 1.0, 0.2)
+	tw.chain().tween_callback(func() -> void:
+		if offen != a:
+			r.visible = false)
+
+
+func leiste_zeigen(an: bool) -> void:
+	_leiste.visible = an
+	_balken.visible = an and offen != null
+
+
+# ------------------------------------------------------------------ Tastatur
+func _fokus(k: Control) -> void:
+	var feld: bool = (k is LineEdit and k.editable) or (k is TextEdit and k.editable)
+	_tastatur_zeigen(feld and Time.get_ticks_msec() - _letzter_zeiger < 1500)
+
+
+func _tastatur_zeigen(an: bool) -> void:
+	if an == _tast_an:
+		return
+	_tast_an = an
+	_bewegt()
+	_tastatur.visible = true
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_tastatur, "position:y", 1080.0 - Tastatur.HOEHE - 48 if an else 1090.0, 0.25)
+	tw.tween_property(_ebene, "offset_bottom", -float(Tastatur.HOEHE + 40) if an else 0.0, 0.25)
+	if not an:
+		tw.chain().tween_callback(func() -> void: _tastatur.visible = _tast_an)
+
+
+# ------------------------------------------------------------------ Mitteilungen
+func hinweis(titel: String, inhalt: String, aktion := "", tun := Callable(), dauer := 6.0) -> void:
+	_bewegt()
+	var k := UI.karte(24, Color(0.13, 0.14, 0.18, 0.97), 30)
+	k.custom_minimum_size = Vector2(580, 0)
+	var z := UI.zeile(20)
+	var v := UI.spalte(2)
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.add_child(UI.text(titel, 28, 680))
+	var t := UI.text(inhalt, 24, 420, UI.LEISE)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(t)
+	z.add_child(v)
+	k.add_child(z)
+	var weg := func() -> void:
+		if is_instance_valid(k):
+			var tw := k.create_tween()
+			tw.tween_property(k, "modulate:a", 0.0, 0.2)
+			tw.tween_callback(k.queue_free)
+	if aktion:
+		z.add_child(UI.knopf(aktion, func() -> void:
+			tun.call()
+			weg.call(), true, 24))
+	k.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			weg.call())
+	_hinweise.add_child(k)
+	k.modulate.a = 0
+	k.create_tween().tween_property(k, "modulate:a", 1.0, 0.2)
+	get_tree().create_timer(dauer).timeout.connect(weg)
+
+
+# ------------------------------------------------------------------ Wetterkachel
+func wetter_laden() -> void:
+	var o: Dictionary = Einst.hole("wetter_ort")
+	UI.leeren(_wetterkachel)
+	if o.is_empty():
+		_wetterkachel.add_child(UI.text("Wetter", 30, 650))
+		var t := UI.text("Tippen und einen Ort wählen", 26, 450, Color(1, 1, 1, 0.75))
+		_wetterkachel.add_child(t)
+		return
+	_wetterkachel.add_child(UI.text(o.name, 34, 650))
+	var d := await Wetterdienst.laden(self, o)
+	if d.is_empty() or _wetterkachel.get_child_count() > 1:
+		return
+	var j: Dictionary = d.current
+	var z := UI.zeile(10)
+	var g := UI.text("%d°" % roundi(j.temperature_2m), 104, 300)
+	g.size_flags_horizontal = SIZE_EXPAND_FILL
+	z.add_child(g)
+	var s := Wettersymbol.new(int(j.weather_code), int(j.is_day) == 1)
+	s.custom_minimum_size = Vector2(120, 120)
+	z.add_child(s)
+	_wetterkachel.add_child(z)
+	_wetterkachel.add_child(UI.text(Wetterdienst.wort(int(j.weather_code)), 28, 600))
+	_wetterkachel.add_child(UI.text("H: %d°  T: %d°" % [roundi(d.daily.temperature_2m_max[0]), roundi(d.daily.temperature_2m_min[0])], 26, 500, Color(1, 1, 1, 0.75)))
