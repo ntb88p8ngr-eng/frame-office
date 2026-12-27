@@ -61,6 +61,7 @@ func bauen() -> void:
 		l.gemessen.connect(func() -> void: _messung.text = l.text())
 	_inhalt.add_child(UI.text("KI-Zugänge (API-Keys)", 27, 640, UI.LEISE))
 	_inhalt.add_child(Zugaenge.new())
+	_inhalt.add_child(TeamUI.absatz("Mikrofon und gesprochene Antworten laufen über den OpenAI-Key. Ohne ihn bleibt das Mikrofon ausgeblendet.", 25, 440, UI.LEISE))
 	_gruppe("Linux-Programme", [["Eigene Umgebung je Programm", UI.schalter(Einst.hole("programme_eigen"), func(w: bool) -> void: Einst.setze("programme_eigen", w))]])
 	_update = UI.text("Version " + Einst.version(), 28, 480, UI.LEISE)
 	_such = UI.knopf("Nach Updates suchen", func() -> void: Aktuell.pruefen())
