@@ -105,6 +105,8 @@ func _tippen(t: String) -> void:
 func _lauf() -> void:
 	await _warte(1.0)
 	print("Selbsttest")
+	var apps := PruefungApps.new()
+	apps.vorbereiten()
 	for a: Dictionary in ChefOS.APPS:
 		await _klick(_os._icons[a.id])
 		await _warte(0.5)
@@ -238,6 +240,7 @@ func _lauf() -> void:
 	await load("res://skripte/pruefung_etage.gd").new().laufen(self)
 	await _programme()
 	await _aufgaben()
+	await apps.lauf(self)
 	await _teleport()
 	await PruefungDinge.new().lauf(self, _haupt)
 

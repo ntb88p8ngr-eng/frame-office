@@ -1,4 +1,4 @@
-"""Nachgebaute Dienste für Finanzen, FruitBasket und Spotify im Selbsttest. Aufruf: python3 apps_attrappe.py PORT
+"""Nachgebaute Dienste für Finanzen, FruitBasket und Spotify im Selbsttest. Aufruf: python3 apps_attrappe.py PORT [PID, mit der sie endet]
 
 Antwortet unter /yahoo, /gecko, /ezb, /flathub, /fdroid, /katalog, /konto und /spotify. Die Kurse sind erfunden.
 Aufbau der Antworten wie bei den echten Diensten (Stand Dezember 2026). Kein echter Anbieter, kein Konto nötig.
@@ -6,9 +6,11 @@ Aufbau der Antworten wie bei den echten Diensten (Stand Dezember 2026). Kein ech
 import hashlib
 import json
 import math
+import os
 import random
 import struct
 import sys
+import threading
 import time
 import urllib.parse
 import zlib
@@ -227,6 +229,16 @@ class H(BaseHTTPRequestHandler):
         self.alles("PUT")
 
 
+def wache(pid):
+    """Endet mit dem Selbsttest, auch wenn der abstürzt"""
+    while os.path.exists("/proc/%d" % pid):
+        time.sleep(2)
+    os._exit(0)
+
+
 if __name__ == "__main__":
+    os.closerange(3, 256)               # nichts vom Aufrufer offen halten, z. B. Sperrdateien
+    if len(sys.argv) > 2:
+        threading.Thread(target=wache, args=(int(sys.argv[2]),), daemon=True).start()
     BASIS = "http://127.0.0.1:" + sys.argv[1]
     ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()

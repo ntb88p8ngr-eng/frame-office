@@ -4,7 +4,7 @@ extends RefCounted
 
 const PFAD := "/org/mpris/MediaPlayer2"
 const SPIELER := "org.mpris.MediaPlayer2.Player"
-const VORSPANN := "unset LD_PRELOAD LD_LIBRARY_PATH; "
+const VORSPANN := "unset LD_PRELOAD LD_LIBRARY_PATH; export LC_ALL=C.UTF-8; "
 ## Alle Spieler auf einmal: je Spieler eine Zeile @@Name, dann Zustand und Anzeigename. playerctld wäre doppelt.
 const FRAGE := VORSPANN + "if [ -z \"$NUR_GDBUS\" ] && command -v busctl >/dev/null; then
 l=$(timeout 3 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ListNames 2>/dev/null)

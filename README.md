@@ -35,7 +35,7 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegun
 
 ## Chef-PC
 
-Apps: Steam Link, Claude, Überwachung, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
+Apps: Steam Link, Claude, Überwachung, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Spotify, Finanzen, FruitBasket, Licht, Einstellungen.
 
 **PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
 Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, beide in der App Steam Link:
@@ -53,6 +53,32 @@ Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach �
 Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
+
+### Widgets
+
+Links auf der Startseite: Uhr, Wetter, Musik, Finanzen, Kalender, Notiz, System, Agents, Schnellschalter, Weltuhr und Foto, je nach Art klein, mittel oder groß.
+Wischen blättert, „Anpassen“ oder langes Drücken öffnet das Bearbeiten. Widgets fragen nur Daten ab, solange man sie sieht.
+
+### Musik und Spotify
+
+Das Musik-Widget und die App Spotify zeigen und steuern alles, was auf der Brille Musik spielt (MPRIS), ohne Anmeldung.
+Das offizielle Spotify gibt es für Linux nur für x86-64. Auf der Brille gehen Riff (Flathub, braucht Premium) und der Web-Player in Google Chrome.
+Für Handy, PC und Lautsprecher verbindet man das Konto über eine eigene [Client-ID](https://developer.spotify.com/dashboard) mit der Redirect URI `http://127.0.0.1:8912/callback`. Spotify verlangt dafür Premium. Die Tokens liegen bei den API-Keys.
+
+### FruitBasket
+
+App Store mit drei Quellen. Installiert wird nur, was man antippt, alles im Benutzerordner. Neue Apps landen auf der Startseite.
+
+- **Linux** von Flathub mit Suche, Größe und Prozessor. Apps nur für x86-64 sind gekennzeichnet und lassen sich nicht installieren.
+- **Web-Apps** wie Xbox Cloud Gaming, YouTube oder Twitch als eigenes Fenster in Google Chrome oder Chromium. Für Spotify und Netflix muss es Chrome sein.
+- **Android** von F-Droid, jede Datei gegen SHA-256 geprüft. SteamOS 0.5 nimmt sie über „Zu Steam hinzufügen“ an und startet sie mit Lepton. Findet die App keinen Android-Unterbau, bleibt es beim Herunterladen. Auf der Steam Frame noch nicht erprobt.
+
+Der Katalog steht in `app/daten/fruitbasket.json`. Die App lädt die neueste Fassung aus `main` nach, sobald `stand` höher ist. Einträge haben eine Art (`flathub`, `web`, `android`) und eine Kennung oder https-Adresse, Befehle sind nicht möglich.
+
+### Finanzen
+
+Beobachtungsliste und Bestand für Aktien, ETFs und Krypto mit Verlauf über einen Tag bis fünf Jahre, umgerechnet in Euro. Kein Handel, keine Anlageberatung, Kurse verzögert.
+Aktien und ETFs kommen über die inoffizielle Chart-Schnittstelle von Yahoo Finance, Krypto von CoinGecko, die Umrechnung von Frankfurter (EZB). Fällt eine Quelle aus, bleiben die letzten Kurse stehen.
 
 ### Taskmanager
 
