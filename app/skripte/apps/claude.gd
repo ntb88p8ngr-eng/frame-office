@@ -195,12 +195,12 @@ func _stand() -> void:
 	_modellknopf.text = Ki.modellname("anthropic", _g.modell) + "  ▾"
 
 
-const SCHRITTE := {"befehl": "Befehl", "programme_auflisten": "Schaut nach Programmen", "programm_starten": "Startet", "app_oeffnen": "Öffnet", "bildschirm_ansehen": "Sieht auf den Monitor", "licht": "Stellt das Licht ein", "monitore": "Stellt die Monitore ein", "datei_lesen": "Liest", "datei_schreiben": "Schreibt"}
+const SCHRITTE := {"befehl": "Befehl", "programme_auflisten": "Schaut nach Programmen", "programm_starten": "Startet", "app_oeffnen": "Öffnet", "bildschirm_ansehen": "Sieht auf den Monitor", "licht": "Stellt das Licht ein", "monitore": "Stellt die Monitore ein", "datei_lesen": "Liest", "datei_schreiben": "Schreibt", "team_stand": "Sieht nach dem Team", "ziel_an_buero": "Ziel für das Büro:", "auftrag_an_agent": "Auftrag für"}
 
 
 func _schritt(n: String, a: Dictionary) -> void:
 	_chat.abschliessen()
-	_chat.blase("schritt", "%s %s" % [SCHRITTE.get(n, n), a.get("zweck", a.get("name", a.get("app", a.get("pfad", ""))))])
+	_chat.blase("schritt", "%s %s" % [SCHRITTE.get(n, n), a.get("zweck", a.get("name", a.get("app", a.get("ziel", a.get("pfad", "")))))])
 
 
 ## Zeigt, was Claude tun will, und wartet auf die Entscheidung

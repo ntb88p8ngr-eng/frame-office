@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, blend_premul_alpha, cull_d
 
 uniform sampler2D spiegel_a : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2D spiegel_b : filter_linear_mipmap, repeat_enable, hint_default_black;
+uniform vec2 schalter = vec2(1.0);
 instance uniform vec4 spiegel = vec4(0.0, 1.0, 0.0, 1.0);
 instance uniform vec4 farbe : source_color = vec4(0.5, 0.2, 0.05, 0.7);
 instance uniform vec3 licht_a = vec3(0.30, 0.27, 0.23);
@@ -20,6 +21,8 @@ void vertex() {
 }
 
 void fragment() {
+	float warm = warm_staerke * schalter.x;
+	vec3 akzent = akzent_licht * schalter.y;
 	float h = dot(ort, spiegel.xyz) - spiegel.w;
 	if (h > 0.0) {
 		discard;
@@ -27,13 +30,14 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	bool flaeche = !FRONT_FACING;
 	vec3 n = flaeche ? spiegel.xyz : normalize(norm);
-	vec3 licht = licht_a * warm_staerke * 1.2 + licht_b * akzent_licht + licht_c * 1.6;
+	vec3 licht = licht_a * warm * 1.2 + licht_b * akzent + licht_c * 1.6;
 	vec2 uv = richtung_uv(reflect(-v, n));
-	vec3 bild = textureLod(spiegel_a, uv, 1.5).rgb * warm_staerke + textureLod(spiegel_b, uv, 1.5).rgb * akzent_licht;
+	vec3 bild = textureLod(spiegel_a, uv, 1.5).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.5).rgb * akzent;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float f = 0.03 + 0.5 * pow(1.0 - nv, 5.0);
 	float rand = smoothstep(-0.0030, 0.0, h);
-	vec3 c = farbe.rgb * licht * (flaeche ? 1.15 : 0.80) * (1.0 + 0.7 * rand) + min(bild, vec3(4.0)) * f;
-	ALBEDO = tonwert(c);
-	ALPHA = clamp(farbe.a + 0.15 * float(flaeche) + 0.2 * rand, 0.0, 1.0);
+	float a = clamp(farbe.a + 0.12 * float(flaeche) + 0.15 * rand, 0.0, 1.0);
+	vec3 c = farbe.rgb * licht * (flaeche ? 1.1 : 0.85) * (1.0 + 0.5 * rand);
+	ALBEDO = tonwert(c) * a + tonwert(min(bild, vec3(4.0)) * f);
+	ALPHA = a;
 }

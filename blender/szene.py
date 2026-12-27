@@ -360,6 +360,8 @@ OEFFNUNGEN = [
     ("raum", (9.20, -1.55, -.1), (9.395, 1.55, 3.3)), ("raum", (9.14, -1.4, -.1), (9.225, 1.4, 2.26)),   # Aufzugsfront
     ("raum", (4.90, -2.75, .8), (5.02, -2.5, 1.5)), ("raum", (4.96, -4.1, 0), (5.04, 4.1, .08)),         # Türgriff, Schwelle
     ("glas", (4.99, -4.1, -.1), (5.01, 4.1, 3.5)),                                                       # Glaswand, neu mit Tür
+    ("moebel", (6.9, 4.7, -.1), (7.9, 5.7, 1.0)), ("pflanze", (5.7, 3.5, .3), (8.2, 7.2, 3.4)),          # Baum mitten im Durchgang
+    ("moebel", (5.8, -5.35, -.1), (6.6, -4.5, 1.0)), ("pflanze", (4.4, -7, .3), (8.2, -3.0, 3.4)),       # Palme vor dem Flur
     ("tisch", (-1.08, -.55, .748), (-.88, -.38, .86)),                                                   # Tasse: wird beweglich
     ("moebel", (2.5, 1.45, .380), (2.85, 1.85, .435)),                                                   # Bücher auf dem Couchtisch
 ]

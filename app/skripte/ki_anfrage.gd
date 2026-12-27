@@ -4,10 +4,15 @@ extends RefCounted
 ## Kann Antworten Stück für Stück liefern (Server-Sent Events).
 
 signal ereignis(daten: Dictionary)
+signal verbunden                  ## ein Ereignisstrom steht
 signal _ende(ergebnis: Dictionary)
 
 const STILLE := 240.0             ## so lange darf ein Anbieter schweigen
 
+static var _offene := []
+
+var stille := STILLE
+var takt := 6                     ## ms zwischen zwei Blicken aufs Netz; lange Ströme schauen seltener
 var _faden: Thread
 var _halt := false
 
@@ -25,15 +30,33 @@ func senden_roh(url: String, kopf: PackedStringArray, inhalt: PackedByteArray) -
 	return await _starten(HTTPClient.METHOD_POST, url, kopf, inhalt)
 
 
+## Jede andere Methode (HTTPClient.METHOD_…), Inhalt als Text oder Bytes
+func anfragen(art: int, url: String, kopf: PackedStringArray, inhalt: Variant = "") -> Dictionary:
+	return await _starten(art, url, kopf, inhalt)
+
+
 func abbrechen() -> void:
 	_halt = true
 
 
+## Beim Beenden der App: alle Verbindungen schließen und die Threads einsammeln
+static func alle_beenden() -> void:
+	for a: KiAnfrage in _offene:
+		a._halt = true
+	for a: KiAnfrage in _offene:
+		if a._faden and a._faden.is_started():
+			a._faden.wait_to_finish()
+	_offene.clear()
+
+
 func _starten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) -> Dictionary:
 	_faden = Thread.new()
+	_offene.append(self)
 	_faden.start(_lauf.bind(art, url, kopf, inhalt))
 	var e: Dictionary = await _ende
-	_faden.wait_to_finish()
+	if _faden.is_started():
+		_faden.wait_to_finish()
+	_offene.erase(self)
 	return e
 
 
@@ -43,7 +66,7 @@ func _lauf(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) -> v
 
 
 func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) -> Dictionary:
-	var erg := {"code": 0, "text": "", "roh": PackedByteArray(), "warten": 0.0, "abbruch": false}
+	var erg := {"code": 0, "text": "", "roh": PackedByteArray(), "warten": 0.0, "abbruch": false, "kopf": {}}
 	var tls := url.begins_with("https://")
 	var rest := url.trim_prefix("https://").trim_prefix("http://")
 	var i := rest.find("/")
@@ -68,7 +91,7 @@ func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) 
 	var ok := c.request_raw(art, pfad, kopf, inhalt) if inhalt is PackedByteArray else c.request(art, pfad, kopf, inhalt)
 	if ok != OK:
 		return erg
-	frist = Time.get_ticks_msec() + int(STILLE * 1000)
+	frist = Time.get_ticks_msec() + int(stille * 1000)
 	while c.get_status() == HTTPClient.STATUS_REQUESTING:
 		c.poll()
 		OS.delay_msec(5)
@@ -81,10 +104,13 @@ func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) 
 	var antwortkopf := c.get_response_headers_as_dictionary()
 	var strom := false
 	for k: String in antwortkopf:
+		erg.kopf[k.to_lower()] = antwortkopf[k]
 		if k.to_lower() == "content-type" and "event-stream" in String(antwortkopf[k]):
 			strom = true
 		elif k.to_lower() == "retry-after":
 			erg.warten = float(antwortkopf[k])
+	if strom and erg.code == 200:
+		verbunden.emit.call_deferred()
 	var puffer := PackedByteArray()
 	while c.get_status() == HTTPClient.STATUS_BODY:
 		c.poll()
@@ -92,12 +118,12 @@ func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) 
 			break
 		var stueck := c.read_response_body_chunk()
 		if stueck.is_empty():
-			OS.delay_msec(6)
+			OS.delay_msec(takt)
 			if Time.get_ticks_msec() > frist:
 				erg.code = 0
 				return erg
 		else:
-			frist = Time.get_ticks_msec() + int(STILLE * 1000)
+			frist = Time.get_ticks_msec() + int(stille * 1000)
 			puffer.append_array(stueck)
 			if strom and erg.code == 200:
 				puffer = _zerlegen(puffer)
@@ -110,7 +136,7 @@ func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) 
 		for k: String in antwortkopf:
 			if k.to_lower() == "content-type":
 				typ = antwortkopf[k]
-		if not typ.begins_with("audio/"):
+		if typ.is_empty() or "json" in typ or typ.begins_with("text/"):
 			erg.text = puffer.get_string_from_utf8()
 	return erg
 

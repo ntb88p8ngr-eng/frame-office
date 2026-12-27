@@ -36,11 +36,11 @@ func _bild_bauen() -> void:
 
 func _laenge() -> void:
 	_papier.scale = Vector3(1, maxf(rest, 0.001), 1)
-	_glut.position.y = FILTER + rest
-	_asche.position.y = FILTER + rest + (0.0012 if an else 0.0)
+	_glut.position.y = FILTER + rest - 0.0016
+	_asche.position.y = FILTER + rest + (0.0030 if an else 0.0)
 	_asche.visible = rest < LANG - 0.0005
 	_glut.visible = an
-	_glut.set_instance_shader_parameter("toenung", Vector4(1, 1, 1, 0.35 + glut * 1.4))
+	_glut.set_instance_shader_parameter("toenung", Vector4(1, 1, 1, 0.55 + glut * 1.6))
 
 
 func spitze() -> Vector3:
@@ -114,7 +114,7 @@ func _process(dt: float) -> void:
 	_rauch -= dt
 	if _rauch <= 0:
 		_rauch = 0.13
-		Dunst.aus(Dunst.RAUCH, spitze(), Vector3(randf_range(-0.01, 0.01), 0.085, randf_range(-0.01, 0.01)), 0.0065, 2.6, 0.20, Color(0.72, 0.76, 0.84))
+		Dunst.aus(Dunst.RAUCH, spitze(), Vector3(randf_range(-0.01, 0.01), 0.085, randf_range(-0.01, 0.01)), 0.0080, 3.0, 0.44, Color(0.72, 0.76, 0.84))
 	if rest <= 0.004:
 		ausmachen(false)
 	_in_den_ascher(dt)
@@ -131,7 +131,7 @@ func _ausatmen(dt: float) -> void:
 	var k := Lebendig.kopf()
 	var vorn := -k.basis.z
 	if Engine.get_process_frames() % 2 == 0 or dt > 0.03:
-		Dunst.aus(Dunst.RAUCH, Lebendig.mund() + vorn * 0.03, vorn * randf_range(0.55, 0.85) + Vector3(randf_range(-0.07, 0.07), randf_range(-0.10, 0.04), randf_range(-0.07, 0.07)), 0.022, randf_range(1.6, 2.6), 0.10 + 0.07 * _atem_menge, Color(0.80, 0.80, 0.83))
+		Dunst.aus(Dunst.RAUCH, Lebendig.mund() + vorn * 0.03, vorn * randf_range(0.55, 0.85) + Vector3(randf_range(-0.07, 0.07), randf_range(-0.10, 0.04), randf_range(-0.07, 0.07)), 0.024, randf_range(1.6, 2.6), 0.16 + 0.09 * _atem_menge, Color(0.80, 0.80, 0.83))
 
 
 func _in_den_ascher(dt: float) -> void:

@@ -159,7 +159,7 @@ for y0, y1 in ((-6, -6.2), (-15.8, -16.2), (-23.3, -23.7), (-30.5, -31)):
     wand(G_, (9.4, y1), (9.4, y0), "matt", PUTZ)
 wand(G_, (7.2, -31), (9.4, -31), "holz", NUSS)
 wand(G_, (5, -23.7), (5, -30.5), "holz", NUSS, [(1.6, 2.7, 0, 2.3)], sockel=DUNKEL)
-zarge(G_, (4.98, -26.4), (4.98, -25.3), tief=.12)
+zarge(G_, (4.975, -26.4), (4.975, -25.3), tief=.12)
 for n, x, y, s in (("schild_b", 5.03, -9.95, 1), ("schild_a", 9.37, -12.05, -1), ("schild_leiter", 5.03, -18.62, 1), ("schild_fit", 9.37, -18.62, -1),
                    ("schild_archiv", 5.0, -26.75, 1), ("schild_meeting", 9.37, -26.82, -1)):
     bild(gang, n, (x, y, 1.62), .30, (s, 0, 0), ("stahl", DUNKEL))
@@ -195,6 +195,7 @@ for i, y in enumerate((-.72, .72)):
 wand(G_, (5, 10), (5, 6), "matt", PUTZ, sockel=DUNKEL)
 wand(G_, (9.4, 6), (9.4, 10), "matt", PUTZ, [(1.4, 2.5, 0, 2.3)], sockel=DUNKEL)
 zarge(G_, (9.5, 7.4), (9.5, 8.5))
+flaeche(G_, [(9.38, 7.4, 0), (9.62, 7.4, 0), (9.62, 8.5, 0), (9.38, 8.5, 0)], "estrich", (.055, .058, .066))
 bild(gang, "schild_wc", (9.4, 7.12, 1.55), .30, (-1, 0, 0), ("stahl", DUNKEL))
 bild(gang, "zettel", (9.4, 9.3, 1.55), 1.15, (-1, 0, 0), ("holz", EICHE))
 for y, n in ((6.45, "plakat1"), (7.25, "plakat3"), (8.05, "plakat6"), (8.85, "plakat4"), (9.62, "plakat5")):
@@ -434,7 +435,7 @@ g = archiv.g
 boden(archiv, "parkett", (.075, .045, .032))
 decke(archiv, (.12, .12, .125))
 wand(g, (5, -23.7), (-2, -23.7), "matt", (.055, .040, .075))
-wand(g, (5, -30.5), (5, -23.7), "holz", (.085, .045, .025), [(4.1, 5.2, 0, 2.3)], sockel=DUNKEL)
+wand(g, (4.95, -30.5), (4.95, -23.7), "holz", (.085, .045, .025), [(4.1, 5.2, 0, 2.3)], sockel=DUNKEL)
 wand(g, (-2, -30.5), (5, -30.5), "matt", (.035, .030, .050), sockel=DUNKEL)
 fensterwand(archiv, (-2, -23.7), (-2, -30.5), 2.3)
 for s in range(7):                                        # Regalwand: 6 Spalten, 4 Reihen
@@ -469,7 +470,7 @@ linie(archiv, (-1.6, -25.6), (4.6, -25.6), H - .10, 8, True)
 linie(archiv, (-1.6, -27.6), (4.6, -27.6), H - .10, 4)
 pflanze_gross(archiv, -1.45, -29.0, "palme", 1.8, .24, (.10, .11, .12), "beton", 9)
 pflanze_gross(archiv, 4.55, -27.6, "monstera", 1.2, .22, WEISS, "gloss", 10)
-schalter(archiv, "archiv", (4.99, -26.62, 1.15), (-1, 0, 0))
+schalter(archiv, "archiv", (4.94, -26.62, 1.15), (-1, 0, 0))
 
 # ================================================================== Besprechung
 treff = Zimmer("treff", (9.4, -30.5), (16.4, -23.7))
@@ -721,10 +722,16 @@ if MODUS == "anker":                                       # nur die Orte schrei
     sys.exit(0)
 alt = chefbuero(os.path.dirname(os.path.abspath(__file__)))
 ob = bauen([x for r in zimmer for x in r.gruppen()] + alt)
-for x in alt:
-    x.verts = None
 for r in zimmer:
     print(f"{r.name:9}", {x.name.split('_')[0]: sum(len(f) - 2 for f in x.f) for x in r.gruppen()}, flush=True)
+if MODUS == "roh":                                         # nur die Form, zum schnellen Prüfen in der App
+    for r in zimmer:
+        bpy.ops.object.select_all(action="DESELECT")
+        for x in r.gruppen():
+            ob[x.name].select_set(True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(AUS, f"raum_{r.name}.glb"), export_format="GLB", use_selection=True, export_yup=True, export_vertex_color="ACTIVE",
+                                  export_all_vertex_colors=False, export_animations=False, export_image_format="NONE")
+    sys.exit(0)
 bg, env = welt(STADT)
 # Der zweite Teamraum steht als Kopie im Bild, damit Flur und Fenster stimmen
 W2 = T((14.4, -22, 0)) @ dreh_z(math.pi)
@@ -738,7 +745,6 @@ for x in alt:
     o = bpy.data.objects.new(x.name + "_zwei", ob[x.name].data)
     o.matrix_world = W3
     o.visible_diffuse, o.visible_shadow = ob[x.name].visible_diffuse, ob[x.name].visible_shadow
-    m = o.modifiers.new("nur_buero", "BOOLEAN") if False else None
     if x.name not in ("alt_raum", "alt_moebel", "akz_alt", "warm_alt", "alt_pflanze", "alt_boden"):
         sc.collection.objects.link(o)
 sperre = bpy.data.meshes.new("sperre")                     # schließt das Flurende gegen Himmelslicht

@@ -1,0 +1,198 @@
+# Wird von fluegel.py ausgeführt: UVs, Lightmaps (Lampen, Akzent, Stadt), Spiegelbilder, Export. Fertige Dateien werden übersprungen.
+import time
+
+PROBEN = max(4, int(32 * TEMPO))
+t0 = time.time()
+raeume = [r for r in zimmer if not NUR or r.name in NUR]
+
+
+def sag(*a):
+    print(f"[{time.time() - t0:6.0f}s]", *a, flush=True)
+
+
+def waehle(*os_):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in os_:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = os_[0]
+
+
+def entrauschen(a):
+    import oidn
+    a = np.ascontiguousarray(a.astype(np.float32))
+    aus = np.zeros_like(a)
+    d = oidn.NewDevice()
+    oidn.CommitDevice(d)
+    f = oidn.NewFilter(d, "RTLightmap")
+    oidn.SetSharedFilterImage(f, "color", a, oidn.FORMAT_FLOAT3, a.shape[1], a.shape[0])
+    oidn.SetSharedFilterImage(f, "output", aus, oidn.FORMAT_FLOAT3, a.shape[1], a.shape[0])
+    oidn.CommitFilter(f)
+    oidn.ExecuteFilter(f)
+    oidn.ReleaseFilter(f)
+    oidn.ReleaseDevice(d)
+    return aus if aus.max() > 0 else a
+
+
+# ---- Bilder in das Raumnetz, dann zweite UV-Ebene
+netz = {}
+for r in zimmer:
+    o = ob["r_" + r.name]
+    if "bild_" + r.name in ob:
+        waehle(o, ob.pop("bild_" + r.name))
+        bpy.ops.object.join()
+    netz[r.name] = o
+for r in zimmer:
+    o = netz[r.name]
+    uv = o.data.uv_layers.new(name="Licht")
+    o.data.uv_layers.active = uv
+    waehle(o)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0016, area_weight=0, correct_aspect=False, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # Bildflächen und Böden behalten ihren Platz, alles teilt sich dieselbe Textur
+    sag("UV", r.name, len(o.data.polygons))
+
+metall = {}
+for n, m in mats.items():                                 # Metall streut nicht: fürs Backen matt rechnen
+    b = m.node_tree.nodes.get("bsdf")
+    if b:
+        metall[n] = b.inputs["Metallic"].default_value
+        b.inputs["Metallic"].default_value = 0
+sc.cycles.use_denoising = False
+sc.cycles.max_bounces = 5
+sc.cycles.diffuse_bounces = 4
+sc.render.bake.margin = 6
+sc.render.bake.margin_type = "EXTEND"
+for n, o in ob.items():
+    if n.startswith("glas_"):
+        o.hide_render = True
+for o in sc.objects:
+    if o.name.startswith("glas_"):
+        o.hide_render = True
+
+
+def lightmap(r, k, s, proben):
+    pfad = os.path.join(AUS, f"licht_{r.name}_{k}_{s}x{s}.raw")
+    if os.path.exists(pfad):
+        return
+    o = netz[r.name]
+    img = bpy.data.images.new("ziel", s, s, float_buffer=True, alpha=True)
+    img.colorspace_settings.name = "Linear Rec.709"
+    knoten = []
+    for m in o.data.materials:
+        q = m.node_tree.nodes.new("ShaderNodeTexImage")
+        q.image = img
+        m.node_tree.nodes.active = q
+        knoten.append((m, q))
+    sc.cycles.samples = proben
+    waehle(o)
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True)
+    a = np.empty(s * s * 4, np.float32)
+    img.pixels.foreach_get(a)
+    a = a.reshape(s, s, 4)[::-1]
+    leer, a = a[..., 3] < .5, a[..., :3].copy()
+    if leer.any():
+        from scipy.ndimage import distance_transform_edt
+        iy, ix = distance_transform_edt(leer, return_distances=False, return_indices=True)
+        a = a[iy, ix]
+    for m, q in knoten:
+        m.node_tree.nodes.remove(q)
+    bpy.data.images.remove(img)
+    a = np.clip(entrauschen(a), 0, 60)
+    a.astype(np.float16).tofile(pfad + ".neu")
+    os.rename(pfad + ".neu", pfad)
+    sag("Lightmap", r.name, k, s, "Mittel", round(float(a.mean()), 4), "max", round(float(a.max()), 2))
+
+
+def pflanzen(r, k):
+    pfad = os.path.join(AUS, f"pflanze_{r.name}_{k}.npy")
+    o = ob.get("pfl_" + r.name)
+    if o is None or os.path.exists(pfad):
+        return
+    ca = o.data.color_attributes.get("Bake") or o.data.color_attributes.new("Bake", "FLOAT_COLOR", "POINT")
+    o.data.color_attributes.active_color = ca
+    o.data.color_attributes.render_color_index = o.data.color_attributes.find("Bake")
+    waehle(o)
+    sc.cycles.samples = PROBEN * 2
+    bpy.ops.object.bake(type="COMBINED", target="VERTEX_COLORS")
+    a = np.empty(len(o.data.vertices) * 4, np.float32)
+    o.data.color_attributes["Bake"].data.foreach_get("color", a)
+    np.save(pfad, a.reshape(-1, 4)[:, :3])
+    sag("Pflanzen", r.name, k)
+
+
+for k, an in (("a", (True, False, False)), ("b", (False, True, False)), ("c", (False, False, True))):
+    schalten(bg, *an)
+    for r in raeume:
+        s = r.groesse if k == "a" else r.groesse // 2
+        lightmap(r, k, s, PROBEN if k == "a" else PROBEN + 6)
+        pflanzen(r, k)
+
+# ---- Spiegelbild je Raum
+for n, w in metall.items():
+    mats[n].node_tree.nodes["bsdf"].inputs["Metallic"].default_value = w
+for o in sc.objects:
+    if o.name.startswith("glas_"):
+        o.hide_render = False
+sc.cycles.use_denoising = True
+sc.cycles.samples = int(40 * TEMPO) + 6
+sc.render.resolution_x, sc.render.resolution_y = 1024, 512
+sc.render.image_settings.file_format = "OPEN_EXR"
+sc.render.image_settings.color_depth = "16"
+MITTE = {"gang": (7.2, -14, 1.5), "team": (2.2, -11, 1.5), "leiter": (2.6, -18.6, 1.6), "gym": (12.6, -21.2, 1.5), "archiv": (1.6, -26.3, 1.5),
+         "treff": (10.8, -27.0, 1.5), "kantine": (9.8, 14.2, 1.5), "wc": (12.2, 7.6, 1.5)}
+for k, an in (("a", (True, False, True)), ("b", (False, True, False))):
+    schalten(bg, *an)
+    for r in raeume:
+        pfad = os.path.join(AUS, f"spiegel_{r.name}_{k}_1024x512.raw")
+        if r.name not in MITTE or os.path.exists(pfad):
+            continue
+        m = MITTE[r.name]
+        c = kamera(m, (m[0], m[1] + 5, m[2]), 90)
+        c.data.type, c.data.panorama_type = "PANO", "EQUIRECTANGULAR"
+        sc.render.filepath = os.path.join(AUS, f"spiegel_{r.name}_{k}.exr")
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(sc.render.filepath)
+        im.colorspace_settings.name = "Linear Rec.709"
+        q = np.empty(1024 * 512 * 4, np.float32)
+        im.pixels.foreach_get(q)
+        np.clip(q.reshape(512, 1024, 4)[::-1, :, :3], 0, 60).astype(np.float16).tofile(pfad)
+        sag("Spiegelbild", r.name, k)
+
+if NUR:
+    sag("Teilauswahl fertig, kein Export")
+    sys.exit(0)
+
+# ---- Export: ein GLB je Raum, Farben mit Gammakurve
+for r in zimmer:
+    o = ob.get("pfl_" + r.name)
+    if o is not None:
+        me = o.data
+        A, B, C = (np.load(os.path.join(AUS, f"pflanze_{r.name}_{k}.npy")) for k in "abc")
+        n = len(me.vertices)
+        for name in ("Col", "Bake"):
+            if name in me.color_attributes:
+                me.color_attributes.remove(me.color_attributes[name])
+        F = np.ones((n, 4), np.float32)
+        F[:, :3] = np.clip(A / 4, 0, 1) ** (1 / 2.2)
+        c = me.color_attributes.new("Farbe", "FLOAT_COLOR", "POINT")
+        c.data.foreach_set("color", F.ravel())
+        me.color_attributes.active_color_index = me.color_attributes.render_color_index = me.color_attributes.find("Farbe")
+        uv = me.uv_layers.new(name="Licht")
+        vi = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", vi)
+        # u: Akzent, v: Stadt (der Export dreht v um)
+        uv.data.foreach_set("uv", np.stack([np.clip(B.mean(1), 0, 8)[vi], 1 - np.clip(C.mean(1), 0, 8)[vi]], 1).astype(np.float32).ravel())
+    d = netz[r.name].data
+    q = np.empty(len(d.color_attributes["Col"].data) * 4, np.float32)
+    d.color_attributes["Col"].data.foreach_get("color", q)
+    d.color_attributes["Col"].data.foreach_set("color", np.clip(q, 0, 1) ** (1 / 2.2))
+    d.color_attributes.active_color = d.color_attributes["Col"]
+    teile = [ob[x.name] for x in r.gruppen() if x.name in ob]
+    waehle(*teile)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(ASSETS, f"raum_{r.name}.glb"), export_format="GLB", use_selection=True, export_yup=True,
+                              export_normals=True, export_texcoords=True, export_materials="EXPORT", export_vertex_color="ACTIVE",
+                              export_all_vertex_colors=False, export_apply=False, export_animations=False, export_image_format="NONE")
+json.dump(anker, open(os.path.join(ASSETS, "fluegel.json"), "w"), indent=0)
+sag("fertig")

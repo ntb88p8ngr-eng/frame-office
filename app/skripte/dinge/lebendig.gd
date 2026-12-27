@@ -2,15 +2,18 @@ class_name Lebendig
 extends Node3D
 ## Alles Bewegliche im Büro: baut je Raum einen Knoten mit Dingen, Schaltern und Geräten.
 ##
-## aufbauen(haupt, lagen)   lagen = fluegel.json; was dort einen Anker hat, entsteht. Das Chefbüro gibt es immer.
+## aufbauen(haupt, lagen)   lagen = Welt.alle_lagen(); was dort einen Anker hat, entsteht. Das Chefbüro gibt es immer.
 ## aktiv(raum, an)          Raum zeigen und rechnen lassen oder ganz stilllegen. Anfangs ist nur das Chefbüro an.
-## licht_geschaltet         Wandschalter: Raum, Lampen 0..1.4, Lichtlinien 0..1.4. Das Chefbüro stellt sich über Einst selbst.
+## sicht()                  aktiv() für alle Räume nach Welt.zeigt()
+## licht_geschaltet         Wandschalter: Raum, Lampen 0..1, Lichtlinien 0..1. licht_neu(raum) übernimmt den Stand aus der Welt.
 ## aufraeumen()             alles heil zurück an seinen Platz
 ## schirme()                Bildschirme, auf die man zeigen kann (für Spieler.schirme)
 
 signal licht_geschaltet(raum: String, lampen: float, linien: float)
 
-const RAEUME: PackedStringArray = ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc"]
+const RAEUME: PackedStringArray = ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2"]
+## Welche Modelle zu einem Raum gehören: ihre Netze werden zur festen Hülle, sobald man den Raum zum ersten Mal sieht
+const HUELLE := {"chef": ["chef", "deko", "lobby"], "gang": ["lobby", "gang"], "chef2": ["chef2", "deko2"]}
 ## Im gebackenen Chefbüro stehen noch Tasse und Bücher, die es hier beweglich gibt: diese Stellen bekommen keine Hülle
 const LUECKEN: Array[AABB] = [AABB(Vector3(-1.05, 0.7505, 0.40), Vector3(0.14, 0.12, 0.14)), AABB(Vector3(2.50, 0.3825, -1.83), Vector3(0.32, 0.06, 0.36))]
 static var _ich: Lebendig
@@ -33,6 +36,7 @@ var _raum := {}
 var _bau := {}                     ## Raum -> offene Bauschritte
 var _an := {}
 var _lagen: Dictionary
+var _huellen := {}
 
 
 func _enter_tree() -> void:
@@ -95,6 +99,7 @@ func aufbauen(haupt_: Node3D, lagen: Dictionary) -> void:
 	add_child(unterwegs)
 	Ding.ebene = unterwegs
 	Kollision.boden(self)
+	Lager.von_welt(haupt.welt)
 	greifer = Greifer.new(haupt)
 	add_child(greifer)
 	umgebung = Spielereien.Umgebung.new(haupt.spieler)
@@ -111,14 +116,14 @@ func aufbauen(haupt_: Node3D, lagen: Dictionary) -> void:
 			n.visible = false
 			n.process_mode = PROCESS_MODE_DISABLED
 		_schalter(r)
-	_chef()
+	_chef("chef", Transform3D())
+	_chef("chef2", Welt.lage_von("chef2"))
 	_gym()
 	_kantine()
 	_wc()
 	_buero()
+	_huelle("chef")
 	_fertig_bauen("chef")
-	Einst.geaendert.connect(_einst)
-	_einst("warm_kraft")
 
 
 func aktiv(raum: String, an: bool) -> void:
@@ -126,6 +131,7 @@ func aktiv(raum: String, an: bool) -> void:
 		return
 	_an[raum] = an
 	if an:
+		_huelle(raum)
 		_fertig_bauen(raum)
 	var n: Node3D = _raum[raum]
 	n.visible = an
@@ -138,6 +144,20 @@ func aktiv(raum: String, an: bool) -> void:
 		for d in Ding.alle:
 			if d.get_parent() == n and d._platz >= 0:
 				Flecken.liste.kein_schatten(d._platz)
+
+
+func sicht() -> void:
+	for r in RAEUME:
+		aktiv(r, haupt.welt.zeigt(r))
+
+
+func _huelle(raum: String) -> void:
+	for m: String in HUELLE.get(raum, [raum]):
+		if not _huellen.has(m) and haupt.welt.raeume.has(m):
+			var luecken: Array[AABB] = []
+			if m.begins_with("chef"):
+				luecken = LUECKEN
+			_huellen[m] = Kollision.aus(haupt.welt.raeume[m], Kollision.WELT, luecken)
 
 
 func ist_aktiv(raum: String) -> bool:
@@ -177,27 +197,23 @@ func aufraeumen() -> void:
 
 # ------------------------------------------------------------------ Licht
 func _schalter(r: String) -> void:
-	var a := "schalter_" + ("team" if r.begins_with("team") else r)
+	var a := "schalter_" + r.replace("chef2", "chef") + ("2" if r == "chef2" else "")
 	if not _lagen.has(a):
 		return
-	var l: Array = _lagen[a]
-	var t := Transform3D(Basis(Vector3.UP, l[3]), Vector3(l[0], l[1], l[2]))
-	if r == "team_ost":                    # steht um 180 Grad gedreht gegenüber
-		t = Transform3D(Basis(Vector3.UP, PI), Vector3(14.4, 0, 22)) * t
 	var s := Lichtschalter.new(r)
-	s.transform = t
+	s.transform = _lage(a)
 	_raum[r].add_child(s)
 	schalter[r] = s
-	s.geschaltet.connect(func(raum: String, lampen: float, linien: float) -> void:
-		licht_geschaltet.emit(raum, lampen, linien)
-		if raum == "chef":
-			Einst.setze("warm_kraft", lampen)
-			Einst.setze("akzent_kraft", linien))
+	s.geschaltet.connect(licht_geschaltet.emit)
+	licht_neu(r)
 
 
-func _einst(n: String) -> void:
-	if n in ["warm_kraft", "akzent_kraft"] and schalter.has("chef"):
-		(schalter.chef as Lichtschalter).setzen(Einst.hole("warm_kraft"), Einst.hole("akzent_kraft"))
+func licht_neu(raum: String) -> void:
+	var w: Vector2 = haupt.welt.schalter(raum)
+	if schalter.has(raum):
+		(schalter[raum] as Lichtschalter).setzen(w.x, w.y)
+	if Lager.raeume.has(raum):
+		Lager.schalten(raum, w)
 
 
 # ------------------------------------------------------------------ Bauen
@@ -209,7 +225,7 @@ func _dann(raum: String, was: Callable) -> void:
 func stelle(art: String, raum: String, ort: Vector3, gier := 0.0, farbe := Color.WHITE, inhalt := "", fuell := 0.0, wach := false) -> void:
 	_dann(raum, func() -> void:
 		var d := neues_ding(art, raum, farbe, inhalt, fuell)
-		d.hinstellen(Transform3D(Basis(Vector3.UP, gier), ort), not wach))
+		d.hinstellen((Welt.lage_von(raum) if raum == "chef2" else Transform3D()) * Transform3D(Basis(Vector3.UP, gier), ort), not wach))
 
 
 func _lage(n: String) -> Transform3D:
@@ -221,8 +237,8 @@ static func _lin(r: float, g: float, b: float) -> Color:
 	return Color(r, g, b).linear_to_srgb()
 
 
-func _chef() -> void:
-	var c := "chef"
+func _chef(c: String, lage: Transform3D) -> void:
+	var erstes := c == "chef"
 	var orange := _lin(0.55, 0.19, 0.055)
 	# Schreibtisch
 	var t := 0.7502
@@ -234,6 +250,9 @@ func _chef() -> void:
 	stelle("feuerzeug", c, Vector3(-0.96, t, -1.16), 1.0)
 	stelle("flasche_a", c, Vector3(-1.24, t, -0.86), 1.4, Color.WHITE, "whisky", 0.72)
 	stelle("ente", c, Vector3(-1.32, t, 0.52), 1.0)
+	if not erstes:
+		_chef_rest(c, lage)
+		return
 	stelle("wuerfel", c, Vector3(-0.83, t, 0.66), 0.4)
 	stelle("wuerfel", c, Vector3(-0.87, t, 0.71), 1.1)
 	stelle("papierball", c, Vector3(-0.86, t + 0.031, 0.92))
@@ -249,17 +268,6 @@ func _chef() -> void:
 	stelle("stifthalter", c, Vector3(1.24, t, 1.10), 0.3)
 	stelle("blechrobo", c, Vector3(3.42, t, 1.06), -0.5)
 	stelle("papierball", c, Vector3(1.42, t + 0.031, 1.22), 1.0)
-	# Couchtisch
-	var g := 0.3822
-	stelle("buch", c, Vector3(2.67, g, -1.65), 0.12, _lin(0.04, 0.10, 0.16))
-	stelle("buch", c, Vector3(2.67, g + 0.0302, -1.64), -0.18, _lin(0.45, 0.42, 0.36))
-	stelle("untersetzer", c, Vector3(2.84, g, -1.42))
-	stelle("untersetzer", c, Vector3(2.60, g, -1.25))
-	stelle("tumbler", c, Vector3(2.84, g + 0.0062, -1.42))
-	stelle("tumbler", c, Vector3(2.60, g + 0.0062, -1.25), 0.5)
-	stelle("flasche_b", c, Vector3(2.42, g, -1.88), 0.6, Color.WHITE, "kraeuter", 0.65)
-	stelle("flasche_c", c, Vector3(2.24, g, -1.68), 0.9, Color.WHITE, "wasser", 0.90)
-	stelle("eiskuebel", c, Vector3(2.60, g, -1.90))
 	stelle("w20", c, Vector3(1.55, 0.20, -2.30), 0.3, Color.WHITE, "", 0.0, true)
 	# Sideboard unter dem Wandbild
 	var s := 0.5003
@@ -270,33 +278,44 @@ func _chef() -> void:
 	stelle("topfpflanze", c, Vector3(2.55, s, 3.68), 1.0, _lin(0.10, 0.14, 0.15))
 	stelle("pokal", c, Vector3(2.86, s, 3.67), PI)
 	stelle("kristall", c, Vector3(3.14, s, 3.65), PI - 0.15)
-	stelle("vase", c, Vector3(3.44, s, 3.67))
 	stelle("blechrobo", c, Vector3(3.76, s, 3.64), PI + 0.2)
-	stelle("lavalampe", c, Vector3(4.16, s, 3.66), PI)
 	_dann(c, func() -> void:
 		var u := Spielereien.Uhr.new(c)
 		u.position = Vector3(2.95, 2.97, 3.925)
 		u.rotation.y = PI
 		_raum[c].add_child(u)
-		Lager.bild("putzstation", c, _raum[c], Vector3(4.80, 0, 1.05), -PI / 2)
+		Lager.bild("putzstation", c, _raum[c], Vector3(-4.70, 0, 0.55), PI / 2)
 		roboter = Putzroboter.new(c, greifer)
 		_raum[c].add_child(roboter)
-		roboter.aufstellen(Vector3(4.70, 0, 1.05), -PI / 2)
+		roboter.aufstellen(Vector3(-4.60, 0, 0.55), PI / 2)
 		roboter.aufraeumen.connect(aufraeumen))
-	if _lagen.has("flipper"):
+	_chef_rest(c, lage)
+
+
+## Was in beiden Chefbüros steht: Couchtisch und Flipper
+func _chef_rest(c: String, lage: Transform3D) -> void:
+	var erstes := c == "chef"
+	var g := 0.3822
+	stelle("buch", c, Vector3(2.67, g, -1.65), 0.12, _lin(0.04, 0.10, 0.16))
+	stelle("buch", c, Vector3(2.67, g + 0.0302, -1.64), -0.18, _lin(0.45, 0.42, 0.36))
+	stelle("untersetzer", c, Vector3(2.84, g, -1.42))
+	stelle("untersetzer", c, Vector3(2.60, g, -1.25))
+	stelle("tumbler", c, Vector3(2.84, g + 0.0062, -1.42))
+	stelle("tumbler", c, Vector3(2.60, g + 0.0062, -1.25), 0.5)
+	stelle("flasche_b", c, Vector3(2.42, g, -1.88), 0.6, Color.WHITE, "kraeuter", 0.65)
+	stelle("flasche_c", c, Vector3(2.24, g, -1.68), 0.9, Color.WHITE, "wasser", 0.90)
+	stelle("eiskuebel", c, Vector3(2.60, g, -1.90))
+	stelle("vase", c, Vector3(3.44, 0.5003, 3.67))
+	stelle("lavalampe", c, Vector3(4.16, 0.5003, 3.66), PI)
+	var a := "flipper" if erstes else "flipper2"
+	if _lagen.has(a):
 		_dann(c, func() -> void:
-			flipper = Flipper.new(c, greifer)
-			flipper.transform = _lage("flipper")
-			_raum[c].add_child(flipper)
-			_kasten(_raum[c], flipper.transform, [[Vector3(0.62, 0.62, 1.28), Vector3(0, 0.68, 0)], [Vector3(0.66, 0.78, 0.15), Vector3(0, 1.40, -0.60)]])
-			var b := flipper.transform.basis
-			var o := flipper.position
-			var ecke := (b * Vector3(0.38, 0, 0.72)).abs()
-			Grundriss.hindernisse.append(Rect2(o.x - ecke.x, o.z - ecke.z, ecke.x * 2, ecke.z * 2))
-			var p := o + b * Vector3(0, 0, 1.06)
-			Grundriss.orte["flipper"] = ["Flipper", Vector3(p.x, 0, p.z), atan2(b.z.x, b.z.z), false]
-			if roboter:
-				roboter.neu_planen())
+			var f := Flipper.new(c, greifer)
+			f.transform = _lage(a)
+			_raum[c].add_child(f)
+			_kasten(_raum[c], f.transform, [[Vector3(0.62, 0.62, 1.28), Vector3(0, 0.68, 0)], [Vector3(0.66, 0.78, 0.15), Vector3(0, 1.40, -0.60)]])
+			if erstes:
+				flipper = f)
 
 
 ## Feste Quader, an denen Dinge abprallen
@@ -428,13 +447,14 @@ func _buero() -> void:
 	var bunt := [_lin(0.55, 0.19, 0.055), _lin(0.04, 0.16, 0.18), _lin(0.55, 0.36, 0.10), _lin(0.62, 0.60, 0.56)]
 	var was := ["ente", "blechrobo", "stifthalter", "wuerfel"]
 	for r: String in ["team_west", "team_ost"]:
-		var t := Transform3D() if r == "team_west" else Transform3D(Basis(Vector3.UP, PI), Vector3(14.4, 0, 22))
+		var ost := int(r == "team_ost")
+		var t := Welt.lage_von(r)
 		for i in 4:
 			if _lagen.has("platz%d" % i):
 				var z := _lage("platz%d" % i).origin.z
-				var dreh := 0.0 if r == "team_west" else PI
-				stelle("tasse", r, t * Vector3(-0.78, 0.7525, z + 0.56), dreh - 1.2, bunt[(i + int(r == "team_ost")) % 4], "kaffee", 0.6)
-				stelle(was[(i + 2 * int(r == "team_ost")) % 4], r, t * Vector3(-0.98, 0.7525, z - 0.58), dreh + PI / 2 - 0.3)
+				var dreh := PI * ost
+				stelle("tasse", r, t * Vector3(-0.78, 0.7525, z + 0.56), dreh - 1.2, bunt[(i + ost) % 4], "kaffee", 0.6)
+				stelle(was[(i + 2 * ost) % 4], r, t * Vector3(-0.98, 0.7525, z - 0.58), dreh + PI / 2 - 0.3)
 				stelle("papierball", r, t * Vector3(-0.72, 0.7835, z - 0.72), i)
 	if _lagen.has("platz_leiter"):
 		stelle("tasse", "leiter", Vector3(0.66, 0.7555, 20.78), 0.6, bunt[1], "kaffee", 0.7)

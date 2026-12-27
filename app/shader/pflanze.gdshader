@@ -3,6 +3,7 @@ render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 #include "gemeinsam.gdshaderinc"
 
 uniform float wind = 1.0;
+uniform vec2 schalter = vec2(1.0);
 
 varying vec3 licht;
 
@@ -13,7 +14,8 @@ void vertex() {
 	VERTEX.z += cos(TIME * 0.7 + w.x * 3.0) * k;
 	vec3 a = pow(COLOR.rgb, vec3(2.2)) * 4.0;
 	float l = max(dot(a, vec3(0.3333)), 0.0004);
-	licht = a * warm_staerke + mix(vec3(1.0), a / l, 0.8) * UV2.x * akzent_licht;
+	vec3 ton = mix(vec3(1.0), a / l, 0.8);
+	licht = a * warm_staerke * schalter.x + ton * (UV2.x * akzent_licht * schalter.y + UV2.y * vec3(0.92, 0.96, 1.18));
 }
 
 void fragment() {

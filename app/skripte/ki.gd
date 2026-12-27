@@ -52,6 +52,26 @@ func setze_schluessel(a: String, s: String) -> void:
 	schluessel_geaendert.emit(a)
 
 
+## GitHub-Token für das Spielprojekt. Liegt in derselben geschützten Datei.
+func github_token() -> String:
+	return String(_cfg.get_value("github", "token", "")).strip_edges()
+
+
+func setze_github_token(t: String) -> void:
+	_cfg.set_value("github", "token", t.strip_edges())
+	_sichern()
+	schluessel_geaendert.emit("github")
+
+
+## Kleines, schnelles Modell für kurze Antworten, sonst das übliche
+func schnelles(a: String) -> String:
+	for w in ["haiku", "flash-lite", "flash", "mini", "nano", "small", "fast", "lite"]:
+		for m: Dictionary in modelle.get(a, []):
+			if w in String(m.id).to_lower():
+				return m.id
+	return vorschlag(a)
+
+
 func url(a: String) -> String:
 	return String(_cfg.get_value("adresse", a, ANBIETER[a].url)).trim_suffix("/")
 

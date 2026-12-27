@@ -17,7 +17,7 @@ func bauen() -> void:
 		["Größe", UI.regler(0.6, 1.5, Einst.hole("monitor_groesse"), func(w: float) -> void: Einst.setze("monitor_groesse", w))],
 		["Näher heran", UI.regler(0, 0.6, Einst.hole("monitor_abstand"), func(w: float) -> void: Einst.setze("monitor_abstand", w))],
 		["Helligkeit", UI.regler(0.3, 1.3, Einst.hole("helligkeit"), func(w: float) -> void: Einst.setze("helligkeit", w))],
-		["Bild auch an der Wand zeigen", UI.schalter(Einst.hole("wand_an"), func(w: bool) -> void: Einst.setze("wand_an", w))],
+		["Große Wand", _wahl(["Dashboard", "Chef-PC", "Aus"], "wand_inhalt", ["dashboard", "pc", "aus"])],
 	])
 	_zoll = UI.text("", 28, 520, UI.LEISE)
 	_zoll.custom_minimum_size.x = 120
@@ -61,6 +61,7 @@ func bauen() -> void:
 		l.gemessen.connect(func() -> void: _messung.text = l.text())
 	_inhalt.add_child(UI.text("KI-Zugänge (API-Keys)", 27, 640, UI.LEISE))
 	_inhalt.add_child(Zugaenge.new())
+	_inhalt.add_child(TeamUI.absatz("Mikrofon und gesprochene Antworten laufen über den OpenAI-Key. Ohne ihn bleibt das Mikrofon ausgeblendet.", 25, 440, UI.LEISE))
 	_gruppe("Linux-Programme", [["Eigene Umgebung je Programm", UI.schalter(Einst.hole("programme_eigen"), func(w: bool) -> void: Einst.setze("programme_eigen", w))]])
 	_update = UI.text("Version " + Einst.version(), 28, 480, UI.LEISE)
 	_such = UI.knopf("Nach Updates suchen", func() -> void: Aktuell.pruefen())

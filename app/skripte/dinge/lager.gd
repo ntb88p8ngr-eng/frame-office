@@ -14,6 +14,7 @@ static var raeume := {
 	"archiv": {"flaeche": Rect2(-2, 23.7, 7, 6.8), "a": Vector3(0.28, 0.24, 0.19), "b": Vector3(0.16, 0.16, 0.16), "c": Vector3(0.030, 0.030, 0.050), "stadt": Vector3(-0.95, 0.25, 0)},
 	"treff": {"flaeche": Rect2(9.4, 23.7, 7, 6.8), "a": Vector3(0.36, 0.31, 0.25), "b": Vector3(0.12, 0.12, 0.12), "c": Vector3(0.040, 0.040, 0.065), "stadt": Vector3(0.95, 0.25, 0)},
 	"kantine": {"flaeche": Rect2(5, -18.5, 11.4, 8.5), "a": Vector3(0.34, 0.29, 0.23), "b": Vector3(0.14, 0.14, 0.14), "c": Vector3(0.045, 0.045, 0.070), "stadt": Vector3(0, 0.25, -0.95)},
+	"chef2": {"flaeche": Rect2(-0.8, 31, 8, 10), "a": Vector3(0.34, 0.29, 0.23), "b": Vector3(0.17, 0.17, 0.17), "c": Vector3(0.045, 0.045, 0.070), "stadt": Vector3(-0.55, 0.25, 0.80)},
 	"wc": {"flaeche": Rect2(9.6, -9.8, 6.8, 3.6), "a": Vector3(0.46, 0.42, 0.36), "b": Vector3(0.10, 0.10, 0.10), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 1, 0)},
 }
 static var _netze := {}
@@ -73,13 +74,13 @@ static func _raumwerte(raum: String, m: ShaderMaterial) -> void:
 	var r: Dictionary = raeume.get(raum, raeume.chef)
 	for s in ["spiegel_a", "spiegel_b"]:
 		m.set_shader_parameter(s, r[s] if r.get(s) != null else Welt.karte(s))
-	for s in ["kasten_min", "kasten_max", "kasten_ort"]:
+	for s in ["kasten_min", "kasten_max", "kasten_ort", "nach_lokal", "schalter"]:
 		if r.has(s):
 			m.set_shader_parameter(s, r[s])
 	m.set_shader_parameter("stadt_richtung", (r.stadt as Vector3).normalized())
 
 
-## Lichtwerte eines Raums setzen: a, b, c (Vector3), stadt, spiegel_a, spiegel_b (Texture2D), kasten_min, kasten_max, kasten_ort, flaeche (Rect2)
+## Lichtwerte eines Raums setzen: a, b, c (Vector3), stadt, spiegel_a, spiegel_b (Texture2D), kasten_min, kasten_max, kasten_ort, nach_lokal, schalter (Vector2), flaeche (Rect2)
 static func raum_licht(raum: String, werte: Dictionary) -> void:
 	if not raeume.has(raum):
 		raeume[raum] = raeume.chef.duplicate()
@@ -87,6 +88,21 @@ static func raum_licht(raum: String, werte: Dictionary) -> void:
 	for k: String in _stoffe:
 		if k.begins_with(raum + "/"):
 			_raumwerte(raum, _stoffe[k])
+
+
+## Übernimmt Spiegelbilder, Kästen und Helligkeit aller Räume aus der Welt
+static func von_welt(w: Welt) -> void:
+	for r: String in raeume:
+		var m: Array = Welt.MODELLE[r]
+		var karte: String = "spiegel_%s_" % m[1] if m[1] else "spiegel_"
+		var s := w.schalter(r)
+		var l := w.raumlicht(r, false)
+		raum_licht(r, {"spiegel_a": Welt.karte(karte + "a"), "spiegel_b": Welt.karte(karte + "b"), "kasten_min": m[2], "kasten_max": m[3], "kasten_ort": m[4], "nach_lokal": Projection(Welt.lage_von(r).affine_inverse()), "schalter": s,
+			"a": (l[0] as Vector3) * 1.7, "b": (l[1] as Vector3) * 2.4, "c": (l[2] as Vector3) * 2.0})
+
+
+static func schalten(raum: String, s: Vector2) -> void:
+	raum_licht(raum, {"schalter": s})
 
 
 static func raum_von(p: Vector3) -> String:

@@ -13,7 +13,10 @@ const STANDARD := {
 	"programme": [], "programme_eigen": true, "stick_links": "laufen", "stick_rechts": "teleport", "blende": true, "stehhoehe": true,
 	"claude_modell": "", "claude_zugriff": true,
 	"effekte": 0.8, "umgebung": 0.5, "schritte": true, "flipper_ton": 0.9, "flipper_liste": [], "rekord_boxsack": 0, "rekord_papier": 0.0,
+	"licht_raeume": {}, "wand_inhalt": "dashboard",
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
+	"frage_geduld": 180.0, "leiter_ohne_frage": 3, "leiter_takt": 15.0, "leiter_anbieter": "", "leiter_modell": "", "budget_auftrag": 3.0, "budget_ziel": 15.0, "tokens_auftrag": 600000,
+	"stimme_agents": true, "sprechen_sofort": true, "tafeln": {},
 }
 
 var _cfg := ConfigFile.new()

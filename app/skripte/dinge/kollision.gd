@@ -9,6 +9,8 @@ const FAUST := 8
 const BEWEGT := 16
 const OHNE: PackedStringArray = ["pflanze", "pfl", "licht", "warm", "akz", "bild", "Spiegelung", "neon"]
 
+static var _formen := {}            ## Netz -> Form, der Teamraum steht zweimal
+
 
 static func _zaehlt(name_: String) -> bool:
 	for o in OHNE:
@@ -31,14 +33,18 @@ static func aus(wurzel: Node3D, schicht := WELT, luecken: Array[AABB] = []) -> S
 	for m: MeshInstance3D in wurzel.find_children("*", "MeshInstance3D", true, false):
 		if m.mesh == null or not _zaehlt(String(m.name)):
 			continue
-		var f := _dreiecke(m.mesh, luecken)
-		if f.is_empty():
+		if not _formen.has(m.mesh):
+			var f := _dreiecke(m.mesh, luecken)
+			var s: ConcavePolygonShape3D = null
+			if not f.is_empty():
+				s = ConcavePolygonShape3D.new()
+				s.backface_collision = true
+				s.set_faces(f)
+			_formen[m.mesh] = s
+		if _formen[m.mesh] == null:
 			continue
-		var s := ConcavePolygonShape3D.new()
-		s.backface_collision = true
-		s.set_faces(f)
 		var c := CollisionShape3D.new()
-		c.shape = s
+		c.shape = _formen[m.mesh]
 		c.transform = hin * m.global_transform if m.is_inside_tree() else m.transform
 		k.add_child(c)
 	wurzel.add_child(k)

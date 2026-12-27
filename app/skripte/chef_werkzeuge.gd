@@ -23,7 +23,7 @@ func liste() -> Array[Dictionary]:
 		w.call("bildschirm_ansehen", "Macht ein Bild von einem Monitor im Büro, um zu sehen, was dort gezeigt wird.", {"monitor": {"type": "integer", "description": "0 = Chef-PC, 1 bis 6 = Studio"}}, ["monitor"]),
 		w.call("licht", "Stellt das Licht im Büro ein.", {"farbe": t.call("Akzentfarbe als Hex, z. B. #ff5511"), "linien": {"type": "number", "description": "Stärke der Lichtlinien 0 bis 2"}, "lampen": {"type": "number", "description": "Stärke der Lampen 0.02 bis 1.6"}}, []),
 		w.call("monitore", "Anzahl (1 bis 6) und Größe (24 bis 50 Zoll) am Studio-Schreibtisch.", {"anzahl": {"type": "integer"}, "zoll": {"type": "number"}}, []),
-	]
+	] + Team.chef_werkzeuge()
 
 
 func _erlaubt(titel: String, inhalt: String) -> bool:
@@ -46,6 +46,8 @@ func _os_auf(nr: int) -> ChefOS:
 ## Rückgabe: Text, oder {"text", "bild"} mit JPEG-Bytes
 func ausfuehren(name_: String, a: Dictionary) -> Variant:
 	match name_:
+		"team_stand", "ziel_an_buero", "auftrag_an_agent":
+			return await Team.chef_werkzeug(name_, a, _erlaubt)
 		"befehl":
 			var b := String(a.get("befehl", ""))
 			if not await _erlaubt(String(a.get("zweck", "Befehl ausführen")), b):

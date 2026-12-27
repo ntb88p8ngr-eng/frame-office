@@ -24,8 +24,9 @@ void vertex() {
 void fragment() {
 	float rand = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 2.0);
 	vec3 licht = vec3(0.34, 0.30, 0.25) * warm_staerke + akzent_licht * 0.16 + vec3(0.05, 0.05, 0.08);
-	ALBEDO = tonwert(farbe.rgb * licht * (0.7 + 1.6 * rand) + vec3(0.35) * rand * licht);
-	ALPHA = clamp(farbe.a * 0.7 + rand * 0.35, 0.0, 1.0);
+	float a = clamp(farbe.a * 0.8 + rand * 0.3, 0.0, 1.0);
+	ALBEDO = tonwert(farbe.rgb * licht * (0.8 + 1.0 * rand)) * a + tonwert(vec3(0.30) * rand * licht);
+	ALPHA = a;
 }"
 static var _netz: ArrayMesh
 static var _stoff: ShaderMaterial

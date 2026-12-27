@@ -54,7 +54,7 @@ func _zieh(h: Hand, wo: Vector3, i: int) -> void:
 		_zug_y = wo.y
 		d = 0
 	_gezogen = true
-	var neu := clampf(_zug_w + d * 11.0, 0.0, 1.4)
+	var neu := clampf(_zug_w + d * 9.0, 0.0, 1.0)
 	if absf(neu - werte[i]) > 0.02:
 		if int(neu * 12) != int(werte[i] * 12):
 			h.puls(0.12, 0.008)

@@ -140,7 +140,7 @@ func _gemaelde() -> void:
 	var s := sin(float(plan.neigung))
 	var f := func(x: float, y: float) -> Vector3: return Vector3(x - b / 2, 0.80 + y * s, 0.56 - y * c)
 	var fb := roundf(b * g / l)
-	flaeche.call([f.call(0, 0), f.call(b, 0), f.call(b, l), f.call(0, l)], Rect2(0, 0, fb, g), Color(0.55, 1, 0))
+	flaeche.call([f.call(0, 0), f.call(b, 0), f.call(b, l), f.call(0, l)], Rect2(0, 0, fb, g), Color(0.80, 1, 0))
 	flaeche.call([Vector3(0, 0.80 - 0.045 * s, 0.605) + Vector3(-b / 2, 0, 0), Vector3(b / 2, 0.80 - 0.045 * s, 0.605), f.call(b, 0), f.call(0, 0)], Rect2(2, g - 10, 400, 8), Color(0.1, 0, 0))
 	flaeche.call([Vector3(-0.315, 1.056, -0.5235), Vector3(0.315, 1.056, -0.5235), Vector3(0.315, 1.744, -0.5235), Vector3(-0.315, 1.744, -0.5235)], Rect2(1012, 0, 1036, 1134), Color(1.15, 0, 0))
 	for x: float in [-1.0, 1.0]:
@@ -426,15 +426,15 @@ func _licht(dt: float) -> void:
 	_stoff.set_shader_parameter("lampen", _lampen)
 	_stoff.set_shader_parameter("an", hell)
 	_stoff.set_shader_parameter("schuss", Vector3(1.0, 0.7, 0.4) * _blitz)
-	var gi := Vector3(0.55, 0.46, 0.36) * hell * (0.35 if regeln.tilt else 1.0) + Vector3(0.4, 0.3, 0.2) * _blitz
+	var gi := Vector3(0.62, 0.50, 0.38) * hell * (0.35 if regeln.tilt else 1.0) + Vector3(0.4, 0.3, 0.2) * _blitz
 	for k in _bilder:
 		k.set_instance_shader_parameter("zusatz", gi if k != _bilder[0] and k != _bilder[2] else Vector3.ZERO)
 		k.set_instance_shader_parameter("toenung", Vector4(1, 1, 1, 0.55 * hell))
 	var fb := [Color(1.0, 0.10, 0.05), Color(1.0, 0.65, 0.12), Color(0.10, 0.85, 1.0)]
 	for i in 3:
-		var w: float = 0.22 + 0.9 * _stoss[i] + 0.25 * _lampen[_namen.find("bumper%d" % i)].w
+		var w: float = 0.10 + 0.75 * _stoss[i] + 0.16 * _lampen[_namen.find("bumper%d" % i)].w
 		_kappen[i].set_instance_shader_parameter("toenung", Vector4(fb[i].r, fb[i].g, fb[i].b, w * hell))
-		_kappen[i].set_instance_shader_parameter("zusatz", Vector3(fb[i].r, fb[i].g, fb[i].b) * w * 1.6 * hell)
+		_kappen[i].set_instance_shader_parameter("zusatz", Vector3(fb[i].r, fb[i].g, fb[i].b) * w * 1.2 * hell)
 	_start.set_instance_shader_parameter("toenung", Vector4(1, 1, 1, (0.25 + 0.75 * float(fmod(t, 1.0) < 0.5)) * hell if regeln.zustand != FlipperRegeln.SPIEL else 0.15))
 	_knopf.set_instance_shader_parameter("toenung", Vector4(1, 1, 1, 0.8))
 	_schirm_t -= 0.05

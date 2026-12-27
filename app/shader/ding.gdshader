@@ -7,19 +7,22 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 //            UV         x Rauheit, y Metall
 //            UV2        x Leuchtkraft, y 0 = leuchtet in eigener Farbe, 1 = in der Akzentfarbe
 // Je Instanz (set_instance_shader_parameter):
-//   licht_a   warme Lampen, wird mit warm_staerke malgenommen
-//   licht_b   Lichtlinien, wird mit akzent_licht malgenommen
+//   licht_a   warme Lampen, wird mit warm_staerke und schalter.x malgenommen
+//   licht_b   Lichtlinien, wird mit akzent_licht und schalter.y malgenommen
 //   licht_c   Stadt und Himmel, bleibt auch bei ausgeschaltetem Licht
 //   zusatz    kleines Licht in der Nähe (Flamme, Flipper), linear
 //   toenung   Farbfaktor, w = Leuchtkraft der leuchtenden Teile (0 aus, 1 normal)
 //   hervor    0..1, heller Rand für „lässt sich greifen“
-// Je Material (Lager.stoff): spiegel_a, spiegel_b Rundbild des Raums, kasten_min/max/ort sein Quader, stadt_richtung woher das Himmelslicht kommt
+// Je Material (Lager.stoff): spiegel_a, spiegel_b Rundbild des Raums, kasten_min/max/ort sein Quader,
+// nach_lokal für gedrehte Räume, schalter Lampen und Lichtlinien des Raums, stadt_richtung woher das Himmelslicht kommt
 
 uniform sampler2D spiegel_a : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2D spiegel_b : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform vec3 kasten_min = vec3(-5.0, 0.0, -6.0);
 uniform vec3 kasten_max = vec3(9.4, 3.4, 6.0);
 uniform vec3 kasten_ort = vec3(0.2, 1.45, 0.0);
+uniform mat4 nach_lokal = mat4(1.0);
+uniform vec2 schalter = vec2(1.0);
 uniform vec3 stadt_richtung = vec3(-0.9, 0.25, -0.35);
 
 instance uniform vec3 licht_a = vec3(0.30, 0.27, 0.23);
@@ -43,19 +46,22 @@ void vertex() {
 }
 
 void fragment() {
+	float warm = warm_staerke * schalter.x;
+	vec3 akzent = akzent_licht * schalter.y;
 	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	vec3 n = normalize(norm);
 	float oben = n.y * 0.5 + 0.5;
 	float stadt = clamp(dot(n, stadt_richtung) * 0.55 + 0.45, 0.0, 1.0);
-	vec3 licht = licht_a * warm_staerke * mix(0.30, 1.15, oben * oben) + licht_b * akzent_licht * mix(1.0, 0.7, oben) + licht_c * (0.35 + 1.5 * stadt * stadt) + zusatz;
+	vec3 licht = licht_a * warm * mix(0.30, 1.15, oben * oben) + licht_b * akzent * mix(1.0, 0.7, oben) + licht_c * (0.35 + 1.5 * stadt * stadt) + zusatz;
 
-	vec3 r = reflect(-v, n) + vec3(1e-5);
-	vec3 t = max((kasten_max - ort) / r, (kasten_min - ort) / r);
-	vec3 d = normalize(ort + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
+	vec3 r = mat3(nach_lokal) * reflect(-v, n) + vec3(1e-5);
+	vec3 o = (nach_lokal * vec4(ort, 1.0)).xyz;
+	vec3 t = max((kasten_max - o) / r, (kasten_min - o) / r);
+	vec3 d = normalize(o + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
 	float knick = min(length(fwidth(norm)) * 0.6, 0.6);
 	float rau = clamp(UV.x + knick, 0.03, 1.0);
 	vec2 uv = richtung_uv(d);
-	vec3 bild = textureLod(spiegel_a, uv, rau * 6.5).rgb * warm_staerke + textureLod(spiegel_b, uv, rau * 6.5).rgb * akzent_licht;
+	vec3 bild = textureLod(spiegel_a, uv, rau * 6.5).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, rau * 6.5).rgb * akzent;
 	bild = min(bild, vec3(mix(9.0, 0.6, smoothstep(0.08, 0.36, rau)))) + zusatz * (1.0 - rau) * 0.25;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float f = 0.045 + (max(1.0 - rau, 0.045) - 0.045) * pow(1.0 - nv, 5.0) * (1.0 - knick);

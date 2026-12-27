@@ -32,11 +32,11 @@ def lesen(i):
     return np.frombuffer(binaer, ART[a["componentType"]], a["count"] * k, o).reshape(-1, k)
 
 
-netze = {m["name"]: m for m in j["meshes"]}
+netze = {m["name"].removeprefix("r_"): m for m in j["meshes"]}
 S = 4
-for pfad in sorted(glob.glob(os.path.join(ORDNER, "licht_*_a_*.raw"))):
-    name = os.path.basename(pfad).split("_")[1]
-    if name == "boden":
+for pfad in sorted(glob.glob(os.path.join(ORDNER, "licht_*_*_*.raw"))):
+    name, kanal = os.path.basename(pfad).split("_")[1:3]
+    if name == "boden" or name not in netze or kanal not in "abc":
         continue
     g = int(pfad.rsplit("_", 1)[1].split("x")[0])
     deck = np.zeros((g * S, g * S), np.uint8)
@@ -51,10 +51,9 @@ for pfad in sorted(glob.glob(os.path.join(ORDNER, "licht_*_a_*.raw"))):
     hat[np.unique(insel[voll])] = True
     quelle = voll | ((anteil > 0) & ~hat[insel])
     iy, ix = ndimage.distance_transform_edt(~quelle, return_distances=False, return_indices=True)
-    for q in (pfad, pfad.replace("_a_", "_b_")):
-        a = np.fromfile(q, np.float16).reshape(g, g, 3)
-        a[iy, ix].tofile(q)
-    print(name, g, "Inseln", zahl, "ohne volles Texel", int(zahl - hat[1:].sum()), flush=True)
+    a = np.fromfile(pfad, np.float16).reshape(g, g, 3)
+    a[iy, ix].tofile(pfad)
+    print(name, kanal, g, "Inseln", zahl, "ohne volles Texel", int(zahl - hat[1:].sum()), flush=True)
 
 
 def einruecken(netz, g, texel=1.6):
@@ -105,9 +104,9 @@ def einruecken(netz, g, texel=1.6):
         roh[start:start + len(u) * 8] = neu[o:o + len(u)].tobytes()
 
 
-groessen = {os.path.basename(q).split("_")[1]: int(q.rsplit("_", 1)[1].split("x")[0]) for q in glob.glob(os.path.join(ORDNER, "licht_*_a_*.raw"))}
-groessen.pop("boden", None)
-for name, g in groessen.items():
-    einruecken(netze[name], g)
+for name in netze:
+    g = [int(q.rsplit("_", 1)[1].split("x")[0]) for q in glob.glob(os.path.join(ORDNER, f"licht_{name}_[ab]_*.raw"))]
+    if g and name != "boden":
+        einruecken(netze[name], min(g))
 open(ZIEL, "wb").write(roh)
 print("geschrieben:", ZIEL)

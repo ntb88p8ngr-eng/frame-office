@@ -6,8 +6,7 @@ extends Node3D
 signal aufraeumen
 
 enum { SCHLAEFT, FAEHRT, SAUGT, HEIM }
-const RASTER := 0.14
-const RADIUS := 0.20
+const RADIUS := 0.17
 const TEMPO := 0.55
 
 var zustand := SCHLAEFT
@@ -19,8 +18,6 @@ var _buerste: MeshInstance3D
 var _weg := PackedVector2Array()
 var _ziel: Object
 var _ziel_ort := Vector2.ZERO
-var _netz: AStarGrid2D
-var _bau := 0
 var _pause := 0.0
 var _warten := 0.0
 var _ton: AudioStreamPlayer3D
@@ -49,76 +46,17 @@ func aufstellen(ort: Vector3, gier: float) -> void:
 	rotation.y = gier
 
 
-## Nach Änderungen am Grundriss neu aufrufen
-func neu_planen() -> void:
-	_netz = null
-	_bau = 0
-	_unerreichbar.clear()
-
-
-func _gitter() -> bool:
-	if _netz == null:
-		var f := Grundriss.flaechen[0]
-		for x in Grundriss.flaechen:
-			f = f.merge(x)
-		_netz = AStarGrid2D.new()
-		_netz.region = Rect2i(floori(f.position.x / RASTER), floori(f.position.y / RASTER), ceili(f.size.x / RASTER) + 1, ceili(f.size.y / RASTER) + 1)
-		_netz.cell_size = Vector2(RASTER, RASTER)
-		_netz.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		_netz.update()
-		_bau = 0
-	var r := _netz.region
-	var n := r.size.x * r.size.y
-	for i in 500:                       # stückweise, damit kein Bild ausfällt
-		if _bau >= n:
-			return true
-		@warning_ignore("integer_division")
-		var z := r.position + Vector2i(_bau % r.size.x, _bau / r.size.x)
-		var p := Vector2(z) * RASTER
-		_netz.set_point_solid(z, not Grundriss.frei(p, RADIUS) or not Grundriss.innen(p, RADIUS * 0.8))
-		_bau += 1
-	return false
-
-
-func _zelle(p: Vector2) -> Vector2i:
-	var z := Vector2i((p / RASTER).round()).clamp(_netz.region.position, _netz.region.end - Vector2i.ONE)
-	if not _netz.is_point_solid(z):
-		return z
-	for r in range(1, 5):
-		for y in range(-r, r + 1):
-			for x in range(-r, r + 1):
-				var q := z + Vector2i(x, y)
-				if maxi(absi(x), absi(y)) == r and _netz.is_in_boundsv(q) and not _netz.is_point_solid(q):
-					return q
-	return z
-
-
 func _plane(nach: Vector2) -> bool:
-	var a := _zelle(Vector2(global_position.x, global_position.z))
-	var b := _zelle(nach)
-	if _netz.is_point_solid(a) or _netz.is_point_solid(b):
-		return false
-	var w := _netz.get_point_path(a, b)
-	if w.is_empty():
-		return false
-	# Wegpunkte auslassen, wo man geradeaus fahren kann
-	_weg = PackedVector2Array([w[0]])
-	var i := 0
-	while i < w.size() - 1:
-		var j := mini(i + 24, w.size() - 1)
-		while j > i + 1 and not _sicht(w[i], w[j]):
-			j -= 1
-		_weg.append(w[j])
-		i = j
-	return true
-
-
-func _sicht(a: Vector2, b: Vector2) -> bool:
-	var n := ceili(a.distance_to(b) / 0.07)
-	for i in n + 1:
-		if not Grundriss.frei(a.lerp(b, float(i) / maxi(n, 1)), RADIUS * 0.95):
-			return false
-	return true
+	_weg = Grundriss.weg(Vector2(global_position.x, global_position.z), nach)
+	# Das letzte Stück bis unter den Tisch schafft nur der Saugrüssel
+	while _weg.size() > 1 and Grundriss.platz(_weg[-1]) < RADIUS and nach != Vector2(_station.x, _station.z):
+		_weg.remove_at(_weg.size() - 1)
+	for i in range(1, _weg.size()):          # ohne Verbindung liefert der Grundriss die Luftlinie
+		for k in range(1, 9):
+			var p := _weg[i - 1].lerp(_weg[i], k / 9.0)
+			if Grundriss.platz(p) < 0.08 and p.distance_to(Vector2(_station.x, _station.z)) > 0.5:
+				return false
+	return _weg.size() > 1 or _weg.size() == 1 and _weg[0].distance_to(nach) < 0.5
 
 
 ## Nächste erreichbare Scherbe auf dem Boden
@@ -143,10 +81,8 @@ func _process(dt: float) -> void:
 			_pause = 0.7
 			if is_instance_valid(Scherben.haufen):
 				_ziel = _naechste()
-				if _ziel and _gitter():
+				if _ziel:
 					_los()
-				elif _ziel:
-					_pause = 0.0
 		return
 	_buerste.rotation.y += dt * 14
 	if zustand == SAUGT:
@@ -167,7 +103,7 @@ func _los() -> void:
 
 func _losfahren() -> bool:
 	_ziel_ort = Vector2(_ziel.global_position.x, _ziel.global_position.z)
-	if not _plane(_ziel_ort) or _weg[-1].distance_to(_ziel_ort) > 0.75:
+	if not _plane(_ziel_ort) or _weg[-1].distance_to(_ziel_ort) > 0.6:
 		_unerreichbar[_ziel] = true       # liegt unter Möbeln: verschwindet später von selbst
 		return false
 	zustand = FAEHRT

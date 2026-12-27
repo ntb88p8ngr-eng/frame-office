@@ -10,6 +10,7 @@ uniform float an = 0.0;
 uniform float feld_u = 0.49;
 uniform vec4 lampen[40];
 uniform vec3 schuss = vec3(0.0);
+uniform vec2 schalter = vec2(1.0);
 instance uniform vec3 licht_a = vec3(0.30, 0.27, 0.23);
 instance uniform vec3 licht_b = vec3(0.10);
 instance uniform vec3 licht_c = vec3(0.035, 0.040, 0.060);
@@ -20,9 +21,11 @@ void vertex() {
 }
 
 void fragment() {
+	float warm = warm_staerke * schalter.x;
+	vec3 akzent = akzent_licht * schalter.y;
 	vec3 b = texture(bild, UV).rgb;
 	float oben = norm.y * 0.5 + 0.5;
-	vec3 licht = licht_a * warm_staerke * mix(0.35, 1.0, oben) + licht_b * akzent_licht + licht_c * 1.4;
+	vec3 licht = licht_a * warm * mix(0.35, 1.0, oben) + licht_b * akzent + licht_c * 1.4;
 	vec3 c = b * (licht * mix(1.0, 0.55, COLOR.g) + an * COLOR.r * (vec3(1.0, 0.86, 0.70) + schuss));
 	if (COLOR.g > 0.5) {
 		vec2 uv = vec2(UV.x / feld_u, UV.y);

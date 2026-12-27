@@ -351,7 +351,7 @@ func _schalter(r: Dictionary) -> void:
 	l.licht_geschaltet.connect(merk)
 	h.spieler.versetzen(Vector3(4.1, 0, 2.36), -PI / 2)
 	await _bild()
-	var warm: float = Einst.hole("warm_kraft")
+	h.welt.licht("chef", 1.0, 1.0)
 	var vor := s.global_transform
 	for i in 2:
 		var x := -0.027 if i == 0 else 0.027
@@ -359,8 +359,9 @@ func _schalter(r: Dictionary) -> void:
 			_hin(r, vor * Vector3(x, 0, t + 0.03), -vor.basis.z)
 			await _bild()
 			await _bild()
-	p._soll("Schalter: Lampen wirklich aus", is_zero_approx(Einst.hole("warm_kraft")), Einst.hole("warm_kraft"))
-	p._soll("Schalter: Lichtlinien wirklich aus", is_zero_approx(Einst.hole("akzent_kraft")), Einst.hole("akzent_kraft"))
+	p._soll("Schalter: Lampen wirklich aus", is_zero_approx(h.welt.schalter("chef").x), h.welt.schalter("chef"))
+	p._soll("Schalter: Lichtlinien wirklich aus", is_zero_approx(h.welt.schalter("chef").y), h.welt.schalter("chef"))
+	p._soll("Schalter wirkt auf die Dinge", Lager.stoff("chef", "ding").get_shader_parameter("schalter") == Vector2.ZERO, Lager.stoff("chef", "ding").get_shader_parameter("schalter"))
 	p._soll("Schalter meldet Raum und Werte", signale.size() == 2 and signale[1] == ["chef", 0.0, 0.0], signale)
 	# Zeigen und Abzug
 	for i in 2:
@@ -373,7 +374,7 @@ func _schalter(r: Dictionary) -> void:
 		_abzug(r, 0.0)
 		await _bild()
 		await _bild()
-	p._soll("Zeigen und Abzug schaltet wieder ein", is_equal_approx(Einst.hole("warm_kraft"), warm) and float(Einst.hole("akzent_kraft")) > 0.5, [Einst.hole("warm_kraft"), Einst.hole("akzent_kraft")])
+	p._soll("Zeigen und Abzug schaltet wieder ein", h.welt.schalter("chef").is_equal_approx(Vector2.ONE), h.welt.schalter("chef"))
 	# Dimmen durch Ziehen
 	_hin(r, vor * Vector3(-0.027, 0.03, 0.03), -vor.basis.z)
 	await _bild()
@@ -382,11 +383,11 @@ func _schalter(r: Dictionary) -> void:
 		_hin(r, vor * Vector3(-0.027, y, 0.03), -vor.basis.z)
 		await _bild()
 		await _bild()
-	var gedimmt: float = Einst.hole("warm_kraft")
+	var gedimmt: float = h.welt.schalter("chef").x
 	_hin(r, vor * Vector3(-0.027, 0, 0.3), -vor.basis.z)
 	await _bild()
-	p._soll("Ziehen dimmt", gedimmt < warm - 0.15 and gedimmt > 0.0, gedimmt)
-	Einst.setze("warm_kraft", warm)
+	p._soll("Ziehen dimmt", gedimmt < 0.85 and gedimmt > 0.0, gedimmt)
+	h.welt.licht("chef", 1.0, 1.0)
 	l.licht_geschaltet.disconnect(merk)
 	var la := l.lampe
 	la.schalten()
@@ -472,7 +473,7 @@ func _roboter() -> void:
 	r._pause = 0
 	h.spieler.versetzen(Vector3(-3.4, 0, 2.2), 0)
 	p._soll("Putzroboter fährt los", await _warte_auf(func() -> bool: return r.zustand == Putzroboter.FAEHRT, 600), r.zustand)
-	var frei := true
+	var eng := []
 	var fertig := false
 	for i in 1500:
 		await p.get_tree().physics_frame
@@ -481,13 +482,13 @@ func _roboter() -> void:
 		for s in l.scherben.liegende():
 			s.alter = minf(s.alter, 8.0)
 		var o := Vector2(r.global_position.x, r.global_position.z)
-		if r.zustand == Putzroboter.FAEHRT and not Grundriss.frei(o, 0.10) and o.distance_to(Vector2(4.7, 1.05)) > 0.5:
-			frei = false
+		if r.zustand == Putzroboter.FAEHRT and not Grundriss.frei(o, 0.10) and o.distance_to(Vector2(-4.6, 0.55)) > 0.5:
+			eng.append([o, Grundriss.platz(o)])
 		if l.scherben.liegende().size() == 0:
 			fertig = true
 			break
 	p._soll("Putzroboter räumt die Scherben weg", fertig, [n, l.scherben.liegende().size(), r.global_position, r.zustand])
-	p._soll("Putzroboter fährt um Möbel herum", frei)
+	p._soll("Putzroboter fährt um Möbel herum", eng.is_empty(), eng.slice(0, 8))
 	t.zurueck()
 
 
@@ -673,38 +674,33 @@ func _flipper(r: Dictionary, li: Dictionary) -> void:
 	p._soll("Flipper wieder dunkel", f._stoff.get_shader_parameter("an") == 0.0 and f.feld.kugeln.is_empty())
 
 
-## Alle Räume bauen, stilllegen und prüfen, dass dann nichts mehr rechnet
+## Alle Räume: aufgebaut, nur sichtbare rechnen, Geräte arbeiten
 func _raeume(r: Dictionary) -> void:
-	var alle: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fluegel.json"))
-	var x := Lebendig.new()
-	var orte := Grundriss.orte.duplicate()
-	var hind := Grundriss.hindernisse.duplicate()
-	var ebene := Ding.ebene
-	var buehnen := [Klang.buehne, Flecken.liste, Dunst.luft, Scherben.haufen, Hinweis.ort_]
-	h.add_child(x)
-	x.aufbauen(h, alle)
+	var x := l
 	var bau := 0
-	while x._bau.values().any(func(b: Array) -> bool: return not b.is_empty()) and bau < 2000:
+	while x._bau.values().any(func(b: Array) -> bool: return not b.is_empty()) and bau < 3000:
 		bau += 1
 		await _bild()
-	p._soll("Alle Räume bauen sich auf", bau < 2000, x._bau)
+	p._soll("Alle Räume bauen sich auf", bau < 3000, x._bau)
 	var n := {}
 	for d in Ding.alle:
-		if x.is_ancestor_of(d):
-			n[d.heim_raum] = n.get(d.heim_raum, 0) + 1
-	p._soll("Jeder Raum hat seine Dinge", n.get("gym", 0) >= 20 and n.get("kantine", 0) >= 30 and n.get("team_ost", 0) >= 10 and n.get("treff", 0) >= 8, n)
-	p._soll("Schalter in jedem Raum", x.schalter.size() == 10, x.schalter.keys())
-	x._kasten(x, Transform3D(Basis(), x._lage("kaffee").origin), [[Vector3(1, 0.1, 0.6), Vector3(0, -0.05, 0)]])
-	x.greifer.hand_von(r)
-	x.aktiv("kantine", true)
-	x.aktiv("wc", true)
-	await _bild()
-	p._soll("Raum an: sichtbar und tätig", x._raum.kantine.visible and x.automat.can_process())
+		n[d.heim_raum] = n.get(d.heim_raum, 0) + 1
+	p._soll("Jeder Raum hat seine Dinge", n.get("gym", 0) >= 20 and n.get("kantine", 0) >= 30 and n.get("team_ost", 0) >= 10 and n.get("treff", 0) >= 8 and n.get("chef2", 0) >= 10, n)
+	p._soll("Schalter in jedem Raum", x.schalter.size() == 11, x.schalter.keys())
+	for raum: String in ["gym", "team_ost", "leiter", "treff", "chef2", "kantine"]:
+		h.spieler.setzen(raum)
+		await _bild()
+		h.welt.sicht(Vector2(h.spieler.kamera.global_position.x, h.spieler.kamera.global_position.z))
+		await _takt(150)
+		var weg := Ding.alle.filter(func(d: Ding) -> bool: return d.heim_raum == raum and (d.kaputt or d.global_position.distance_to(d.heim.origin) > 0.06)).map(func(d: Ding) -> String: return "%s %s -> %s" % [d.art, d.heim.origin, d.global_position])
+		p._soll("Alles steht fest: " + raum, x.ist_aktiv(raum) and weg.is_empty(), weg)
+		var wach := Ding.alle.filter(func(d: Ding) -> bool: return d.heim_raum == raum and not d.sleeping).size()
+		p._soll("Alles schläft: " + raum, wach <= 1, wach)
 	# Kaffee
 	var k := x.kaffee
 	var t: Gefaess
 	for d in Gefaess.gefaesse:
-		if x.is_ancestor_of(d) and d.art == "tasse" and d.global_position.distance_to(k.global_transform * Vector3(0.11, 0, 0)) < 0.05:
+		if d.art == "tasse" and d.global_position.distance_to(k.global_transform * Vector3(0.11, 0, 0)) < 0.05:
 			t = d
 	p._soll("Tasse steht unter dem Auslauf", t != null)
 	if t:
@@ -713,6 +709,9 @@ func _raeume(r: Dictionary) -> void:
 		p._soll("Kaffee läuft in die Tasse", t.menge > 0.12 and t.stoff.name == "Kaffee" and t.heiss > 0, [t.menge, t.stoff])
 	x.snack.waehlen(Vector3(0, -0.5, 0))
 	p._soll("Snackautomat wirft etwas aus", await _warte_auf(func() -> bool: return x.snack.ausgegeben == 1, 400))
+	h.spieler.setzen("wc")
+	await _bild()
+	h.welt.sicht(Vector2(h.spieler.kamera.global_position.x, h.spieler.kamera.global_position.z))
 	var hahn: Wasser.Hahn = x._raum.wc.get_node("Hahn")
 	hahn.schalten(true, true)
 	await _takt(5)
@@ -722,6 +721,9 @@ func _raeume(r: Dictionary) -> void:
 	sp.spuelen()
 	p._soll("Spülung", sp.spuelt > 3)
 	# Spielautomat mit Stick
+	h.spieler.setzen("kantine")
+	await _bild()
+	h.welt.sicht(Vector2(h.spieler.kamera.global_position.x, h.spieler.kamera.global_position.z))
 	h.spieler.versetzen(Vector3(x.automat.global_position.x, 0, x.automat.global_position.z) + x.automat.global_basis.z * 0.65, 0)
 	await _bild()
 	_hin(r, h.spieler.kamera.global_position + Vector3(0, -0.4, 0.2), Vector3(0, -1, 0.1))
@@ -740,28 +742,16 @@ func _raeume(r: Dictionary) -> void:
 	await _bild()
 	p._soll("Weggehen gibt die Sticks frei", not h.spieler.stick_belegt[0] and not x.automat.app._laeuft)
 	# Stilllegen
-	x.aktiv("kantine", false)
-	x.aktiv("wc", false)
+	await _takt(80)
+	h.welt.sicht(Vector2(h.spieler.kamera.global_position.x, h.spieler.kamera.global_position.z))
 	await _takt(2)
 	var laeuft := []
+	var still := 0
 	for raum: String in Lebendig.RAEUME:
-		if raum == "chef":
+		if h.welt.zeigt(raum):
 			continue
+		still += 1
 		for c in x._raum[raum].find_children("*", "", true, false):
 			if c.can_process() or c is Node3D and c.is_visible_in_tree() or c is RigidBody3D and PhysicsServer3D.body_get_space(c.get_rid()).is_valid():
 				laeuft.append(c)
-	p._soll("Stillgelegte Räume rechnen nicht", laeuft.is_empty(), laeuft.slice(0, 6))
-	x.queue_free()
-	Klang.buehne = buehnen[0]
-	Flecken.liste = buehnen[1]
-	Dunst.luft = buehnen[2]
-	Scherben.haufen = buehnen[3]
-	Hinweis.ort_ = buehnen[4]
-	Ding.ebene = ebene
-	Lebendig._ich = l
-	Grundriss.orte = orte
-	Grundriss.hindernisse = hind
-	await _bild()
-	await _bild()
-	var rest := Ding.alle.filter(func(d: Ding) -> bool: return not is_instance_valid(d) or not l.is_ancestor_of(d))
-	p._soll("Dinge melden sich ab", rest.is_empty(), rest.size())
+	p._soll("Unsichtbare Räume rechnen nicht", still >= 6 and laeuft.is_empty(), [still, laeuft.slice(0, 6)])

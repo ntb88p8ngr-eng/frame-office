@@ -258,9 +258,9 @@ for i in range(o, len(g.v)):
     if z > .02 and any(abs(math.remainder(math.atan2(y, x) - a, 2 * math.pi)) < .10 for a in (.5, 2.594, 4.689)):
         g.v[i] = (x, y, z - .0075)
 g.scherben = (8, (.04, .09, .10), .4, 9)
-for i in range(26):                                   # etwas Asche
-    a, rr = i * 2.4, .034 * math.sqrt(i / 26)
-    kiste(g, (math.cos(a) * rr, math.sin(a) * rr, .0088), (.006, .004, .0016), "erde", (.16, .155, .15), 0, None)
+for i in range(16):                                   # etwas Asche
+    a, rr = i * 2.4 + (i % 3) * .4, .022 * math.sqrt(i / 16)
+    kiste(g, (0, 0, 0), (.0035 + (i % 4) * .001, .0022, .0009), "erde", (.085 + (i % 3) * .02,) * 3, 0, T((math.cos(a) * rr + .006, math.sin(a) * rr, .0084)) @ R(i * 1.3, 4, "Z"))
 
 g = Ding("schachtel")                                 # Schachtel, Deckel nach hinten geklappt
 B_, T_, H_ = .055, .022, .062
@@ -282,9 +282,9 @@ rohr(g, [(math.cos(a) * .0040, math.sin(a) * .0040, .0225) for a in [i * math.pi
 g = Ding("zig_papier")                                # Länge 1, wird skaliert
 dreh(g, [(.0040, 0), (.0040, 1)], "papier", (.78, .77, .74), 10)
 g = Ding("zig_glut")
-dreh(g, [(.0041, -.003), (.0040, .001), (.0026, .0035), (0, .0042)], "leucht", (1.0, .22, .03), 10)
+dreh(g, [(.00405, -.0032), (.00435, -.0012), (.00435, .0016), (.0030, .0038), (0, .0044)], "leucht", (1.0, .22, .03), 10)
 g = Ding("zig_asche")
-dreh(g, [(.0041, -.004), (.0041, .0002), (.0030, .0022), (0, .0028)], "erde", (.20, .195, .19), 10)
+dreh(g, [(.0036, -.003), (.0038, .0004), (.0028, .0024), (0, .0030)], "erde", (.20, .195, .19), 10)
 g = Ding("feuerzeug")
 kiste(g, (0, 0, .018), (.036, .012, .036), "metall", (.70, .52, .26), .003)
 schrift(g, "42", T((0, -.0063, .018)) @ R(math.pi / 2, 4, "X"), .017, "satin", (.12, .07, .02))

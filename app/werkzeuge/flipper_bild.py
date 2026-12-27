@@ -180,7 +180,8 @@ def kopfbild():
     s += '<circle cx="518" cy="420" r="66" fill="url(#m)" stroke="#fff" stroke-width="4"/>'
     s += T(258, 330, "AUFZUG", 150, CREME, extra=f'stroke="{NACHT}" stroke-width="26" stroke-linejoin="round" transform="rotate(-6 258 330)"') + T(258, 330, "AUFZUG", 150, ORANGE, extra='transform="rotate(-6 258 330)"')
     s += T(820, 400, "42", 330, CREME, extra=f'stroke="{NACHT}" stroke-width="34" stroke-linejoin="round" transform="rotate(5 820 400)"') + T(820, 400, "42", 330, MESSING, extra='transform="rotate(5 820 400)"')
-    s += T(258, 420, "Einsteigen, bitte!", 46, CREME, font="Archivo Black", extra='transform="rotate(-6 258 420)"')
+    for q in (f'stroke="{NACHT}" stroke-width="12" stroke-linejoin="round" ', ""):
+        s += T(248, 424, "Einsteigen, bitte!", 42, CREME, font="Archivo Black", extra=q + 'transform="rotate(-6 248 424)"')
     # Feld für die Anzeige
     s += f'<rect x="60" y="806" width="{b - 120}" height="276" rx="18" fill="#05070b" stroke="{MESSING}" stroke-width="8"/>'
     return s + "</g>"

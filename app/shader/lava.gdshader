@@ -6,6 +6,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 uniform sampler2D spiegel_a : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler2D spiegel_b : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform vec3 stadt_richtung = vec3(0.0);
+uniform vec2 schalter = vec2(1.0);
 instance uniform vec3 licht_a = vec3(0.3);
 instance uniform vec3 licht_b = vec3(0.1);
 instance uniform vec3 licht_c = vec3(0.04);
@@ -25,6 +26,8 @@ void vertex() {
 }
 
 void fragment() {
+	float warm = warm_staerke * schalter.x;
+	vec3 akzent = akzent_licht * schalter.y;
 	float an = toenung.w;
 	vec2 p = vec2(dot(q, normalize(seite)), q.y);
 	float feld = 0.0;
@@ -41,12 +44,12 @@ void fragment() {
 	float h = clamp((p.y - 0.106) / 0.21, 0.0, 1.0);
 	vec3 fluid = mix(vec3(1.0, 0.36, 0.04), vec3(0.62, 0.05, 0.16), h) * 0.42;
 	vec3 wachs = mix(vec3(1.0, 0.55, 0.10), vec3(1.0, 0.16, 0.05), h) * (1.4 + 0.5 * smoothstep(1.1, 2.4, feld));
-	vec3 licht = licht_a * warm_staerke + licht_b * akzent_licht + licht_c;
+	vec3 licht = licht_a * warm + licht_b * akzent + licht_c;
 	vec3 aus = mix(vec3(0.10, 0.035, 0.03), vec3(0.45, 0.10, 0.05), k) * licht;
 	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	vec3 n = normalize(norm);
 	float f = 0.05 + 0.6 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
 	vec2 uv = richtung_uv(reflect(-v, n));
-	vec3 bild = textureLod(spiegel_a, uv, 1.0).rgb * warm_staerke + textureLod(spiegel_b, uv, 1.0).rgb * akzent_licht;
+	vec3 bild = textureLod(spiegel_a, uv, 1.0).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.0).rgb * akzent;
 	ALBEDO = tonwert(mix(aus, mix(fluid, wachs, k), an) + min(bild, vec3(6.0)) * f + hervor * f);
 }
