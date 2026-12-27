@@ -60,11 +60,34 @@ static func lesen(t: String) -> Dictionary:
 		"text": w.get("Comment[%s]" % sprache, w.get("Comment", "")), "terminal": w.get("Terminal") == "true", "art": w.get("Categories", "")}
 
 
+## Eigene Zeichen für Web- und Android-Apps: Symbolname "kachel:Zeichen:Farbe"
+const ZEICHEN := {
+	"spiel": "M84 96 H172 Q204 96 210 138 L216 172 Q216 192 198 190 Q188 188 178 170 H78 Q68 188 58 190 Q40 192 40 172 L46 138 Q52 96 84 96 Z M92 118 V148 M77 133 H107 M160 124 V126 M178 142 V144",
+	"video": "M48 72 H208 V184 H48 Z M112 102 L152 128 L112 154 Z", "musik": "M104 176 V78 L184 62 V160 M104 176 A22 18 0 1 1 103 170 M184 160 A22 18 0 1 1 183 154",
+	"chat": "M56 68 H200 V164 H120 L84 198 V164 H56 Z M92 104 H164 M92 130 H140", "welt": "M128 48 A80 80 0 1 1 127 48 M50 128 H206 M128 48 Q176 128 128 208 Q80 128 128 48",
+	"wolke": "M84 184 Q50 184 50 154 Q50 126 80 124 Q88 86 128 86 Q166 86 174 124 Q206 126 206 156 Q206 184 174 184 Z", "buch": "M128 78 Q92 56 48 66 V184 Q92 176 128 196 Q164 176 208 184 V66 Q164 56 128 78 V196",
+	"bild": "M48 64 H208 V192 H48 Z M56 184 L104 128 L136 160 L160 138 L200 180 M164 96 A8 8 0 1 1 163 96", "mikro": "M128 48 Q156 48 156 76 V120 Q156 148 128 148 Q100 148 100 120 V76 Q100 48 128 48 Z M70 118 Q70 178 128 178 Q186 178 186 118 M128 178 V208",
+	"karte": "M48 76 L100 56 L156 76 L208 56 V180 L156 200 L100 180 L48 200 Z M100 56 V180 M156 76 V200"}
+
+
+static func _kachel(symbol: String) -> Image:
+	var z: String = ZEICHEN.get(symbol.get_slice(":", 1), ZEICHEN.welt)
+	var f := Color.html(symbol.get_slice(":", 2)) if Color.html_is_valid(symbol.get_slice(":", 2)) else Color(0.29, 0.36, 0.85)
+	var b := Image.new()
+	b.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#%s'/><stop offset='1' stop-color='#%s'/></linearGradient></defs><rect width='256' height='256' rx='58' fill='url(#g)'/><path d='%s' fill='none' stroke='#ffffff' stroke-width='15' stroke-linecap='round' stroke-linejoin='round'/></svg>" % [f.lightened(0.18).to_html(false), f.darkened(0.28).to_html(false), z])
+	return b
+
+
 func bild(symbol: String) -> Texture2D:
 	if _bilder.has(symbol):
 		return _bilder[symbol]
 	var t: Texture2D = null
-	var p := _bildpfad(symbol)
+	if symbol.begins_with("kachel:"):
+		var k := _kachel(symbol)
+		if not k.is_empty():
+			k.generate_mipmaps()
+			t = ImageTexture.create_from_image(k)
+	var p := _bildpfad(symbol) if t == null else ""
 	if p:
 		var b := Image.new()
 		var ok: Error
@@ -152,6 +175,17 @@ func abbrechen() -> void:
 func starten(e: Dictionary, zusatz := "") -> Dictionary:
 	fehler = ""
 	_abgebrochen = false
+	if e.get("web"):
+		if not adresse_ok(e.web):
+			fehler = "Die Adresse dieser Web-App ist nicht in Ordnung."
+			return {}
+		var b := web_app(e)
+		if b.is_empty():
+			var w := await web(e.web)
+			if w.is_empty() and not fehler:
+				fehler = "Dafür fehlt ein Browser. In FruitBasket gibt es Google Chrome."
+			return w
+		e = b
 	var f := FileAccess.open(protokoll(), FileAccess.WRITE)
 	if f:
 		f.close()
@@ -176,7 +210,7 @@ func starten(e: Dictionary, zusatz := "") -> Dictionary:
 func _laeuft_schon(e: Dictionary) -> Dictionary:
 	var weg := false
 	for a in await Aufgaben.liste():
-		if a.art == "flatpak" or not (String(a.name).to_lower() == String(e.name).to_lower() or (a.flatpak and String(a.flatpak) in String(e.befehl))):
+		if a.art == "flatpak" or not (String(a.name).to_lower() == String(e.name).to_lower() or (a.flatpak and not e.get("web") and String(a.flatpak) in String(e.befehl))):
 			continue
 		if a.fenster:
 			var f: Dictionary = a.fenster.duplicate()
@@ -263,6 +297,28 @@ func alle_beenden() -> void:
 	_gestartet.clear()
 
 
+const WEB_BROWSER := ["com.google.Chrome.desktop", "google-chrome.desktop", "org.chromium.Chromium.desktop", "chromium.desktop"]
+
+
+## Nur https und nur Zeichen, die in Adressen gehören
+static func adresse_ok(a: String) -> bool:
+	return a.length() < 400 and RegEx.create_from_string("^https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%?=&+#-]*)?$").search(a) != null
+
+
+## Web-App als eigenes Fenster in Chrome oder Chromium, jede mit eigenem Profil. Leer, wenn keiner da ist.
+func web_app(e: Dictionary) -> Dictionary:
+	for id: String in WEB_BROWSER:
+		for p in liste():
+			if p.id == id:
+				var heim := OS.get_environment("HOME")
+				var o := heim.path_join(".var/app/%s/data" % id.trim_suffix(".desktop")) if "flatpak" in p.befehl else heim.path_join(".local/share")
+				var name_ := RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true)
+				var b := e.duplicate()
+				b["befehl"] = "%s --app=%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check" % [p.befehl, _q(e.web), _q(o.path_join("frame-office/" + name_)), GROESSE.x, GROESSE.y]
+				return b
+	return {}
+
+
 ## Öffnet eine Adresse im Standardbrowser und liefert dessen Fenster
 func web(adresse: String) -> Dictionary:
 	var aus := []
@@ -295,7 +351,10 @@ func auf_startseite() -> Array:
 func hinzufuegen(e: Dictionary) -> void:
 	var l: Array = auf_startseite().duplicate(true)
 	if not l.any(func(x: Dictionary) -> bool: return x.id == e.id):
-		l.append({"id": e.id, "name": e.name, "befehl": e.befehl, "symbol": e.symbol, "terminal": e.terminal})
+		var n := {"id": e.id, "name": e.name, "befehl": e.befehl, "symbol": e.symbol, "terminal": e.terminal}
+		if e.get("web"):
+			n["web"] = e.web
+		l.append(n)
 		Einst.setze("programme", l)
 
 

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Nachgebautes flatpak für den Selbsttest. Merkt sich "installierte" Apps in $ATTRAPPE und legt Starter an.
+d=${ATTRAPPE:-/tmp/flatpak-attrappe}; mkdir -p "$d"; for id in "$@"; do :; done
+starter="$HOME/.local/share/applications/$id.desktop"
+echo "$*" >>"$d/aufrufe"
+case $1 in
+remote-add|remote-ls|ps|kill) [ "$1" = remote-ls ] && ls "$d" | grep '\.app$' | sed 's/\.app$/\t9.9/'; exit 0 ;;
+list) ls "$d" | grep '\.app$' | sed 's/\.app$/\t1.0\tuser/' ;;
+install)
+	case $id in *Kaputt*) echo "error: Nothing matches $id in remote flathub" >&2; exit 1 ;; esac
+	for n in 1 2; do for p in 0 30 60 95; do echo "Installing $n/2… ███ $p%  2.3 MB/s"; sleep "${ATTRAPPE_PAUSE:-0.15}"; done; done
+	touch "$d/$id.app"; mkdir -p "${starter%/*}"
+	printf '[Desktop Entry]\nType=Application\nName=%s\nExec=/usr/bin/flatpak run --branch=stable --arch=aarch64 --command=x --file-forwarding %s @@u %%U @@\nIcon=\n' "${id##*.}" "$id" >"$starter" ;;
+update) echo "Updating… ███ 50%"; sleep 0.3 ;;
+uninstall) rm -f "$d/$id.app" "$starter" ;;
+esac

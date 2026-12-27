@@ -24,6 +24,9 @@ const APPS := [
 	{"id": "schlange", "name": "Neon-Schlange", "icon": "schlange", "farbe": Color(0.05, 0.42, 0.3)},
 	{"id": "musik", "name": "Musik", "icon": "musik", "farbe": Color(0.8, 0.15, 0.3)},
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
+	{"id": "spotify", "name": "Spotify", "icon": "spotify", "farbe": Color(0.08, 0.2, 0.15)},
+	{"id": "finanzen", "name": "Finanzen", "icon": "finanzen", "farbe": Color(0.07, 0.38, 0.36)},
+	{"id": "fruitbasket", "name": "FruitBasket", "icon": "fruitbasket", "farbe": Color(0.8, 0.4, 0.2)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
 const DOCK := ["steamlink", "claude", "ueberwachung", "musik", "licht", "einstellungen"]
@@ -57,8 +60,8 @@ var _tast_an := false
 var _uhr: Label
 var _akku: Label
 var _hinweise: VBoxContainer
-var _wetterkachel: VBoxContainer
-var _uhrkachel: Control
+var widgets: WidgetLeiste
+var _widgetwahl: Control
 var _pfeil: Control
 var _letzter_zeiger := 0
 var _bewegt_bis := 0
@@ -79,9 +82,7 @@ func _ready() -> void:
 		if n == "hintergrund":
 			_faerben(m)
 		elif n == "programme":
-			_raster_bauen()
-		elif n == "wetter_ort":
-			wetter_laden())
+			_raster_bauen())
 	add_child(fenster)
 	_startseite()
 	_rueck = ColorRect.new()
@@ -136,7 +137,6 @@ func _ready() -> void:
 	t.timeout.connect(_sekunde)
 	add_child(t)
 	_sekunde()
-	wetter_laden()
 
 
 func _faerben(m: ShaderMaterial) -> void:
@@ -180,24 +180,11 @@ func _startseite() -> void:
 	_start.set_anchors_preset(PRESET_FULL_RECT)
 	_start.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_start)
-	# Kacheln links
-	var links := UI.spalte(28)
-	links.position = Vector2(96, 118)
-	links.custom_minimum_size = Vector2(500, 0)
-	_start.add_child(links)
-	var k1 := UI.karte(0, Color(0.03, 0.035, 0.05, 0.55), 40)
-	k1.custom_minimum_size = Vector2(500, 330)
-	_uhrkachel = Control.new()
-	_uhrkachel.draw.connect(_uhr_malen)
-	k1.add_child(_uhrkachel)
-	k1.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "uhr"))
-	links.add_child(k1)
-	var k2 := UI.karte(32, Color(0.10, 0.30, 0.62, 0.62), 40)
-	k2.custom_minimum_size = Vector2(500, 330)
-	_wetterkachel = UI.spalte(4)
-	k2.add_child(_wetterkachel)
-	k2.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "wetter"))
-	links.add_child(k2)
+	widgets = WidgetLeiste.new(self)
+	widgets.position = Vector2(96, 96)
+	widgets.size = Vector2(500, 760)
+	widgets.bearbeiten.connect(_widgets_bearbeiten)
+	_start.add_child(widgets)
 	# App-Seiten rechts
 	_seiten = Control.new()
 	_seiten.position = Vector2(670, 100)
@@ -392,9 +379,17 @@ func info(id: String) -> Dictionary:
 	return {}
 
 
-func _kachel(e: InputEvent, id: String) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
-		oeffnen(id)
+## Beim Anpassen liegt die Auswahl der Widgets über den App-Symbolen
+func _widgets_bearbeiten(an: bool) -> void:
+	_seiten.visible = not an
+	_punkte.visible = not an
+	if is_instance_valid(_widgetwahl):
+		_widgetwahl.queue_free()
+	if an:
+		_widgetwahl = widgets.auswahl()
+		_widgetwahl.position = Vector2(670, 96)
+		_widgetwahl.custom_minimum_size = Vector2(1180, 0)
+		_start.add_child(_widgetwahl)
 
 
 func _appknopf(a: Dictionary, d: int, mit_name: bool) -> Control:
@@ -421,28 +416,6 @@ func _appknopf(a: Dictionary, d: int, mit_name: bool) -> Control:
 		l.custom_minimum_size = Vector2(d + 24, 0)
 		v.add_child(l)
 	return v
-
-
-func _uhr_malen() -> void:
-	var t := Time.get_datetime_dict_from_system()
-	var m := Vector2(168, 165)
-	_uhrkachel.draw_circle(m, 122, Color(1, 1, 1, 0.94), true, -1, true)
-	for i in 60:
-		var r := Vector2.from_angle(i * TAU / 60)
-		var lang := 18.0 if i % 5 == 0 else 7.0
-		_uhrkachel.draw_line(m + r * 112, m + r * (112 - lang), Color(0.08, 0.09, 0.12, 0.9 if i % 5 == 0 else 0.35), 4 if i % 5 == 0 else 2, true)
-	var zeiger := func(anteil: float, l: float, d: float, f: Color) -> void:
-		var r := Vector2.from_angle(anteil * TAU - PI / 2)
-		_uhrkachel.draw_line(m - r * 14, m + r * l, f, d, true)
-	var dunkel := Color(0.08, 0.09, 0.12)
-	zeiger.call((t.hour % 12 + t.minute / 60.0) / 12.0, 62.0, 10.0, dunkel)
-	zeiger.call((t.minute + t.second / 60.0) / 60.0, 92.0, 7.0, dunkel)
-	zeiger.call(t.second / 60.0, 98.0, 3.0, UI.AKZENT)
-	_uhrkachel.draw_circle(m, 8, UI.AKZENT, true, -1, true)
-	var tage := ["SONNTAG", "MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG", "FREITAG", "SAMSTAG"]
-	_uhrkachel.draw_string(UI.schrift(700), Vector2(322, 122), tage[t.weekday], HORIZONTAL_ALIGNMENT_LEFT, 170, 22, UI.AKZENT)
-	_uhrkachel.draw_string(UI.schrift(650), Vector2(318, 216), str(t.day), HORIZONTAL_ALIGNMENT_LEFT, -1, 96, UI.TEXT)
-	_uhrkachel.draw_string(UI.schrift(500), Vector2(322, 256), MONATE[t.month - 1], HORIZONTAL_ALIGNMENT_LEFT, 170, 26, UI.LEISE)
 
 
 const MONATE := ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
@@ -485,7 +458,7 @@ static func akku() -> int:
 func _sekunde() -> void:
 	var t := Time.get_datetime_dict_from_system()
 	_uhr.text = "%02d:%02d" % [t.hour, t.minute]
-	_uhrkachel.queue_redraw()
+	widgets.takt()
 	if t.second % 20 == 0 or _akku.text.is_empty():
 		var a := akku()
 		_akku.text = "%d %%" % a if a >= 0 else "Netz"
@@ -499,6 +472,7 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		return
 	if offen:
 		_schliessen(false)
+	widgets.setze_bearbeiten(false)
 	if not _apps.has(id):
 		var a: AppBasis = load("res://skripte/apps/%s.gd" % id).new()
 		a.os = self
@@ -622,29 +596,3 @@ func hinweis(titel: String, inhalt: String, aktion := "", tun := Callable(), dau
 	k.modulate.a = 0
 	k.create_tween().tween_property(k, "modulate:a", 1.0, 0.2)
 	get_tree().create_timer(dauer).timeout.connect(weg)
-
-
-# ------------------------------------------------------------------ Wetterkachel
-func wetter_laden() -> void:
-	var o: Dictionary = Einst.hole("wetter_ort")
-	UI.leeren(_wetterkachel)
-	if o.is_empty():
-		_wetterkachel.add_child(UI.text("Wetter", 30, 650))
-		var t := UI.text("Tippen und einen Ort wählen", 26, 450, Color(1, 1, 1, 0.75))
-		_wetterkachel.add_child(t)
-		return
-	_wetterkachel.add_child(UI.text(o.name, 34, 650))
-	var d := await Wetterdienst.laden(self, o)
-	if d.is_empty() or _wetterkachel.get_child_count() > 1:
-		return
-	var j: Dictionary = d.current
-	var z := UI.zeile(10)
-	var g := UI.text("%d°" % roundi(j.temperature_2m), 104, 300)
-	g.size_flags_horizontal = SIZE_EXPAND_FILL
-	z.add_child(g)
-	var s := Wettersymbol.new(int(j.weather_code), int(j.is_day) == 1)
-	s.custom_minimum_size = Vector2(120, 120)
-	z.add_child(s)
-	_wetterkachel.add_child(z)
-	_wetterkachel.add_child(UI.text(Wetterdienst.wort(int(j.weather_code)), 28, 600))
-	_wetterkachel.add_child(UI.text("H: %d°  T: %d°" % [roundi(d.daily.temperature_2m_max[0]), roundi(d.daily.temperature_2m_min[0])], 26, 500, Color(1, 1, 1, 0.75)))

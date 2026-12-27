@@ -122,6 +122,7 @@ func _starten(i: int) -> void:
 	_ton.play()
 	_name.text = p.get_file().get_basename()
 	_auflisten()
+	Medien.lokal(self)
 
 
 func _umschalten() -> void:
@@ -129,6 +130,25 @@ func _umschalten() -> void:
 		_starten(0)
 	else:
 		_ton.stream_paused = not _ton.stream_paused
+		Medien.lokal(self)
+
+
+## Für Widget und Handmenü, gleiche Felder wie bei fremden Spielern
+func medien_stand() -> Dictionary:
+	if _ton == null or _ton.stream == null:
+		return {}
+	var mehrere := _titel.size() > 1
+	return {"quelle": "lokal", "id": "lokal", "name": "Musik", "titel": _name.text, "kuenstler": "", "album": "", "bild_url": "", "spur": "", "laeuft": _ton.playing and not _ton.stream_paused,
+		"laenge": _ton.stream.get_length(), "stelle": _ton.get_playback_position(), "laut": float(Einst.hole("lautstaerke")), "zufall": null, "schleife": null, "vor": mehrere, "zurueck": mehrere, "springen": true}
+
+
+func medien_tun(was: String, wert: Variant = null) -> void:
+	match was:
+		"umschalten": _umschalten()
+		"vor": _starten(_nr + 1)
+		"zurueck": _starten(_nr - 1)
+		"springen": _ton.seek(wert)
+		"laut": Einst.setze("lautstaerke", float(wert))
 
 
 func _process(dt: float) -> void:
