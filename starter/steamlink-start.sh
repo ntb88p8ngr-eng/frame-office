@@ -1,0 +1,41 @@
+#!/bin/bash
+# Startet Valves Steam Link (ARM64, eigentlich für den Raspberry Pi) auf der Steam Frame.
+# Das mitgelieferte steamlink.sh bricht ab, wenn es kein Debian findet. Hier passiert dasselbe ohne diese Abfrage:
+# Umgebung setzen, Oberfläche starten und den Stream, den sie anfordert.
+oben="${XDG_DATA_HOME:-$HOME/.local/share}/SteamLink"
+[ -x "$oben/bin/shell" ] || { echo "Steam Link ist nicht vollständig installiert: $oben/bin/shell fehlt."; ls "$oben" "$oben/bin" 2>/dev/null | head -30; exit 2; }
+
+export TOP="$oben" TMPDIR="$oben/.tmp"
+mkdir -p "$TMPDIR"
+auftrag="$TMPDIR/launch_cmdline.txt"
+rm -f "$auftrag"
+qt=$(ls -d "$oben"/Qt* "$oben"/qt* 2>/dev/null | sort -V | tail -1)
+export PATH="$oben/bin:$PATH"
+export LD_LIBRARY_PATH="$oben/lib${qt:+:$qt/lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+[ -n "$qt" ] && export QTDIR="$qt" QT_PLUGIN_PATH="$qt/plugins"
+export SDL_GAMECONTROLLERCONFIG_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/Valve Corporation/SteamLink/controller_map.txt"
+unset QT_QPA_PLATFORM QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME
+
+fehlt=$(for b in "$oben/bin/shell" "$oben/bin/streaming_client" "${qt:-$oben}"/plugins/platforms/libqxcb.so; do [ -f "$b" ] && ldd "$b" 2>/dev/null; done | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')
+[ -n "$fehlt" ] && echo "Der Brille fehlen Bibliotheken für Steam Link: $fehlt"
+
+while true; do
+	beginn=$(date +%s)
+	"$oben/bin/shell" -platform xcb "$@"
+	code=$?
+	if [ -f "$auftrag" ]; then
+		befehl=$(cat "$auftrag")
+		rm -f "$auftrag"
+		# Leerer Auftrag heißt: Oberfläche neu starten
+		[ -n "$befehl" ] && (cd "$oben" && eval "$befehl")
+		continue
+	fi
+	# Kennt diese Fassung die Fenstergröße nicht, geht es ohne sie
+	if [ "$code" -ne 0 ] && [ $# -gt 0 ] && [ $(($(date +%s) - beginn)) -lt 5 ]; then
+		echo "Steam Link endete mit Code $code, neuer Versuch ohne Größenangabe."
+		set --
+		continue
+	fi
+	[ "$code" -ne 0 ] && echo "Steam Link endete mit Code $code."
+	exit "$code"
+done
