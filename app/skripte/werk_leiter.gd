@@ -54,6 +54,11 @@ func _system() -> String:
 	return SYSTEM_LEITER % ["\n".join(z), ", ".join(Team.ROLLEN.map(func(r: Dictionary) -> String: return r.name))]
 
 
+## Suchen lässt er andere
+func _suche() -> Array:
+	return []
+
+
 ## Meldet ein Ereignis. Kommen mehrere kurz nacheinander, liest er sie zusammen.
 func wecken(text: String) -> void:
 	_post.append(text)

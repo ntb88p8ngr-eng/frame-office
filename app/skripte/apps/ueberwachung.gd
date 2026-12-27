@@ -41,7 +41,7 @@ func bauen() -> void:
 	Team.ziel_geaendert.connect(bald)
 	Team.projekt_geaendert.connect(bald)
 	Ki.schluessel_geaendert.connect(func(_a: String) -> void:
-		if _reiter in ["einstellen", "grenzen", "projekte"] and not _tippt():
+		if _reiter in ["einstellen", "projekte"] and not _tippt():
 			_wechseln(_reiter))
 	_wechseln("uebersicht")
 
@@ -470,7 +470,8 @@ func _grenzen() -> void:
 		["Mikrofon geht beim Ansprechen gleich an", UI.schalter(Einst.hole("sprechen_sofort"), func(w: bool) -> void: Einst.setze("sprechen_sofort", w))],
 	])
 	l.add_child(TeamUI.absatz("Mikrofon und Stimmen sind bereit." if Sprache.bereit() else "Zum Sprechen und Zuhören braucht die App einen OpenAI-Key. Ohne ihn schreibst du mit der Tastatur, und die Leute antworten als Text.", 24, 440, UI.GRUEN if Sprache.bereit() else UI.LEISE))
-	l.add_child(UI.knopf("API-Keys verwalten", func() -> void: os.oeffnen("einstellungen"), false, 27))
+	l.add_child(UI.text("KI-Zugänge (API-Keys)", 27, 640, UI.LEISE))
+	l.add_child(Zugaenge.new())
 
 
 func _geld_malen() -> void:

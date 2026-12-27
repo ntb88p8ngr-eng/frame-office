@@ -61,9 +61,9 @@ func _ready() -> void:
 	_takt = _uhr(0.15, true, _verteilen)
 	_wache = _uhr(1.0, false, _geduld)
 	_runde = _uhr(60.0, false, _zwischenstand)
-	_uhr(1.5, false, func() -> void:
+	_uhr(8.0, false, func() -> void:
 		if _schmutzig:
-			sichern()).start()
+			sichern(false)).start()
 	_laden()
 	Ki.schluessel_geaendert.connect(func(a: String) -> void:
 		if a == "anthropic":
@@ -276,7 +276,7 @@ func entlassen_(id: String) -> void:
 	if gefragt:
 		frage_beantwortet.emit(m)
 	entlassen.emit(m)
-	_schmutzig = true
+	sichern(false)
 
 
 ## Wer im Projekt gearbeitet hat, bleibt im Archiv stehen
@@ -316,6 +316,7 @@ func auftrag(id: String, text: String) -> bool:
 	m.cloud["zusatz"] = 0.0
 	m.seit = int(Time.get_unix_time_from_system())
 	_los(m, _auftragstext(m, text))
+	sichern(false)
 	return true
 
 
@@ -444,6 +445,7 @@ func runde_fertig(m: Mitarbeiter, text: String) -> void:
 	m.erledigt.append({"text": m.aufgabe, "dauer": m.dauer(), "zeit": int(Time.get_unix_time_from_system())})
 	_ins_projekt(m)
 	melde(m)
+	sichern(false)
 	aufgabe_fertig.emit(m)
 	if m.von == "leiter" or ziel_stand == "laeuft":
 		_leiter_sagen("%s (%s) ist fertig mit: %s\n\nBericht:\n%s" % [m.name, m.rolle, m.aufgabe.left(300), text.left(5000)])
@@ -639,7 +641,7 @@ func ziel_setzen(text: String) -> bool:
 	_werke[leiter.id].wecken("%s\n%s\n\nIm Büro sind gerade: %s" % ["Neues Ziel vom Chef:" if neu else "Der Chef hat das Ziel geändert. Neu lautet es:", text,
 		"\n".join(leute.map(func(m: Mitarbeiter) -> String: return m.stand_text())) if leute else "niemand"])
 	_runde.start()
-	_schmutzig = true
+	sichern(false)
 	ziel_geaendert.emit()
 	return true
 
@@ -865,17 +867,17 @@ func _verteilen() -> void:
 		geaendert.emit(m)
 
 
-func sichern() -> void:
+## sofort: erst fertig, wenn es auf der Platte ist (beim Beenden)
+func sichern(sofort := true) -> void:
 	_schmutzig = false
 	var d := {"fassung": 1, "naechste": _naechste, "leute": leute.map(func(m: Mitarbeiter) -> Dictionary: return m.als_daten()), "leiter": leiter.als_daten() if leiter else null,
 		"projekt": projekt.get("id", ""), "ziel": ziel, "ziel_stand": ziel_stand, "ziel_seit": ziel_seit, "ziel_kosten": ziel_kosten, "ziel_zusatz": ziel_zusatz, "plan": plan, "mehr_leute": mehr_leute,
 		"budget_gefragt": budget_gefragt, "verbrauch": verbrauch, "kennungen": Cloud.kennungen}
-	# erst daneben schreiben, dann tauschen: ein Absturz mittendrin kostet so nichts
-	var f := FileAccess.open(DATEI + ".neu", FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d))
-		f.close()
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(DATEI + ".neu"), ProjectSettings.globalize_path(DATEI))
+	if sofort:
+		Ablage.abschliessen()
+		Ablage.jetzt(DATEI, d)
+	else:
+		Ablage.schreiben(DATEI, d)
 	if projekt:
 		Projekt.sichern(projekt)
 

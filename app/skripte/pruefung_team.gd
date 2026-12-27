@@ -42,7 +42,7 @@ func _schirm(k: Control, g: Vector2i) -> SubViewport:
 	var v := SubViewport.new()
 	v.size = g
 	v.disable_3d = true
-	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	v.render_target_update_mode = SubViewport.UPDATE_DISABLED     # Bedienung geht auch ohne Zeichnen
 	p.add_child(v)
 	v.add_child(k)
 	return v

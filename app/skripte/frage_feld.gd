@@ -27,7 +27,7 @@ func _ready() -> void:
 	o.add_theme_constant_override("h_separation", 12)
 	o.add_theme_constant_override("v_separation", 12)
 	for t: String in m.frage.get("optionen", []):
-		o.add_child(UI.knopf(t, func() -> void: _antworten(t), true, _schrift - 2))
+		o.add_child(UI.knopf(t if t.length() <= 34 else t.left(33) + "…", func() -> void: _antworten(t), true, _schrift - 2))
 	if o.get_child_count():
 		add_child(o)
 	else:

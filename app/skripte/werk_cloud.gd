@@ -129,7 +129,7 @@ func _anlegen() -> bool:
 			m.cloud["usd"] = 0.0
 			m.cloud["offen"] = {}
 			_gesehen.clear()
-			Team.sichern()
+			Team.sichern(false)
 			return true
 		if e.code in [400, 404] and versuch == 0 and not "resource" in Cloud.meldung(e).to_lower():
 			Cloud.kennungen.clear()      # gemerkte Umgebung oder Agent gehört zu einem anderen Konto
@@ -155,7 +155,7 @@ func vergessen() -> void:
 
 
 func _vergessen() -> void:
-	m.cloud = {"dateien": _c("dateien", [])}
+	m.cloud = {"dateien": _c("dateien", []), "auftrag_ab": _c("auftrag_ab", 0.0), "zusatz": _c("zusatz", 0.0)}
 	_gesehen.clear()
 
 
@@ -402,6 +402,9 @@ func _verarbeiten(ev: Dictionary) -> void:
 			var u: Dictionary = ev.get("model_usage", {})
 			var ein := int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
 			_buchen(int(_c("ein", 0)) + ein, int(_c("aus", 0)) + int(u.get("output_tokens", 0)), -1.0)
+		"session.status_rescheduled":
+			if laeuft:
+				m.taetigkeit = "Claude ist gerade überlastet, es geht gleich weiter"
 		"session.error":
 			_sitzungsfehler(ev.get("error", {}))
 		"session.status_terminated", "session.deleted":

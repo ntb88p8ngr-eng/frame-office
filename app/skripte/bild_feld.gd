@@ -86,5 +86,6 @@ static func _fertig(s: String, i: Image) -> void:
 		if _kiste.size() > MERKEN:
 			_kiste.erase(_kiste.keys()[0])
 	for d: Callable in _wartend.get(s, []):
-		d.call(t)
+		if d.is_valid():
+			d.call(t)
 	_wartend.erase(s)

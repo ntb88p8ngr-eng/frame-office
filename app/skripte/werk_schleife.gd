@@ -13,7 +13,8 @@ Zeichnungen und Entwürfe kannst du als SVG-Datei schreiben, die App zeigt sie d
 var g: KiGespraech
 var _halt := false
 var _stand := [0, 0]
-var _bereit := false
+var _zuletzt := ""
+var _ohne_suche := false
 
 
 func _ready() -> void:
@@ -59,10 +60,7 @@ func _laden() -> void:
 
 
 func _merken() -> void:
-	DirAccess.make_dir_recursive_absolute(ORDNER)
-	var f := FileAccess.open(_datei(), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(g.verlauf))
+	Ablage.schreiben(_datei(), g.verlauf)
 
 
 func _zustand(z: String) -> void:
@@ -99,9 +97,19 @@ func senden(text: String) -> void:
 	g.modell = m.modell
 	g.system = _system()
 	g.max_tokens_auftrag = int(Einst.hole("tokens_auftrag"))
-	# Suche im Netz läuft beim Anbieter. Nur wo der Name des Werkzeugs feststeht.
-	g.cloud = [{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}] if m.anbieter == "anthropic" else [{"type": "web_search"}] if m.anbieter == "openai" else []
+	g.cloud = _suche()
+	_zuletzt = text
 	g.senden(text)
+
+
+## Suche im Netz läuft beim Anbieter. Nur wo der Name des Werkzeugs feststeht.
+func _suche() -> Array:
+	if _ohne_suche:
+		return []
+	match m.anbieter:
+		"anthropic": return [{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}]
+		"openai": return [{"type": "web_search"}]
+	return []
 
 
 func unterbrechen() -> void:
@@ -128,6 +136,7 @@ func beenden() -> void:
 	unterbrechen()
 	while g.laeuft:
 		await get_tree().process_frame
+	Ablage.abschliessen()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_datei()))
 	queue_free()
 
@@ -145,6 +154,10 @@ func _fehler(t: String) -> void:
 	_zaehlen()
 	_merken()
 	if _halt:
+		return
+	if g.cloud and not _ohne_suche and "search" in t.to_lower():
+		_ohne_suche = true              # die Suche ist bei diesem Konto oder Modell nicht frei: ohne sie weiter
+		senden(_zuletzt)
 		return
 	laeuft = false
 	if t.begins_with("Pause"):
