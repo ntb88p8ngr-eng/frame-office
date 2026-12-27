@@ -154,10 +154,10 @@ func schalter(raum: String) -> Vector2:
 	return _schalter.get(raum, Vector2.ONE)
 
 
-## Mittlere Helligkeit eines Raums für bewegliche Dinge: [Lampen, Akzent, Stadt] als Vector3
-func raumlicht(raum: String) -> Array:
+## Mittlere Helligkeit eines Raums für bewegliche Dinge: [Lampen, Akzent, Stadt] als Vector3; geschaltet = Wandschalter schon eingerechnet
+func raumlicht(raum: String, geschaltet := true) -> Array:
 	var k: Dictionary = _lichtwerte.get({"team_west": "team", "team_ost": "team", "chef2": "chef"}.get(raum, raum), _lichtwerte.chef)
-	var s := schalter(raum)
+	var s := schalter(raum) if geschaltet else Vector2.ONE
 	var v := func(n: String) -> Vector3: return Vector3(k[n][0], k[n][1], k[n][2])
 	return [v.call("a") * s.x, v.call("b") * s.y, v.call("c")]
 

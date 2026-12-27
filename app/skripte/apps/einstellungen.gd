@@ -28,6 +28,12 @@ func bauen() -> void:
 		["Größe", _zoll_regler, _zoll],
 	])
 	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
+	_gruppe("Geräusche", [
+		["Dinge und Schalter", UI.regler(0, 1, Einst.hole("effekte"), func(w: float) -> void: Einst.setze("effekte", w))],
+		["Flipper", UI.regler(0, 1, Einst.hole("flipper_ton"), func(w: float) -> void: Einst.setze("flipper_ton", w))],
+		["Büro und Stadt im Hintergrund", UI.regler(0, 1, Einst.hole("umgebung"), func(w: float) -> void: Einst.setze("umgebung", w))],
+		["Schritte beim Laufen", UI.schalter(Einst.hole("schritte"), func(w: bool) -> void: Einst.setze("schritte", w))],
+	])
 	_hoehe = UI.text("", 28, 520, UI.LEISE)
 	_hoehe.custom_minimum_size.x = 150
 	_gruppe("Bewegung", [
@@ -45,8 +51,8 @@ func bauen() -> void:
 		["Rechter Stick nach vorn halten", UI.text("Teleport: zielen, Stick drehen für die Blickrichtung, loslassen", 26, 450, UI.LEISE)],
 		["Rechter Stick zur Seite / zurück", UI.text("Drehen / einen Schritt zurück", 26, 450, UI.LEISE)],
 		["Linker Stick", UI.text("Laufen; auf einem Bildschirm rollt der Stick", 26, 450, UI.LEISE)],
-		["Abzug", UI.text("Klicken, Agents ansprechen", 26, 450, UI.LEISE)],
-		["Greifen", UI.text("Schwebendes Fenster packen und verschieben", 26, 450, UI.LEISE)],
+		["Abzug", UI.text("Klicken, Agents ansprechen, Gehaltenes benutzen", 26, 450, UI.LEISE)],
+		["Greifen", UI.text("Dinge nehmen, werfen, heranholen; schwebendes Fenster verschieben", 26, 450, UI.LEISE)],
 		["A / X", UI.text("Zurück an den Chef-Schreibtisch", 26, 450, UI.LEISE)],
 		["B / Y", UI.text("Startseite des Monitors, den du ansiehst", 26, 450, UI.LEISE)],
 	])

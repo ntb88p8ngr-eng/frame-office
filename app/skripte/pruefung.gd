@@ -239,6 +239,7 @@ func _lauf() -> void:
 	await _programme()
 	await _aufgaben()
 	await _teleport()
+	await PruefungDinge.new().lauf(self, _haupt)
 
 	# Leistungsregelung
 	var l := Leistung.new(_haupt.welt, false)

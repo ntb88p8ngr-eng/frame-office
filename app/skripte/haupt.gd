@@ -15,9 +15,11 @@ var schwebende: Array[SchwebeSchirm] = []
 var _gehalten := {}
 var einrichtung: Einrichtung
 var _farbton := 0.0
+var lebendig: Lebendig
 
 
 func _ready() -> void:
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF     # nur fliegende Dinge werden geglättet
 	welt = Welt.new()
 	add_child(welt)
 	monitor = Schirm.new(Vector2i(1920, 1080), Vector2(1.7, 0.956))
@@ -51,6 +53,9 @@ func _ready() -> void:
 	add_child(einrichtung)
 	Programme.schweben_gewuenscht.connect(schweben)
 	spieler.greifen.connect(_greifen)
+	lebendig = Lebendig.new()
+	add_child(lebendig)
+	_lebendig()
 	_schirme_sammeln()
 	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
@@ -88,7 +93,18 @@ func _schirme_sammeln() -> void:
 	for s in schwebende:
 		l.append(s)
 		l.append(s.leiste)
+	if lebendig:
+		l.append_array(lebendig.schirme())
 	spieler.schirme = l
+
+
+## Bewegliche Dinge: rechnen nur in den Räumen, die man gerade sieht
+func _lebendig() -> void:
+	lebendig.aufbauen(self, welt.alle_lagen())
+	lebendig.licht_geschaltet.connect(func(r: String, lampen: float, linien: float) -> void: welt.licht(r, lampen, linien))
+	welt.sicht_geaendert.connect(func(_s: Dictionary) -> void: lebendig.sicht())
+	welt.licht_geaendert.connect(lebendig.licht_neu)
+	lebendig.sicht()
 
 
 ## Zeigt ein Linux-Fenster frei im Raum

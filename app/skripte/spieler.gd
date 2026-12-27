@@ -29,6 +29,7 @@ var _tunnel: MeshInstance3D      ## engeres Sichtfeld beim Laufen
 var _tunnel_soll := 0.0
 var _unterwegs := false
 var menue_tafel: HandMenue
+var stick_belegt: Array[bool] = [false, false]   ## Flipper oder Spielautomat benutzt gerade diesen Stick
 
 
 func _ready() -> void:
@@ -309,7 +310,7 @@ func _stick(i: int, dt: float) -> void:
 		else:
 			_teleport.zielen(c.global_position, -c.global_basis.z, atan2(-vor.x, -vor.z) + (_zielwinkel if absf(_zielwinkel) > 0.35 else 0.0))
 		return
-	if h.schirm != null and h.abstand < 4.0:
+	if stick_belegt[i] or h.schirm != null and h.abstand < 4.0:
 		return                      # hier rollt der Stick den Inhalt
 	if i == 0 and Einst.hole("stick_links") == "laufen":
 		if s.length() > 0.18:
@@ -362,7 +363,7 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 		strahl.visible = false
 		return
 	if da:
-		fuehren(h, ziel.global_position, -ziel.global_basis.z, ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
+		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) else ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
 
 
 ## Wertet einen Zeigestrahl aus: Berührung, Abzug und Rollen
