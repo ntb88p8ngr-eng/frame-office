@@ -1,0 +1,79 @@
+class_name Zugaenge
+extends VBoxContainer
+## Liste der KI-Anbieter mit Feldern für die API-Keys.
+
+var _zeilen := {}
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 16)
+	size_flags_horizontal = SIZE_EXPAND_FILL
+	for a: String in Ki.ANBIETER:
+		add_child(_anbieter(a))
+
+
+func _anbieter(a: String) -> Control:
+	var i: Dictionary = Ki.ANBIETER[a]
+	var k := UI.karte(26, UI.KARTE, 30)
+	var v := UI.spalte(14)
+	k.add_child(v)
+	var z := UI.zeile(18)
+	v.add_child(z)
+	var p := Control.new()
+	p.custom_minimum_size = Vector2(26, 26)
+	p.size_flags_vertical = SIZE_SHRINK_CENTER
+	p.draw.connect(func() -> void: p.draw_circle(Vector2(13, 13), 12, i.farbe, true, -1, true))
+	z.add_child(p)
+	z.add_child(UI.text(i.programm, 32, 680))
+	var f := UI.text(i.firma, 25, 440, UI.LEISE)
+	f.size_flags_horizontal = SIZE_EXPAND_FILL
+	z.add_child(f)
+	var s := UI.text("", 25, 560, UI.LEISE)
+	z.add_child(s)
+	if a == "eigener":
+		var u := LineEdit.new()
+		u.placeholder_text = "Adresse, z. B. http://192.168.1.20:11434/v1"
+		u.text = Ki.url(a)
+		u.text_submitted.connect(func(t: String) -> void:
+			Ki.setze_url(a, t)
+			_pruefen(a, s))
+		v.add_child(u)
+	var h := UI.zeile(14)
+	v.add_child(h)
+	var e := LineEdit.new()
+	e.secret = true
+	e.placeholder_text = "API-Key" + (" (falls nötig)" if a == "eigener" else "")
+	e.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(e)
+	var nehmen := func(t: String) -> void:
+		if t.strip_edges() and not t.begins_with("•"):
+			Ki.setze_schluessel(a, t)
+			e.text = ""
+			get_viewport().gui_release_focus()
+			_stand(a, e, s)
+			_pruefen(a, s)
+	e.text_submitted.connect(nehmen)
+	h.add_child(UI.knopf("Einfügen", func() -> void: nehmen.call(DisplayServer.clipboard_get()), false, 26))
+	h.add_child(UI.knopf("Sichern", func() -> void: nehmen.call(e.text), true, 26))
+	h.add_child(UI.symbol("loeschen", func() -> void:
+		Ki.setze_schluessel(a, "")
+		_stand(a, e, s), 68))
+	_stand(a, e, s)
+	return k
+
+
+func _stand(a: String, e: LineEdit, s: Label) -> void:
+	var da := Ki.schluessel(a)
+	e.placeholder_text = "Key hinterlegt (endet auf %s)" % da.right(4) if da.length() > 8 else "API-Key"
+	s.text = "eingerichtet" if Ki.bereit(a) else ""
+	s.add_theme_color_override("font_color", UI.GRUEN if Ki.bereit(a) else UI.LEISE)
+
+
+func _pruefen(a: String, s: Label) -> void:
+	s.text = "prüfe …"
+	s.add_theme_color_override("font_color", UI.LEISE)
+	var f: String = await Ki.modelle_laden(a)
+	if not is_instance_valid(s):
+		return
+	s.text = "funktioniert, %d Modelle" % Ki.modelle[a].size() if f.is_empty() else f
+	s.add_theme_color_override("font_color", UI.GRUEN if f.is_empty() else UI.ROT)

@@ -88,6 +88,8 @@ func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) 
 	var puffer := PackedByteArray()
 	while c.get_status() == HTTPClient.STATUS_BODY:
 		c.poll()
+		if c.get_status() != HTTPClient.STATUS_BODY:
+			break
 		var stueck := c.read_response_body_chunk()
 		if stueck.is_empty():
 			OS.delay_msec(6)

@@ -22,6 +22,8 @@ Einst="*res://skripte/einst.gd"
 Fenster="*res://skripte/fenster.gd"
 Aktuell="*res://skripte/aktuell.gd"
 Ki="*res://skripte/ki.gd"
+Sprache="*res://skripte/sprache.gd"
+Programme="*res://skripte/programme.gd"
 
 [display]
 

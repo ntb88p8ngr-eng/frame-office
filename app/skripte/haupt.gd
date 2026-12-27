@@ -11,6 +11,8 @@ var wand: Schirm
 var _monitor_ort: Vector3
 var leistung: Leistung
 var studio: Studio
+var schwebende: Array[SchwebeSchirm] = []
+var _gehalten := {}
 var _farbton := 0.0
 
 
@@ -40,9 +42,12 @@ func _ready() -> void:
 	studio = Studio.new()
 	studio.ort = welt.ort("studio")
 	studio.neuer_monitor.connect(koppeln)
-	studio.geaendert.connect(func() -> void: spieler.schirme = [monitor, wand] as Array[Schirm] + studio.schirme())
+	studio.geaendert.connect(_schirme_sammeln)
 	studio.hinsetzen.connect(func() -> void: spieler.setzen("studio"))
 	add_child(studio)
+	Programme.schweben_gewuenscht.connect(schweben)
+	spieler.greifen.connect(_greifen)
+	_schirme_sammeln()
 	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
 	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_an", "drehschritt", "tempo"]:
@@ -68,6 +73,52 @@ func _ready() -> void:
 		add_child(load("res://skripte/pruefung.gd").new())
 
 
+func _schirme_sammeln() -> void:
+	var l: Array[Schirm] = [monitor, wand, spieler.menue_tafel]
+	l.append_array(studio.schirme())
+	for s in schwebende:
+		l.append(s)
+		l.append(s.leiste)
+	spieler.schirme = l
+
+
+## Zeigt ein Linux-Fenster frei im Raum
+func schweben(fenster_: Dictionary, programm: Dictionary) -> void:
+	var s := SchwebeSchirm.new(programm, spieler)
+	add_child(s)
+	s.verbinden(fenster_)
+	s.vor_blick()
+	s.geschlossen.connect(func(_s: SchwebeSchirm) -> void: _schweben_weg(s))
+	s.auf_monitor.connect(func(_s: SchwebeSchirm) -> void:
+		_schweben_weg(s)
+		_os_im_blick().oeffnen("fenster", fenster_))
+	schwebende.append(s)
+	_schirme_sammeln()
+
+
+func _schweben_weg(s: SchwebeSchirm) -> void:
+	if s not in schwebende:
+		return
+	schwebende.erase(s)
+	_schirme_sammeln()
+	s.quelle.trennen("")
+	s.queue_free()
+
+
+func _greifen(h: Dictionary, an: bool) -> void:
+	var nr: int = h.ziel.get_instance_id()
+	if not an:
+		if is_instance_valid(_gehalten.get(nr)):
+			_gehalten[nr].loslassen()
+		_gehalten.erase(nr)
+		return
+	for s in schwebende:
+		if h.schirm == s or h.schirm == s.leiste or s.global_position.distance_to(h.ziel.global_position) < 0.25:
+			_gehalten[nr] = s
+			s.packen(h.ziel)
+			return
+
+
 ## Verbindet einen Monitor mit seinem Chef-OS und der übrigen App
 func koppeln(s: Schirm, o: ChefOS) -> void:
 	s.kamera = func() -> Camera3D: return spieler.kamera
@@ -84,6 +135,8 @@ func koppeln(s: Schirm, o: ChefOS) -> void:
 func _schluss(code: int) -> void:
 	os_.fenster.trennen("")
 	studio.schliessen()
+	for s in schwebende:
+		s.quelle.trennen("")
 	Einst.sichern()
 	get_tree().quit(code)
 

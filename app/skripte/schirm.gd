@@ -181,6 +181,12 @@ func _wecken() -> void:
 	(self if _eigen else geschwister[0]).wecken()
 
 
+## Tippt der Nutzer hier gerade? Dann gehören W, A, S, D dem Text und nicht dem Laufen.
+func schreibt() -> bool:
+	var f := ansicht.gui_get_focus_owner()
+	return f is LineEdit or f is TextEdit or (f != null and f.has_meta("tasten"))
+
+
 func taste(e: InputEvent) -> void:
 	_wecken()
 	ansicht.push_input(e, true)

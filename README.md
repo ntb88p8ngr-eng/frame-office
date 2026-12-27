@@ -24,15 +24,26 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 | Bildschirm antippen | Controllerspitze ans Glas | – |
 | Rollen | Stick, während du auf den Monitor zeigst | Mausrad |
 | Laufen | linker Stick | W A S D |
-| Umsehen und drehen | rechter Stick | rechte Maustaste halten |
+| Teleport | rechten Stick nach vorn halten, zielen, loslassen; Stick drehen bestimmt die Blickrichtung | Reisemenü |
+| Drehen, ein Schritt zurück | rechter Stick zur Seite, nach hinten | rechte Maustaste halten |
+| Reisemenü mit allen Orten | A oder X | F2 |
+| Schwebendes Fenster packen | Greiftaste | Leiste unter dem Fenster |
 | Startseite | B, Y oder Menütaste | F1 |
+
+Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegung der Sticks steht unter Einstellungen → Bewegung.
 
 ## Chef-PC
 
-Apps: Steam Link, Fenster, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
+Apps: Steam Link, Claude, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
 
 **Steam Link** nutzt das vorinstallierte Steam. Läuft der PC-Stream in einem anderen Tab, erkennt die App sein Fenster und zeigt es auf dem Monitor.
 **Fenster** macht dasselbe mit jedem anderen offenen Programm.
+
+**Claude** chattet über deinen API-Key von Anthropic oder öffnet claude.ai. Mit „Zugriff auf die Brille“ bedient Claude auch das Chef-OS und das Linux der Brille.
+Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach „Erlauben“. API-Keys liegen nur auf der Brille in `~/.config/frame-office/schluessel.cfg`.
+
+**Programme** listet alle Linux-Programme. Sie öffnen sich auf dem Monitor oder schwebend im Raum: verschieben, Größe, Wölbung, an die Hand heften, Kino.
+Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
 

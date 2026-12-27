@@ -29,8 +29,21 @@ func bauen() -> void:
 	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
 	_gruppe("Bewegung", [
 		["Drehen in Schritten von", _wahl(["15°", "30°", "45°", "90°"], "drehschritt", [15.0, 30.0, 45.0, 90.0])],
+		["Linker Stick", _wahl(["Laufen", "Teleport"], "stick_links", ["laufen", "teleport"])],
+		["Rechter Stick nach vorn", _wahl(["Teleport", "Nur drehen"], "stick_rechts", ["teleport", "drehen"])],
+		["Im Sitzen spielen: beim Gehen auf Stehhöhe", UI.schalter(Einst.hole("stehhoehe"), func(w: bool) -> void: Einst.setze("stehhoehe", w))],
+		["Sichtfeld beim Laufen verengen", UI.schalter(Einst.hole("blende"), func(w: bool) -> void: Einst.setze("blende", w))],
 		["Lauftempo", UI.regler(0.8, 4, Einst.hole("tempo"), func(w: float) -> void: Einst.setze("tempo", w))],
 		["Platz nehmen", UI.knopf("Chef-PC", func() -> void: os.hinsetzen.emit("chef")), UI.knopf("Studio", func() -> void: os.hinsetzen.emit("studio"))],
+	])
+	_gruppe("Belegung der Controller", [
+		["Rechter Stick nach vorn halten", UI.text("Teleport: zielen, Stick drehen für die Blickrichtung, loslassen", 26, 450, UI.LEISE)],
+		["Rechter Stick zur Seite / zurück", UI.text("Drehen / einen Schritt zurück", 26, 450, UI.LEISE)],
+		["Linker Stick", UI.text("Laufen; auf einem Bildschirm rollt der Stick", 26, 450, UI.LEISE)],
+		["Abzug", UI.text("Klicken, Agents ansprechen", 26, 450, UI.LEISE)],
+		["Greifen", UI.text("Schwebendes Fenster packen und verschieben", 26, 450, UI.LEISE)],
+		["A / X", UI.text("Zurück an den Chef-Schreibtisch", 26, 450, UI.LEISE)],
+		["B / Y", UI.text("Startseite des Monitors, den du ansiehst", 26, 450, UI.LEISE)],
 	])
 	_gruppe("Stream und Fenster", [
 		["Bilder pro Sekunde", _wahl(["30", "60", "90"], "bildrate", [30, 60, 90])],
@@ -46,6 +59,9 @@ func bauen() -> void:
 	if os.has_meta("leistung"):
 		var l: Leistung = os.get_meta("leistung")
 		l.gemessen.connect(func() -> void: _messung.text = l.text())
+	_inhalt.add_child(UI.text("KI-Zugänge (API-Keys)", 27, 640, UI.LEISE))
+	_inhalt.add_child(Zugaenge.new())
+	_gruppe("Linux-Programme", [["Eigene Umgebung je Programm", UI.schalter(Einst.hole("programme_eigen"), func(w: bool) -> void: Einst.setze("programme_eigen", w))]])
 	_update = UI.text("Version " + Einst.version(), 28, 480, UI.LEISE)
 	_such = UI.knopf("Nach Updates suchen", func() -> void: Aktuell.pruefen())
 	_gruppe("Frame Office", [
@@ -107,7 +123,7 @@ func _wahl(namen: Array, schluessel: String, werte: Array) -> HBoxContainer:
 	var kn := []
 	var malen := func() -> void:
 		for i in kn.size():
-			var an: bool = is_equal_approx(float(Einst.hole(schluessel)), float(werte[i]))
+			var an: bool = Einst.hole(schluessel) == werte[i] if werte[i] is String else is_equal_approx(float(Einst.hole(schluessel)), float(werte[i]))
 			kn[i].add_theme_stylebox_override("normal", UI.box(Color(UI.AKZENT, 0.85) if an else UI.KARTE_HELL, 20, 18))
 			kn[i].add_theme_color_override("font_color", Color(0.09, 0.04, 0) if an else UI.TEXT)
 	for i in namen.size():

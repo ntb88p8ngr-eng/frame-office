@@ -25,7 +25,9 @@ func bauen() -> void:
 				_laden())
 
 
-func gezeigt(_ziel: Variant = null) -> void:
+func gezeigt(ziel: Variant = null) -> void:
+	if ziel is Dictionary:
+		os.fenster.verbinden(ziel)
 	if os.fenster.laeuft():
 		_seite.get_parent().visible = false
 		_bild.zeigen()

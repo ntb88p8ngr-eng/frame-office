@@ -53,13 +53,22 @@ icon("schlange", "#2fd07a", "#0b6b4c",
 icon("einstellungen", "#a3abba", "#565e6e",
      strich("M56 88 H200", 12) + strich("M56 128 H200", 12) + strich("M56 168 H200", 12)
      + "".join(f'<circle cx="{x}" cy="{y}" r="19" fill="{W}" stroke="#6d7585" stroke-width="7"/>' for x, y in ((98, 88), (158, 128), (112, 168))))
+icon("claude", "#f2b48c", "#c25a34",
+     f'<path d="M66 62 H190 Q212 62 212 84 V150 Q212 172 190 172 H128 L88 208 V172 H66 Q44 172 44 150 V84 Q44 62 66 62 Z" fill="{W}"/>'
+     + "".join(f'<circle cx="{x}" cy="117" r="11" fill="#c25a34"/>' for x in (92, 128, 164)))
+icon("programme", "#30343f", "#12141a",
+     "".join(f'<rect x="{58 + c * 76}" y="{58 + r * 76}" width="62" height="62" rx="16" fill="{f}"/>' for r, c, f in ((0, 0, "#ff8a3c"), (0, 1, "#5aa9ff"), (1, 0, "#4fd08a")))
+     + strich("M165 142 V188 M142 165 H188", 14))
+icon("team", "#7c6bff", "#3b2bb0",
+     "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{W}" opacity="{o}"/><path d="M{x - b} {y + h} Q{x - b} {y + r + 8} {x} {y + r + 8} Q{x + b} {y + r + 8} {x + b} {y + h} Z" fill="{W}" opacity="{o}"/>'
+             for x, y, r, b, h, o in ((76, 104, 20, 32, 74, .6), (180, 104, 20, 32, 74, .6), (128, 96, 28, 46, 104, 1))))
 icon("app", "#20242f", "#07080c",
      strich("M52 196 H204", 14, "#ff7a2a") + f'<rect x="62" y="64" width="132" height="86" rx="12" fill="none" stroke="{W}" stroke-width="13"/>' + strich("M128 150 V194", 13))
 for n, d in {"zurueck": "M150 60 L82 128 L150 196", "plus": "M128 60 V196 M60 128 H196", "loeschen": "M70 84 H186 M84 84 L92 200 H164 L172 84 M106 84 V62 H150 V84",
              "vor": "M106 60 L174 128 L106 196", "shift": "M128 56 L56 134 H94 V196 H162 V134 H200 Z", "rueck": "M96 66 H208 V190 H96 L42 128 Z M126 102 L176 154 M176 102 L126 154",
              "tastatur_zu": "M44 60 H212 V150 H44 Z M96 190 L128 214 L160 190", "wlan": "M40 110 Q128 34 216 110 M72 146 Q128 96 184 146 M104 180 Q128 160 152 180",
              "akku": "M36 84 H196 V172 H36 Z M216 112 V144", "lautsprecher": "M48 104 H84 L128 66 V190 L84 152 H48 Z M160 100 Q180 128 160 156 M186 78 Q220 128 186 178",
-             "pause": "M92 60 V196 M164 60 V196", "voll": "M52 98 V52 H98 M158 52 H204 V98 M204 158 V204 H158 M98 204 H52 V158", "neu": "M200 128 A72 72 0 1 1 176 74 M180 36 V80 H136"}.items():
+             "pause": "M92 60 V196 M164 60 V196", "voll": "M52 98 V52 H98 M158 52 H204 V98 M204 158 V204 H158 M98 204 H52 V158", "mikro": "M128 48 Q156 48 156 76 V120 Q156 148 128 148 Q100 148 100 120 V76 Q100 48 128 48 Z M70 118 Q70 178 128 178 Q186 178 186 118 M128 178 V212", "senden": "M128 200 V60 M70 116 L128 58 L186 116", "stopp": "M84 84 H172 V172 H84 Z", "schweben": "M52 84 H172 V164 H52 Z M196 72 L216 52 M216 52 V92 M216 52 H176", "hand": "M92 132 V72 Q92 56 106 56 Q120 56 120 72 V116 M120 112 V84 Q120 70 134 70 Q148 70 148 84 V120 M148 116 V96 Q148 84 160 84 Q174 84 174 98 V152 Q174 206 128 206 Q100 206 84 176 L62 138 Q70 122 92 140", "kino": "M44 64 H212 V160 H44 Z M80 200 H176", "bogen": "M44 72 Q128 104 212 72 V184 Q128 152 44 184 Z", "griff": "M60 128 H196", "neu": "M200 128 A72 72 0 1 1 176 74 M180 36 V80 H136"}.items():
     open(os.path.join(HIER, "z_" + n + ".svg"), "w").write(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 256 256">{strich(d, 20)}</svg>')
 open(os.path.join(HIER, "z_play.svg"), "w").write(

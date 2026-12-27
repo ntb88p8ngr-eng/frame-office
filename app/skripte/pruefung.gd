@@ -207,7 +207,7 @@ func _lauf() -> void:
 				_soll("Anordnung %d × %d Zoll" % [n, zoll], false, fehler)
 	Einst.setze("studio_anzahl", 6)
 	await _warte(0.3)
-	_soll("Sechs Monitore", st.paare().size() == 6 and _haupt.spieler.schirme.size() == 9)
+	_soll("Sechs Monitore", st.paare().size() == 6 and _haupt.spieler.schirme.size() == 10)
 	var dritter: ChefOS = st.paare()[2][1]
 	dritter.oeffnen("uhr")
 	_os.oeffnen("rechner")
@@ -233,6 +233,10 @@ func _lauf() -> void:
 	Einst.setze("studio_zoll", 34.0)
 	_haupt.spieler.setzen("chef")
 
+	await _claude()
+	await _programme()
+	await _teleport()
+
 	# Leistungsregelung
 	var l := Leistung.new(_haupt.welt, false)
 	_soll("Regler: ruckelt es, wird es einfacher", l.entscheiden(1, 0.2, 0.5, 100.0) == 2)
@@ -254,7 +258,135 @@ func _lauf() -> void:
 	_soll("Schreibtisch hält auf", s.kamera.global_position.x > -0.7, s.kamera.global_position)
 	for i in 400:
 		s._gehen(Vector3(0.05, 0, 0.02))
-	_soll("Wände halten auf", Spieler.RAUM.has_point(Vector2(s.kamera.global_position.x, s.kamera.global_position.z)))
+	_soll("Wände halten auf", Grundriss.innen(Vector2(s.kamera.global_position.x, s.kamera.global_position.z)))
 
 	print("PRUEFUNG BESTANDEN" if _fehler == 0 else "PRUEFUNG FEHLGESCHLAGEN: %d" % _fehler)
+	if _attrappe > 0:
+		OS.kill(_attrappe)
 	get_tree().quit(0 if _fehler == 0 else 1)
+
+
+func _warte_auf(was: Callable, s := 6.0) -> bool:
+	var ende := Time.get_ticks_msec() + int(s * 1000)
+	while Time.get_ticks_msec() < ende:
+		if was.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+
+const PORT := 18473
+var _attrappe := -1
+
+
+## Claude-App gegen eine nachgebaute Schnittstelle
+func _claude() -> void:
+	var skript := ProjectSettings.globalize_path("res://werkzeuge/ki_attrappe.py")
+	if OS.execute("which", ["python3"]) != 0 or not FileAccess.file_exists(skript):
+		print("  –       KI-Prüfung übersprungen")
+		return
+	_attrappe = OS.create_process("python3", [skript, str(PORT)])
+	await _warte(1.0)
+	var url := "http://127.0.0.1:%d/v1" % PORT
+	Ki.setze_url("anthropic", url)
+	Ki.setze_schluessel("anthropic", "falsch")
+	_soll("Falscher Key wird erkannt", "nimmt den API-Key nicht an" in await Ki.modelle_laden("anthropic"))
+	Ki.setze_schluessel("anthropic", "")
+	await _klick(_os._icons.claude)
+	await _warte(0.5)
+	var app: AppBasis = _os.offen
+	_soll("Claude fragt nach dem Key", app._einrichten.visible)
+	Ki.setze_schluessel("anthropic", "test-key")
+	_soll("Claude ist eingerichtet", await _warte_auf(func() -> bool: return not app._einrichten.visible and "Sonnet" in app._modellknopf.text), app._modellknopf.text)
+	_soll("Key nur für den Benutzer lesbar", FileAccess.get_unix_permissions(Ki._datei()) == (FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER))
+	var texte := func() -> String: return "\n".join(app._chat._liste.find_children("*", "RichTextLabel", true, false).map(func(r: RichTextLabel) -> String: return r.get_parsed_text()))
+	app._chat._feld.text = "Moin"
+	app._chat._abschicken()
+	_soll("Claude antwortet", await _warte_auf(func() -> bool: return not app._g.laeuft) and "Hallo! Du hast geschrieben: Moin" in texte.call(), texte.call())
+	app._chat._feld.text = "Führ einen Befehl aus"
+	app._chat._abschicken()
+	_soll("Befehl wartet auf Erlaubnis", await _warte_auf(func() -> bool: return app._frage.visible) and app._frage_text.text == "echo hallo-welt")
+	await _klick(_knopf(app._frage, "Ablehnen"))
+	_soll("Abgelehnt heißt nicht ausgeführt", await _warte_auf(func() -> bool: return not app._g.laeuft) and "abgelehnt" in texte.call() and not "Ergebnis: hallo-welt" in texte.call(), texte.call())
+	app._chat._feld.text = "Nochmal den Befehl"
+	app._chat._abschicken()
+	await _warte_auf(func() -> bool: return app._frage.visible)
+	await _klick(_knopf(app._frage, "Erlauben"))
+	_soll("Erlaubt heißt ausgeführt", await _warte_auf(func() -> bool: return not app._g.laeuft) and "Ergebnis: hallo-welt" in texte.call(), texte.call())
+	app._chat._feld.text = "Schau auf den Monitor"
+	app._chat._abschicken()
+	_soll("Claude sieht den Monitor", await _warte_auf(func() -> bool: return not app._g.laeuft) and "+Bild" in texte.call(), texte.call())
+	Einst.setze("claude_zugriff", false)
+	app._stand()
+	_soll("Zugriff abschaltbar", app._g.werkzeuge.is_empty())
+	Einst.setze("claude_zugriff", true)
+	app._stand()
+	_os.nach_hause()
+	await _warte(0.4)
+
+
+func _programme() -> void:
+	if not Fenster.verfuegbar() or OS.execute("which", ["xclock"]) != 0:
+		return
+	var o := OS.get_environment("HOME").path_join(".local/share/applications")
+	DirAccess.make_dir_recursive_absolute(o)
+	var f := FileAccess.open(o.path_join("probe-uhr.desktop"), FileAccess.WRITE)
+	f.store_string("[Desktop Entry]\nType=Application\nName=Probe-Uhr\nExec=xclock -geometry 640x360 -title ProbeUhr %U\nIcon=\n")
+	f.close()
+	var p: Dictionary = {}
+	for e in Programme.liste(true):
+		if e.name == "Probe-Uhr":
+			p = e
+	_soll("Linux-Programm gefunden", p.get("befehl", "") == "xclock -geometry 640x360 -title ProbeUhr", p)
+	if p.is_empty():
+		return
+	for i in 6:
+		Programme.hinzufuegen({"id": "x%d" % i, "name": "Programm %d" % i, "befehl": "true", "symbol": "", "terminal": false})
+	Programme.hinzufuegen(p)
+	await _warte(0.2)
+	_soll("Startseite bekommt eine zweite Seite", _os._seitenzahl == 2, _os._seitenzahl)
+	_os.blaettern(1)
+	await _warte(0.5)
+	await _klick(_os._icons["linux:probe-uhr.desktop"])
+	_soll("Programm läuft auf dem Monitor", await _warte_auf(func() -> bool: return _os.offen != null and _os.fenster.laeuft() and _os.fenster.textur.get_width() == 640, 12.0))
+	var e: Dictionary = _os.fenster.eintrag.duplicate()
+	_os.fenster.trennen("")
+	_os.nach_hause()
+	await _warte(0.4)
+	_haupt.schweben(e, p)
+	var s: SchwebeSchirm = _haupt.schwebende[0]
+	_soll("Programm schwebt im Raum", await _warte_auf(func() -> bool: return s.quelle.textur.get_width() == 640))
+	for w: float in [0.0, 0.5, 0.85]:
+		s.woelbung = w
+		s.formen()
+		for u: Vector2 in [Vector2(0.1, 0.2), Vector2(0.5, 0.5), Vector2(0.93, 0.8)]:
+			var ziel := s._quad.global_transform * s._punkt(u.x - 0.5, (0.5 - u.y) * s.mass.y)
+			var von: Vector3 = _haupt.spieler.kamera.global_position
+			var t := s.treffer(von, (ziel - von).normalized())
+			_soll("Wölbung %.2f: Strahl trifft %s" % [w, u], t and (t.pixel as Vector2).distance_to(u) < 0.01, t)
+			var b := s.finger(ziel + s._quad.global_basis.z * 0.0)
+			_soll("Wölbung %.2f: Finger" % w, b and (b.pixel as Vector2).distance_to(u) < 0.01 and absf(b.tiefe) < 0.002, b)
+	await _klick_auf(s.leiste, _knopf(s.leiste.ansicht, "+"))
+	_soll("Schwebefenster wächst", s.breite > 1.5, s.breite)
+	await _klick_auf(s.leiste, _knopf(s.leiste.ansicht, "Schließen"))
+	await _warte(0.3)
+	_soll("Schwebefenster geschlossen", _haupt.schwebende.is_empty())
+	OS.kill(int(e.get("pid", 0))) if int(e.get("pid", 0)) > 0 else null
+	for a: Dictionary in Programme.auf_startseite().duplicate():
+		Programme.entfernen(a.id)
+
+
+func _teleport() -> void:
+	var s: Spieler = _haupt.spieler
+	var b := Grundriss.bahn(Vector3(-3.6, 1.2, -1.6), Vector3(0.3, 0.1, 1.0).normalized())
+	_soll("Teleport findet freien Boden", b.ziel != null and Grundriss.frei(Vector2(b.ziel.x, b.ziel.z)), b.ziel)
+	b = Grundriss.bahn(Vector3(-4.2, 1.2, 0.0), Vector3(-1, 0.3, 0))
+	_soll("Teleport geht nicht durch Wände", b.ziel == null, b.ziel)
+	s.springen(Vector3(-3.6, 0, 0.5), 0.0)
+	_soll("Versetzt", s.kamera.global_position.distance_to(Vector3(-3.6, 1.68, 0.5)) < 0.05, s.kamera.global_position)
+	s.menue_tafel.umschalten(null)
+	await _warte(0.2)
+	await _klick_auf(s.menue_tafel, _knopf(s.menue_tafel.ansicht, "Studio-Tisch"))
+	await _warte(0.2)
+	_soll("Reisemenü", s.kamera.global_position.distance_to(Vector3(2.25, 1.24, 1.70)) < 0.05 and not s.menue_tafel.visible, s.kamera.global_position)
+	s.setzen("chef")

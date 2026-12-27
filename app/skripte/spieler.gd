@@ -4,17 +4,7 @@ extends Node3D
 
 signal menue
 
-const HINDERNISSE: Array[Rect2] = [  # x, z, Breite, Tiefe
-	Rect2(-1.80, -1.45, 1.15, 2.60), Rect2(-1.78, 1.32, 0.62, 0.44), Rect2(3.35, -2.95, 1.35, 2.75), Rect2(1.70, -3.60, 3.0, 1.15),
-	Rect2(2.05, -2.05, 1.0, 1.0), Rect2(-4.85, 3.35, 5.75, 0.6), Rect2(1.35, 3.40, 3.3, 0.5), Rect2(-4.25, -3.95, 3.9, 0.6),
-	Rect2(0.75, 0.45, 3.0, 0.95), Rect2(-4.65, -3.05, 0.6, 0.6), Rect2(-4.6, 2.2, 0.65, 0.65), Rect2(4.15, 1.65, 0.6, 0.6),
-]
-const RAUM := Rect2(-4.75, -3.75, 9.5, 7.5)
-## Sitzplätze: Ort und Blickrichtung (Gier)
-const SITZE := {
-	"chef": [Vector3(-0.42, 0, -0.15), PI / 2],
-	"studio": [Vector3(2.25, 0, 1.70), 0.0],
-}
+signal greifen(h: Dictionary, an: bool)
 
 var vr := false
 var kamera: Camera3D
@@ -31,6 +21,14 @@ var _gedreht := false
 var _platziert := false
 var _maus := Vector2.ZERO
 var _hoehe := 1.24
+var _teleport: Teleport
+var _zielt := -1                 ## Hand, die gerade ein Ziel sucht
+var _zielwinkel := 0.0
+var _schleier: MeshInstance3D    ## kurzes Abdunkeln beim Versetzen
+var _tunnel: MeshInstance3D      ## engeres Sichtfeld beim Laufen
+var _tunnel_soll := 0.0
+var _unterwegs := false
+var menue_tafel: HandMenue
 
 
 func _ready() -> void:
@@ -50,7 +48,14 @@ func _ready() -> void:
 	kamera.far = 200
 	_wurzel.add_child(kamera)
 	kamera.current = true
+	_teleport = Teleport.new()
+	add_child(_teleport)
+	menue_tafel = HandMenue.new(self)
+	add_child(menue_tafel)
+	menue_tafel.reisen.connect(reisen)
 	if vr:
+		_schleier = _vorhang(0.0)
+		_tunnel = _vorhang(0.36)
 		for h: StringName in [&"left_hand", &"right_hand"]:
 			_haende.append(_hand(h))
 	else:
@@ -91,8 +96,47 @@ func _hand(tracker: StringName) -> Dictionary:
 	ziel.add_child(punkt)
 	ziel.button_pressed.connect(func(n: String) -> void:
 		if n == "by_button" or n == "menu_button":
-			menue.emit())
-	return {"ziel": ziel, "strahl": strahl, "punkt": punkt, "gedrueckt": false, "beruehrt": false, "schirm": null, "roll": 0.0}
+			menue.emit()
+		elif n == "ax_button":
+			menue_tafel.umschalten(ziel))
+	return {"ziel": ziel, "griff": griff, "strahl": strahl, "punkt": punkt, "gedrueckt": false, "beruehrt": false, "schirm": null, "abstand": INF,
+		"roll": 0.0, "greift": false, "gedreht": false}
+
+
+## Schwarze Fläche vor den Augen; loch > 0 lässt die Mitte frei
+func _vorhang(loch: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ringe := [[loch, 0.0], [loch * 1.7, 1.0], [2.4, 1.0]] if loch > 0 else [[0.0, 1.0], [2.4, 1.0]]
+	for k: Array in ringe:
+		for i in 25:
+			var a := i * TAU / 24
+			st.set_color(Color(0, 0, 0, k[1]))
+			st.add_vertex(Vector3(cos(a) * k[0], sin(a) * k[0], -0.5))
+	for k in ringe.size() - 1:
+		for i in 24:
+			var a := k * 25 + i
+			for q in [a, a + 25, a + 1, a + 1, a + 25, a + 26]:
+				st.add_index(q)
+	var n := MeshInstance3D.new()
+	n.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = true
+	m.render_priority = 120
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visible = false
+	kamera.add_child(n)
+	return n
+
+
+static func _dichte(n: MeshInstance3D, a: float) -> void:
+	n.visible = a > 0.01
+	(n.material_override as StandardMaterial3D).albedo_color.a = a
 
 
 func _handform(links: bool) -> Node3D:
@@ -138,22 +182,47 @@ func zum_schreibtisch() -> void:
 	setzen("chef")
 
 
-## Setzt den Kopf an einen Platz, Blick auf die Monitore.
+## Setzt den Kopf an einen Platz aus dem Grundriss
 func setzen(platz: String) -> void:
-	var ort: Vector3 = SITZE[platz][0]
-	var blick: float = SITZE[platz][1]
+	var o: Array = Grundriss.orte[platz]
+	versetzen(o[1], o[2], o[3])
+
+
+## Wie setzen, mit kurzem Abdunkeln
+func reisen(platz: String) -> void:
+	var o: Array = Grundriss.orte[platz]
+	springen(o[1], o[2], o[3])
+
+
+func springen(ort: Vector3, blick: float, sitzend := false) -> void:
+	if not vr:
+		versetzen(ort, blick, sitzend)
+		return
+	var tw := create_tween()
+	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, 0.07)
+	tw.tween_callback(versetzen.bind(ort, blick, sitzend))
+	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, 0.12)
+
+
+func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
+	_unterwegs = not sitzend
 	if vr:
 		var kopf := kamera.transform
 		var vorn := -kopf.basis.z
-		var gier := atan2(-vorn.x, -vorn.z)
-		_wurzel.rotation.y = blick - gier
-		var versatz := _wurzel.basis * Vector3(kopf.origin.x, 0, kopf.origin.z)
-		_wurzel.position = ort - versatz
+		_wurzel.rotation.y = blick - atan2(-vorn.x, -vorn.z)
+		_wurzel.position = ort - _wurzel.basis * Vector3(kopf.origin.x, 0, kopf.origin.z)
+		_wurzel.position.y = _anheben()
 	else:
-		_hoehe = 1.24
+		_hoehe = 1.24 if sitzend else 1.68
 		_wurzel.position = ort
-		_blick = Vector2(blick, 0.02)
+		_blick = Vector2(blick, 0.02 if sitzend else -0.06)
 		_flach_kamera()
+
+
+## Wer im Sitzen spielt, geht trotzdem auf Augenhöhe durchs Büro
+func _anheben() -> float:
+	var h := kamera.transform.origin.y
+	return 1.66 - h if _unterwegs and Einst.hole("stehhoehe") and h > 0.4 and h < 1.38 else 0.0
 
 
 func _flach_kamera() -> void:
@@ -165,7 +234,8 @@ func _gehen(richtung: Vector3) -> void:
 	var kopf := kamera.global_position
 	for achse: Vector3 in [Vector3(richtung.x, 0, 0), Vector3(0, 0, richtung.z)]:
 		var p := Vector2(kopf.x + achse.x, kopf.z + achse.z)
-		if RAUM.has_point(p) and not HINDERNISSE.any(func(r: Rect2) -> bool: return r.grow(0.16).has_point(p) and not r.grow(0.16).has_point(Vector2(kopf.x, kopf.z))):
+		# Wer (im echten Zimmer) schon in einem Möbel steht, darf hinaus
+		if Grundriss.innen(p, 0.0) and (Grundriss.frei(p) or not Grundriss.frei(Vector2(kopf.x, kopf.z))):
 			_wurzel.global_position += achse
 			kopf += achse
 
@@ -181,25 +251,71 @@ func _vr(dt: float) -> void:
 	if not _platziert and kamera.transform.origin.length() > 0.05:
 		_platziert = true
 		zum_schreibtisch()
-	var links: XRController3D = _haende[0].ziel
-	var rechts: XRController3D = _haende[1].ziel
-	var stick := links.get_vector2("primary")
-	if stick.length() > 0.18 and _haende[0].schirm == null:
-		var b := kamera.global_basis
-		var vor := Vector3(-b.z.x, 0, -b.z.z).normalized()
-		var seit := Vector3(b.x.x, 0, b.x.z).normalized()
-		_gehen((vor * stick.y + seit * stick.x) * tempo * dt)
-	var dreh := rechts.get_vector2("primary").x
-	if absf(dreh) > 0.7 and not _gedreht and _haende[1].schirm == null:
-		_gedreht = true
-		var kopf := kamera.global_position
-		_wurzel.rotate_y(-signf(dreh) * deg_to_rad(drehschritt))
-		var neu := kamera.global_position
-		_wurzel.global_position += Vector3(kopf.x - neu.x, 0, kopf.z - neu.z)
-	elif absf(dreh) < 0.3:
-		_gedreht = false
+	_tunnel_soll = 0.0
+	for i in 2:
+		_stick(i, dt)
+	_wurzel.position.y = move_toward(_wurzel.position.y, _anheben() if absf(_wurzel.position.y - _anheben()) > 0.12 else _wurzel.position.y, dt * 1.6)
+	var a: float = (_tunnel.material_override as StandardMaterial3D).albedo_color.a if _tunnel.visible else 0.0
+	_dichte(_tunnel, move_toward(a, _tunnel_soll, dt * 5))
 	for h in _haende:
 		_zeiger(h, dt)
+
+
+## Sticks: links laufen, rechts zielen und springen, drehen, zurücktreten
+func _stick(i: int, dt: float) -> void:
+	var h := _haende[i]
+	var c: XRController3D = h.ziel
+	var s := c.get_vector2("primary")
+	if _zielt == i:
+		if s.length() > 0.7:
+			_zielwinkel = atan2(-s.x, s.y)
+		var vor := -kamera.global_basis.z
+		if s.length() < 0.35:
+			_zielt = -1
+			var z: Variant = _teleport.beenden()
+			h.gedreht = true
+			if z != null:
+				c.trigger_haptic_pulse("haptic", 0, 0.5, 0.03, 0)
+				springen(z, _teleport.gier)
+		else:
+			_teleport.zielen(c.global_position, -c.global_basis.z, atan2(-vor.x, -vor.z) + (_zielwinkel if absf(_zielwinkel) > 0.35 else 0.0))
+		return
+	if h.schirm != null and h.abstand < 4.0:
+		return                      # hier rollt der Stick den Inhalt
+	if i == 0 and Einst.hole("stick_links") == "laufen":
+		if s.length() > 0.18:
+			var b := kamera.global_basis
+			var vor := Vector3(-b.z.x, 0, -b.z.z).normalized()
+			var seit := Vector3(b.x.x, 0, b.x.z).normalized()
+			_unterwegs = true
+			_gehen((vor * s.y + seit * s.x) * tempo * dt)
+			if Einst.hole("blende"):
+				_tunnel_soll = clampf(s.length() * 1.2, 0, 0.92)
+		return
+	if s.length() < 0.3:
+		h.gedreht = false
+	if h.gedreht or s.length() < 0.7:
+		return
+	if s.y > absf(s.x):
+		if i == 0 or Einst.hole("stick_rechts") == "teleport":
+			_zielt = i
+			_zielwinkel = 0.0
+	elif s.y < -absf(s.x):
+		h.gedreht = true
+		_unterwegs = true
+		var b := kamera.global_basis.z
+		for k in 6:
+			_gehen(Vector3(b.x, 0, b.z).normalized() * 0.1)
+	else:
+		h.gedreht = true
+		_drehen(-signf(s.x) * deg_to_rad(drehschritt))
+
+
+func _drehen(winkel: float) -> void:
+	var kopf := kamera.global_position
+	_wurzel.rotate_y(winkel)
+	var neu := kamera.global_position
+	_wurzel.global_position += Vector3(kopf.x - neu.x, 0, kopf.z - neu.z)
 
 
 func _zeiger(h: Dictionary, dt: float) -> void:
@@ -209,6 +325,13 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 	var da := ziel.get_is_active() and ziel.get_has_tracking_data()
 	strahl.visible = da
 	punkt.visible = false
+	var fest := ziel.get_float("grip") > (0.35 if h.greift else 0.6)
+	if fest != h.greift:
+		h.greift = fest
+		greifen.emit(h, fest)
+	if _zielt >= 0 and _haende[_zielt] == h:
+		strahl.visible = false
+		return
 	if da:
 		fuehren(h, ziel.global_position, -ziel.global_basis.z, ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
 
@@ -239,7 +362,7 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 			return
 	if h.beruehrt:
 		h.beruehrt = false
-		if h.schirm:
+		if is_instance_valid(h.schirm):
 			h.schirm.druecken(false)
 	var bester := {}
 	var schirm: Schirm = null
@@ -248,10 +371,13 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 		if t and (bester.is_empty() or t.abstand < bester.abstand):
 			bester = t
 			schirm = s
+	if not is_instance_valid(h.schirm):
+		h.schirm = null
 	if h.schirm and h.gedrueckt and h.schirm != schirm:
 		h.schirm.druecken(false)
 		h.gedrueckt = false
 	h.schirm = schirm
+	h.abstand = bester.abstand if schirm else INF
 	var lang := 0.6
 	if schirm:
 		lang = bester.abstand
@@ -281,7 +407,7 @@ func _anderer_drueckt(h: Dictionary) -> bool:
 
 
 func _flach(dt: float) -> void:
-	if aktiv == null or not _schreibt():
+	if not _schreibt():
 		var v := Vector3.ZERO
 		var b := kamera.global_basis
 		var vor := Vector3(-b.z.x, 0, -b.z.z).normalized()
@@ -290,13 +416,31 @@ func _flach(dt: float) -> void:
 		v += seit * (float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)))
 		if v.length() > 0.1:
 			_hoehe = move_toward(_hoehe, 1.68, dt * 1.5)
+			_unterwegs = true
 			_flach_kamera()
 			_gehen(v.normalized() * tempo * dt)
 
 
 func _schreibt() -> bool:
-	var f := aktiv.ansicht.gui_get_focus_owner()
-	return f is LineEdit or f is TextEdit or (f != null and f.has_meta("tasten"))
+	return is_instance_valid(aktiv) and aktiv.schreibt()
+
+
+## Strahl der zuletzt benutzten Hand (oder Maus): [Ursprung, Richtung, gedrückt, Stick vor/zurück]
+func strahl() -> Array:
+	if vr:
+		for h in _haende:
+			var c: XRController3D = h.ziel
+			if c.get_float("trigger") > 0.35:
+				return [c.global_position, -c.global_basis.z, true, c.get_vector2("primary").y]
+		return []
+	return [kamera.project_ray_origin(_maus), kamera.project_ray_normal(_maus), Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), 0.0]
+
+
+func hand(tracker: String) -> XRController3D:
+	for h in _haende:
+		if String(h.ziel.tracker) == tracker:
+			return h.ziel
+	return null
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -304,7 +448,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.pressed and not e.echo and e.physical_keycode == KEY_F1:
 			menue.emit()
 			return
-		var s := aktiv if aktiv else (schirme[0] if schirme else null)
+		if e.pressed and not e.echo and e.physical_keycode == KEY_F2:
+			menue_tafel.umschalten(null)
+			return
+		var s := aktiv if is_instance_valid(aktiv) else (schirme[0] if schirme else null)
 		if s:
 			s.taste(e)
 		return
@@ -324,7 +471,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton:
 		_maus = e.position
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			if not e.pressed and aktiv:
+			if not e.pressed and is_instance_valid(aktiv):
 				aktiv.druecken(false)
 			else:
 				_mausstrahl(func(s: Schirm, t: Dictionary) -> void:

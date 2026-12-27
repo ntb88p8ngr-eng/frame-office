@@ -15,7 +15,9 @@ var anbieter := "anthropic"
 var modell := ""
 var system := ""
 var werkzeuge: Array[Dictionary] = []      ## {"name", "text", "felder": JSON-Schema}
-var ausfuehren := Callable()               ## (name, angaben) -> String
+var ausfuehren := Callable()               ## (name, angaben) -> String oder {"text", "bild": PNG/JPG-Bytes}
+var cloud := []                            ## Werkzeuge, die der Anbieter in seiner Cloud ausführt (unverändert gesendet)
+var computer := false                      ## Bildschirm bedienen; bei Claude mit dessen eigenem Werkzeugsatz
 var max_runden := 30
 var max_tokens_auftrag := 600000           ## Kostenbremse je Auftrag
 var verlauf := []
@@ -27,6 +29,7 @@ var _halt := false
 var _bloecke := {}
 var _antwort := {}
 var _auftrag_tokens := 0
+var _behaelter := ""                       ## Cloud-Arbeitsumgebung, bleibt über Runden erhalten
 
 
 func abbrechen() -> void:
@@ -56,17 +59,22 @@ func senden(text: String) -> void:
 			break
 		if e.text:
 			gesamt = e.text if gesamt.is_empty() else gesamt + "\n\n" + e.text
+		if e.weiter:
+			continue
 		if e.aufrufe.is_empty():
 			break
 		var ergebnisse := []
 		for a: Dictionary in e.aufrufe:
 			werkzeug.emit(a.name, a.angaben)
-			var r: String = "Fehler: Die Angaben waren kein gültiges JSON." if a.kaputt else await ausfuehren.call(a.name, a.angaben)
-			ergebnisse.append([a.id, r])
-		_ergebnisse_anhaengen(ergebnisse)
+			var r: Variant = "Fehler: Die Angaben waren kein gültiges JSON." if a.kaputt else await ausfuehren.call(a.name, a.angaben)
+			ergebnisse.append([a.id, r, a.get("satz", "")])
+			if _halt:
+				break
 		if _halt:
 			meldung = "Abgebrochen."
 			break
+		_ergebnisse_anhaengen(ergebnisse)
+		_bilder_ausduennen()
 		if _auftrag_tokens > max_tokens_auftrag:
 			meldung = "Pause: Dieser Auftrag hat schon %d Tokens verbraucht. Schreib „weiter“, wenn es weitergehen soll." % _auftrag_tokens
 			break
@@ -95,7 +103,7 @@ func _runde() -> Dictionary:
 		var e: Dictionary = await _anfrage.senden(Ki.url(anbieter) + pfad, Ki.kopf(anbieter), _inhalt())
 		_anfrage = null
 		if _halt:
-			return {"text": "", "aufrufe": [], "fehler": ""}
+			return {"text": "", "aufrufe": [], "fehler": "", "weiter": false}
 		if e.code == 200 and _antwort.has("error"):
 			e.code = 529 if String(_antwort.error.get("type", "")) == "overloaded_error" else 500
 			e.text = JSON.stringify(_antwort)
@@ -106,8 +114,8 @@ func _runde() -> Dictionary:
 			if _halt:
 				break
 			continue
-		return {"text": "", "aufrufe": [], "fehler": Ki.fehlertext(anbieter, e)}
-	return {"text": "", "aufrufe": [], "fehler": ""}
+		return {"text": "", "aufrufe": [], "fehler": Ki.fehlertext(anbieter, e), "weiter": false}
+	return {"text": "", "aufrufe": [], "fehler": "", "weiter": false}
 
 
 func _inhalt() -> Dictionary:
@@ -116,29 +124,41 @@ func _inhalt() -> Dictionary:
 			var i := {"model": modell, "max_tokens": MAX_AUSGABE, "stream": true, "messages": verlauf, "cache_control": {"type": "ephemeral"}}
 			if system:
 				i["system"] = system
-			if werkzeuge:
-				i["tools"] = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"name": w.name, "description": w.text, "input_schema": w.felder})
+			var w1: Array = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"name": w.name, "description": w.text, "input_schema": w.felder}) + cloud
+			if computer:
+				w1.append({"type": "computer_toolset_20260801"})
+			if w1:
+				i["tools"] = w1
+			if _behaelter:
+				i["container"] = _behaelter
 			return i
 		"responses":
 			var i := {"model": modell, "max_output_tokens": MAX_AUSGABE, "stream": true, "store": false, "input": verlauf}
 			if system:
 				i["instructions"] = system
-			if werkzeuge:
-				i["tools"] = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"type": "function", "name": w.name, "description": w.text, "parameters": w.felder, "strict": false})
+			var w2: Array = _alle().map(func(w: Dictionary) -> Dictionary: return {"type": "function", "name": w.name, "description": w.text, "parameters": w.felder, "strict": false}) + cloud
+			if w2:
+				i["tools"] = w2
 			return i
 	var m := verlauf.duplicate()
 	if system:
 		m.push_front({"role": "system", "content": system})
 	var i := {"model": modell, "messages": m}
-	if werkzeuge:
-		i["tools"] = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"type": "function", "function": {"name": w.name, "description": w.text, "parameters": w.felder}})
+	if _alle():
+		i["tools"] = _alle().map(func(w: Dictionary) -> Dictionary: return {"type": "function", "function": {"name": w.name, "description": w.text, "parameters": w.felder}})
 	return i
+
+
+## Eigene Werkzeuge, bei Bedarf mit denen für den Bildschirm
+func _alle() -> Array:
+	return werkzeuge + (KiBildschirm.WERKZEUGE if computer else [])
 
 
 func _ereignis(d: Dictionary) -> void:
 	match String(d.get("type", "")):
 		"message_start":
 			_antwort["usage"] = d.message.get("usage", {})
+			_merke_behaelter(d.message)
 		"content_block_start":
 			_bloecke[int(d.index)] = (d.content_block as Dictionary).duplicate(true)
 		"content_block_delta":
@@ -157,6 +177,7 @@ func _ereignis(d: Dictionary) -> void:
 					pass
 		"message_delta":
 			_antwort["stop"] = d.delta.get("stop_reason")
+			_merke_behaelter(d.delta)
 			_antwort["usage"] = (_antwort.get("usage", {}) as Dictionary).merged(d.get("usage", {}), true)
 		"error":
 			_antwort["error"] = d.error if d.get("error") is Dictionary else {"type": "", "message": str(d.get("message", ""))}
@@ -166,8 +187,13 @@ func _ereignis(d: Dictionary) -> void:
 			_antwort["response"] = d.response
 
 
+func _merke_behaelter(d: Dictionary) -> void:
+	if d.get("container") is Dictionary and d.container.get("id"):
+		_behaelter = d.container.id
+
+
 func _auswerten(e: Dictionary) -> Dictionary:
-	var erg := {"text": "", "aufrufe": [], "fehler": ""}
+	var erg := {"text": "", "aufrufe": [], "fehler": "", "weiter": false}
 	var ein := 0
 	var aus := 0
 	match _format():
@@ -182,7 +208,13 @@ func _auswerten(e: Dictionary) -> Dictionary:
 					b.erase("_json")
 					var j: Variant = JSON.parse_string(roh) if roh.strip_edges() else {}
 					b["input"] = j if j is Dictionary else {}
-					erg.aufrufe.append({"id": b.id, "name": b.name, "angaben": b.input, "kaputt": not j is Dictionary})
+					erg.aufrufe.append({"id": b.id, "name": b.name, "angaben": b.input, "kaputt": not j is Dictionary, "satz": b.get("toolset_name", "")})
+				elif b.type == "server_tool_use":
+					var roh2: String = b.get("_json", "")
+					b.erase("_json")
+					var j2: Variant = JSON.parse_string(roh2) if roh2.strip_edges() else {}
+					b["input"] = j2 if j2 is Dictionary else {}
+					werkzeug.emit("cloud:" + String(b.name), b.input)
 				elif b.type == "text":
 					if String(b.text).strip_edges().is_empty():
 						continue
@@ -198,6 +230,7 @@ func _auswerten(e: Dictionary) -> Dictionary:
 				erg.fehler = "Es kam keine Antwort an. Versuch es nochmal."
 			else:
 				verlauf.append({"role": "assistant", "content": inhalt})
+			erg.weiter = _antwort.get("stop") == "pause_turn"
 			if _antwort.get("stop") == "max_tokens" and erg.aufrufe:
 				# Abgeschnittener Werkzeugaufruf: nicht ausführen
 				erg.aufrufe[-1].kaputt = true
@@ -243,13 +276,58 @@ func _auswerten(e: Dictionary) -> Dictionary:
 func _ergebnisse_anhaengen(l: Array) -> void:
 	match _format():
 		"anthropic":
-			verlauf.append({"role": "user", "content": l.map(func(r: Array) -> Dictionary: return {"type": "tool_result", "tool_use_id": r[0], "content": r[1]})})
+			verlauf.append({"role": "user", "content": l.map(func(r: Array) -> Dictionary:
+				var t := {"type": "tool_result", "tool_use_id": r[0], "content": _inhalt_anthropic(r[1])}
+				if r[2]:
+					t["toolset_name"] = r[2]
+				return t)})
 		"responses":
 			for r: Array in l:
-				verlauf.append({"type": "function_call_output", "call_id": r[0], "output": r[1]})
+				var o: Variant = r[1]
+				if o is Dictionary:
+					o = [{"type": "input_text", "text": o.text}, {"type": "input_image", "image_url": _datenadresse(o.bild)}]
+				verlauf.append({"type": "function_call_output", "call_id": r[0], "output": o})
 		_:
 			for r: Array in l:
-				verlauf.append({"role": "tool", "tool_call_id": r[0], "content": r[1]})
+				verlauf.append({"role": "tool", "tool_call_id": r[0], "content": r[1].text if r[1] is Dictionary else r[1]})
+			for r: Array in l:          # Bilder dürfen hier nur vom Nutzer kommen
+				if r[1] is Dictionary:
+					verlauf.append({"role": "user", "content": [{"type": "text", "text": "Bildschirmfoto:"}, {"type": "image_url", "image_url": {"url": _datenadresse(r[1].bild)}}]})
+
+
+static func _bildart(b: PackedByteArray) -> String:
+	return "image/jpeg" if b.size() > 2 and b[0] == 0xff else "image/png"
+
+
+static func _datenadresse(b: PackedByteArray) -> String:
+	return "data:%s;base64,%s" % [_bildart(b), Marshalls.raw_to_base64(b)]
+
+
+static func _inhalt_anthropic(r: Variant) -> Variant:
+	if r is Dictionary:
+		return [{"type": "text", "text": r.text if r.text else "OK"}, {"type": "image", "source": {"type": "base64", "media_type": _bildart(r.bild), "data": Marshalls.raw_to_base64(r.bild)}}]
+	return r
+
+
+## Nur die letzten Bildschirmfotos behalten, ältere kosten Tokens und helfen nicht mehr
+func _bilder_ausduennen(behalten := 3) -> void:
+	var gesehen := 0
+	for i in range(verlauf.size() - 1, -1, -1):
+		var m: Dictionary = verlauf[i]
+		var teile: Array = []
+		if m.get("content") is Array:
+			teile.append(m.content)
+			for b: Dictionary in m.content:
+				if b.get("type") == "tool_result" and b.get("content") is Array:
+					teile.append(b.content)
+		if m.get("output") is Array:
+			teile.append(m.output)
+		for t: Array in teile:
+			for k in t.size():
+				if t[k].get("type") in ["image", "input_image", "image_url"]:
+					gesehen += 1
+					if gesehen > behalten:
+						t[k] = {"type": "input_text" if m.has("output") else "text", "text": "(älteres Bildschirmfoto entfernt)"}
 
 
 func _ist_auftrag(m: Dictionary) -> bool:
@@ -263,7 +341,7 @@ func _reparieren() -> void:
 		var gut := false
 		match _format():
 			"anthropic":
-				gut = l.role == "assistant" and not (l.content as Array).any(func(b: Dictionary) -> bool: return b.type == "tool_use")
+				gut = l.role == "assistant" and (l.content is String or not (l.content as Array).any(func(b: Dictionary) -> bool: return b.type == "tool_use"))
 			"responses":
 				gut = l.get("type") == "message"
 			_:

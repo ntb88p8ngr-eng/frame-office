@@ -10,6 +10,8 @@ signal app_gewechselt(id: String)
 const APPS := [
 	{"id": "steamlink", "name": "Steam Link", "icon": "steamlink", "farbe": Color(0.07, 0.24, 0.38)},
 	{"id": "fenster", "name": "Fenster", "icon": "fenster", "farbe": Color(0.2, 0.23, 0.3)},
+	{"id": "claude", "name": "Claude", "icon": "claude", "farbe": Color(0.75, 0.35, 0.2)},
+	{"id": "programme", "name": "Programme", "icon": "programme", "farbe": Color(0.15, 0.16, 0.2)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
 	{"id": "fotos", "name": "Fotos", "icon": "fotos", "farbe": Color(0.08, 0.42, 0.5)},
@@ -22,7 +24,8 @@ const APPS := [
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
-const DOCK := ["steamlink", "musik", "licht", "einstellungen"]
+const DOCK := ["steamlink", "claude", "musik", "licht", "einstellungen"]
+const JE_SEITE := 15
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
 	[Color(0.02, 0.05, 0.07), Color(0.03, 0.34, 0.33), Color(0.05, 0.13, 0.32)],
@@ -36,6 +39,12 @@ var fenster := Fensterspiegel.new()
 var _apps := {}
 var _icons := {}
 var _start: Control
+var _seiten: Control
+var _band: Control
+var _punkte: HBoxContainer
+var _seite := 0
+var _seitenzahl := 1
+var _wisch := 0.0
 var _ebene: Control
 var _rueck: ColorRect
 var _leiste: Control
@@ -66,6 +75,8 @@ func _ready() -> void:
 	Einst.geaendert.connect(func(n: String) -> void:
 		if n == "hintergrund":
 			_faerben(m)
+		elif n == "programme":
+			_raster_bauen()
 		elif n == "wetter_ort":
 			wetter_laden())
 	add_child(fenster)
@@ -183,25 +194,134 @@ func _startseite() -> void:
 	k2.add_child(_wetterkachel)
 	k2.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "wetter"))
 	links.add_child(k2)
-	# App-Raster rechts
-	var raster := GridContainer.new()
-	raster.columns = 5
-	raster.position = Vector2(690, 118)
-	raster.add_theme_constant_override("h_separation", 52)
-	raster.add_theme_constant_override("v_separation", 40)
-	_start.add_child(raster)
-	for a in APPS:
-		if a.id not in DOCK:
-			raster.add_child(_appknopf(a, 164, true))
+	# App-Seiten rechts
+	_seiten = Control.new()
+	_seiten.position = Vector2(670, 100)
+	_seiten.size = Vector2(1200, 700)
+	_seiten.clip_contents = true
+	_seiten.gui_input.connect(_wischen)
+	_start.add_child(_seiten)
+	_punkte = UI.zeile(16)
+	_punkte.position = Vector2(670, 804)
+	_punkte.custom_minimum_size = Vector2(1200, 30)
+	_punkte.alignment = BoxContainer.ALIGNMENT_CENTER
+	_start.add_child(_punkte)
+	_raster_bauen()
 	# Dock
 	var dock := PanelContainer.new()
-	dock.add_theme_stylebox_override("panel", UI.box(Color(1, 1, 1, 0.13), 52, 24))
-	var z := UI.zeile(34)
+	dock.add_theme_stylebox_override("panel", UI.box(Color(1, 1, 1, 0.13), 48, 20))
+	var z := UI.zeile(30)
 	dock.add_child(z)
 	for d in DOCK:
-		z.add_child(_appknopf(info(d), 140, false))
-	dock.position = Vector2(1920 / 2.0 - (140 * 4 + 34 * 3 + 48) / 2.0, 846)
+		z.add_child(_appknopf(info(d), 128, false))
+	dock.position = Vector2(1920 / 2.0 - (128 * DOCK.size() + 30 * (DOCK.size() - 1) + 40) / 2.0, 862)
 	_start.add_child(dock)
+
+
+## Eigene Apps und hinzugefügte Linux-Programme, verteilt auf Seiten
+func _raster_bauen() -> void:
+	UI.leeren(_seiten)
+	UI.leeren(_punkte)
+	var alle := []
+	for a: Dictionary in APPS:
+		if a.id not in DOCK:
+			alle.append(_appknopf(a, 150, true))
+	for p: Dictionary in Programme.auf_startseite():
+		alle.append(_programmknopf(p, 150))
+	_seitenzahl = maxi(1, ceili(alle.size() / float(JE_SEITE)))
+	_seite = clampi(_seite, 0, _seitenzahl - 1)
+	_band = Control.new()
+	_band.mouse_filter = MOUSE_FILTER_IGNORE
+	_band.position.x = -_seite * 1200.0
+	_seiten.add_child(_band)
+	for s in _seitenzahl:
+		var g := GridContainer.new()
+		g.columns = 5
+		g.position = Vector2(s * 1200 + 20, 14)
+		g.mouse_filter = MOUSE_FILTER_IGNORE
+		g.add_theme_constant_override("h_separation", 56)
+		g.add_theme_constant_override("v_separation", 26)
+		_band.add_child(g)
+		for k: Control in alle.slice(s * JE_SEITE, (s + 1) * JE_SEITE):
+			g.add_child(k)
+		if _seitenzahl > 1:
+			var b := Button.new()
+			b.focus_mode = FOCUS_NONE
+			b.custom_minimum_size = Vector2(34, 34)
+			for z in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(z, StyleBoxEmpty.new())
+			b.draw.connect(func() -> void: b.draw_circle(Vector2(17, 17), 8, Color(1, 1, 1, 0.95 if s == _seite else 0.35), true, -1, true))
+			b.pressed.connect(func() -> void: blaettern(s))
+			_punkte.add_child(b)
+
+
+func blaettern(s: int) -> void:
+	_seite = clampi(s, 0, _seitenzahl - 1)
+	_bewegt()
+	create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).tween_property(_band, "position:x", -_seite * 1200.0, 0.3)
+	for p: Control in _punkte.get_children():
+		p.queue_redraw()
+
+
+func _wischen(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_wisch = e.position.x
+			elif absf(e.position.x - _wisch) > 90:
+				blaettern(_seite + (1 if e.position.x < _wisch else -1))
+		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+			blaettern(_seite + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+
+
+## Symbol eines Linux-Programms. Kurz tippen öffnet es, halten zeigt die Auswahl.
+func _programmknopf(p: Dictionary, d: int) -> Control:
+	var v := _appknopf({"id": "linux:" + String(p.id), "name": p.name, "icon": "fenster"}, d, true)
+	var b: TextureButton = v.get_child(0)
+	b.texture_normal = Programme.bild(p.symbol)
+	for c: Dictionary in b.pressed.get_connections():
+		b.pressed.disconnect(c.callable)
+	var seit := [0]
+	b.button_down.connect(func() -> void: seit[0] = Time.get_ticks_msec())
+	b.pressed.connect(func() -> void:
+		if Time.get_ticks_msec() - seit[0] > 550:
+			_programmwahl(p)
+		else:
+			programm(p, false))
+	return v
+
+
+func _programmwahl(p: Dictionary) -> void:
+	var g := ColorRect.new()
+	g.color = Color(0, 0, 0, 0.6)
+	g.set_anchors_preset(PRESET_FULL_RECT)
+	var m := CenterContainer.new()
+	m.set_anchors_preset(PRESET_FULL_RECT)
+	g.add_child(m)
+	var k := UI.karte(36, Color(0.13, 0.14, 0.18), 40)
+	k.custom_minimum_size.x = 640
+	m.add_child(k)
+	var v := UI.spalte(16)
+	k.add_child(v)
+	v.add_child(UI.text(p.name, 38, 700))
+	for a: Array in [["Auf diesem Monitor öffnen", programm.bind(p, false)], ["Im Raum schweben lassen", programm.bind(p, true)], ["Von der Startseite entfernen", Programme.entfernen.bind(p.id)], ["Abbrechen", Callable()]]:
+		v.add_child(UI.knopf(a[0], func() -> void:
+			g.queue_free()
+			if a[1].is_valid():
+				a[1].call(), false, 30))
+	add_child(g)
+
+
+## Startet ein Linux-Programm und zeigt es hier oder schwebend
+func programm(p: Dictionary, schwebend: bool) -> void:
+	hinweis(p.name, "Startet …", "", Callable(), 4)
+	var f: Dictionary = await Programme.starten(p)
+	if f.is_empty():
+		hinweis(p.name, "Ich finde kein Fenster dazu. Vielleicht läuft es schon: Sieh in der App Fenster nach.", "", Callable(), 9)
+	elif schwebend:
+		Programme.schweben_gewuenscht.emit(f, p)
+	else:
+		oeffnen("fenster", f)
 
 
 func info(id: String) -> Dictionary:
