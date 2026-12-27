@@ -66,7 +66,7 @@ func _anwenden() -> void:
 	var s: Dictionary = STUFEN[stufe]
 	var v := get_viewport()
 	v.msaa_3d = s.msaa
-	_welt.spiegelung(s.spiegel if Einst.hole("spiegelung") else 0)
+	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
 	Fenster.hoechstens(s.stream)
 	Schirm.grenze = s.schirm
 	v.vrs_mode = Viewport.VRS_XR if _xr and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED

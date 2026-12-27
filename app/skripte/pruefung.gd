@@ -391,4 +391,8 @@ func _teleport() -> void:
 	await _klick_auf(s.menue_tafel, _knopf(s.menue_tafel.ansicht, "Studio-Tisch"))
 	await _warte(0.2)
 	_soll("Reisemenü", s.kamera.global_position.distance_to(Vector3(2.25, 1.24, 1.70)) < 0.05 and not s.menue_tafel.visible, s.kamera.global_position)
+	s.auf_hoehe(1.45)
+	_soll("Augenhöhe einstellbar", absf(s.augenhoehe() - 1.45) < 0.01, s.augenhoehe())
+	Einst.setze("kopfhoehe", 0.0)
+	_soll("Flatpak startet mit X11", "--nosocket=wayland" in Programme.fuer_x11("/usr/bin/flatpak run --branch=stable org.example.App"))
 	s.setzen("chef")

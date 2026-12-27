@@ -60,6 +60,9 @@ func _ready() -> void:
 			_haende.append(_hand(h))
 	else:
 		zum_schreibtisch()
+	Einst.geaendert.connect(func(n: String) -> void:
+		if n in ["kopfhoehe", "stehhoehe"]:
+			_hoehe_anwenden())
 	print("Anzeige: ", "VR (OpenXR)" if vr else "Fenster")
 
 
@@ -222,11 +225,37 @@ func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
 ## Wer im Sitzen spielt, geht trotzdem auf Augenhöhe durchs Büro
 func _anheben() -> float:
 	var h := kamera.transform.origin.y
+	return float(Einst.hole("kopfhoehe")) + _stehhoehe(h)
+
+
+## Augenhöhe über dem Boden, so wie sie gerade ist
+func augenhoehe() -> float:
+	return kamera.global_position.y
+
+
+## Verschiebt die Augenhöhe, um = Meter
+func hoeher(um: float) -> void:
+	Einst.setze("kopfhoehe", clampf(float(Einst.hole("kopfhoehe")) + um, -0.8, 1.2))
+
+
+## Setzt die Augen auf diese Höhe über dem Boden, egal wie groß man ist oder worauf man sitzt
+func auf_hoehe(ziel: float) -> void:
+	hoeher(ziel - augenhoehe())
+
+
+func _hoehe_anwenden() -> void:
+	if vr:
+		_wurzel.position.y = _anheben()
+	else:
+		_flach_kamera()
+
+
+func _stehhoehe(h: float) -> float:
 	return 1.66 - h if _unterwegs and Einst.hole("stehhoehe") and h > 0.4 and h < 1.38 else 0.0
 
 
 func _flach_kamera() -> void:
-	kamera.position.y = _hoehe
+	kamera.position.y = _hoehe + float(Einst.hole("kopfhoehe"))
 	kamera.rotation = Vector3(_blick.y, _blick.x, 0)
 
 

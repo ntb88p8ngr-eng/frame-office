@@ -56,6 +56,8 @@ func _ready() -> void:
 	Einst.geaendert.connect(_anwenden)
 	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_inhalt", "drehschritt", "tempo"]:
 		_anwenden(n)
+	if Einst.hole("moonlight_start") and Einst.hole("moonlight_pc"):
+		get_tree().create_timer(3.0).timeout.connect(func() -> void: os_.oeffnen("steamlink", "moonlight"))
 	# Meldet dem Starter nach ein paar Sekunden, dass diese Version läuft
 	get_tree().create_timer(12).timeout.connect(func() -> void:
 		var p := OS.get_environment("FRAME_OFFICE_OK")
@@ -177,7 +179,7 @@ func _anwenden(n: String) -> void:
 			wand.helligkeit = float(Einst.hole(n)) * 0.9
 		"wand_inhalt":
 			wand.visible = Einst.hole(n) == "pc"
-		"spiegelung", "leistung", "randschaerfe":
+		"boden_spiegel", "leistung", "randschaerfe":
 			leistung.neu_einstellen()
 		"drehschritt":
 			spieler.drehschritt = Einst.hole(n)

@@ -46,6 +46,7 @@ var _punkte: HBoxContainer
 var _seite := 0
 var _seitenzahl := 1
 var _wisch := 0.0
+var _startet := false
 var _ebene: Control
 var _rueck: ColorRect
 var _leiste: Control
@@ -316,11 +317,68 @@ func _programmwahl(p: Dictionary) -> void:
 
 ## Startet ein Linux-Programm und zeigt es hier oder schwebend
 func programm(p: Dictionary, schwebend: bool) -> void:
-	hinweis(p.name, "Startet …", "", Callable(), 4)
+	if _startet:
+		return
+	_startet = true
+	var g := ColorRect.new()
+	g.color = Color(0, 0, 0, 0.72)
+	g.set_anchors_preset(PRESET_FULL_RECT)
+	var m := CenterContainer.new()
+	m.set_anchors_preset(PRESET_FULL_RECT)
+	g.add_child(m)
+	var v := UI.spalte(20)
+	v.custom_minimum_size.x = 900
+	m.add_child(v)
+	var i := UI.bildflaeche(Programme.bild(p.symbol))
+	i.custom_minimum_size = Vector2(130, 130)
+	i.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	v.add_child(i)
+	var t := UI.text("%s startet …" % p.name, 42, 700)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var u := UI.text("", 27, 450, UI.LEISE)
+	u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	u.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(u)
+	var z := UI.zeile(16)
+	z.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(z)
+	z.add_child(UI.knopf("Abbrechen", Programme.abbrechen, false, 28))
+	add_child(g)
+	var seit := Time.get_ticks_msec()
+	var takt := Timer.new()
+	takt.wait_time = 0.5
+	takt.autostart = true
+	takt.timeout.connect(func() -> void:
+		_bewegt(700)
+		u.text = "%s · %d Sekunden" % [Programme.schritt, (Time.get_ticks_msec() - seit) / 1000])
+	g.add_child(takt)
 	var f: Dictionary = await Programme.starten(p)
+	_startet = false
+	takt.queue_free()
+	if f.is_empty() and Programme.fehler:
+		t.text = "%s zeigt kein Fenster" % p.name
+		u.text = "Vielleicht läuft es schon in einem anderen Tab: Sieh in der App Fenster nach. Die letzten Meldungen beim Start:"
+		var k := UI.karte(22, Color(1, 1, 1, 0.07), 20)
+		var l := UI.text(Programme.fehler.left(1200), 21, 430, Color(1, 0.8, 0.65))
+		l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		l.custom_minimum_size.x = 860
+		k.add_child(l)
+		v.add_child(k)
+		v.move_child(k, 3)
+		UI.leeren(z)
+		z.add_child(UI.knopf("Schließen", g.queue_free, true, 28))
+		z.add_child(UI.knopf("Nochmal", func() -> void:
+			g.queue_free()
+			programm(p, schwebend), false, 28))
+		z.add_child(UI.knopf("Fenster ansehen", func() -> void:
+			g.queue_free()
+			oeffnen("fenster"), false, 28))
+		return
+	g.queue_free()
 	if f.is_empty():
-		hinweis(p.name, "Ich finde kein Fenster dazu. Vielleicht läuft es schon: Sieh in der App Fenster nach.", "", Callable(), 9)
-	elif schwebend:
+		return
+	if schwebend:
 		Programme.schweben_gewuenscht.emit(f, p)
 	else:
 		oeffnen("fenster", f)

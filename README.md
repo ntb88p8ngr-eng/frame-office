@@ -28,6 +28,7 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 | Drehen, ein Schritt zurück | rechter Stick zur Seite, nach hinten | rechte Maustaste halten |
 | Reisemenü mit allen Orten | A oder X | F2 |
 | Schwebendes Fenster packen | Greiftaste | Leiste unter dem Fenster |
+| Augenhöhe | im Reisemenü oder unter Einstellungen → Bewegung | ebenso |
 | Startseite | B, Y oder Menütaste | F1 |
 
 Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegung der Sticks steht unter Einstellungen → Bewegung.
@@ -35,6 +36,10 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegun
 ## Chef-PC
 
 Apps: Steam Link, Claude, Überwachung, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Einstellungen.
+
+**PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
+Mit [Moonlight](https://flathub.org/apps/com.moonlight_stream.Moonlight) auf der Brille und Sunshine auf dem PC läuft der PC stattdessen als Fenster auf dem Monitor weiter.
+Einrichten in der App Steam Link: installieren, einmal koppeln, verbinden. Auf Wunsch verbindet er sich bei jedem Start selbst.
 
 **Steam Link** nutzt das vorinstallierte Steam. Läuft der PC-Stream in einem anderen Tab, erkennt die App sein Fenster und zeigt es auf dem Monitor.
 **Fenster** macht dasselbe mit jedem anderen offenen Programm.

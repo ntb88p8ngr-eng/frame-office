@@ -29,6 +29,7 @@
 #include <sys/ipc.h>
 #include <sys/mman.h>
 #include <sys/shm.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -138,6 +139,7 @@ static int liste(void)
 {
 	DIR *o = opendir("/tmp/.X11-unix");
 	struct dirent *e;
+	int kinder = 0;
 	if (!o) return 0;
 	while ((e = readdir(o))) {
 		int nr;
@@ -145,12 +147,20 @@ static int liste(void)
 		if (sscanf(e->d_name, "X%d%c", &nr, &rest) != 1) continue;
 		char dn[24];
 		snprintf(dn, sizeof dn, ":%d", nr);
-		Display *d = p_XOpenDisplay(dn);
-		if (!d) continue;
-		baum(d, dn, p_XDefaultRootWindow(d), 0);
-		p_XCloseDisplay(d);
+		/* jeder Bildschirm in einem eigenen Prozess: antwortet einer nicht, stören die anderen sich nicht daran */
+		fflush(stdout);
+		pid_t k = fork();
+		if (k == 0) {
+			alarm(2);
+			Display *d = p_XOpenDisplay(dn);
+			if (d) baum(d, dn, p_XDefaultRootWindow(d), 0);
+			fflush(stdout);
+			_exit(0);
+		}
+		if (k > 0) kinder++;
 	}
 	closedir(o);
+	while (kinder-- > 0) wait(NULL);
 	return 0;
 }
 
