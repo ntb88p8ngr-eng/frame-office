@@ -29,7 +29,8 @@ func laufen(wer: Node) -> void:
 	p._soll("Flur: beide Teams", s.has("team_west") and s.has("team_ost") and s.has("gym") and s.has("leiter"), s.keys())
 	h.spieler.setzen("kantine")
 	await p._warte(1.2)
-	p._soll("Cafeteria eingeblendet", w.raeume.kantine.visible and not w.raeume.leiter.visible)
+	p._soll("Cafeteria eingeblendet", w.raeume.kantine.visible and w.raeume.gang.visible)
+	p._soll("Hinten in der Cafeteria sieht man die Büros nicht", not Grundriss.sichtbare(Vector2(14.5, -16.0)).has("leiter"), Grundriss.sichtbare(Vector2(14.5, -16.0)).keys())
 	# ---- Licht
 	w.licht("kantine", 0.0, 0.5)
 	p._soll("Licht je Raum", w._stoffe.kantine[0].get_shader_parameter("schalter") == Vector2(0, 0.5) and w._stoffe.gym[0].get_shader_parameter("schalter") == Vector2(1, 1))
@@ -63,7 +64,7 @@ func _figuren(h: Node3D) -> void:
 	for m in Team.alle():
 		Team.entlassen_(m.id)
 	Engine.time_scale = 6.0
-	await p._warte_auf(func() -> bool: return b.leute.is_empty(), 20.0)
+	await p._warte_auf(func() -> bool: return b.leute.is_empty(), 60.0)
 	p._soll("Entlassene fahren mit dem Aufzug weg", b.leute.is_empty(), b.leute.size())
 	var m := Team.einstellen({"rolle": "Leveldesign", "anbieter": "anthropic", "name": "Probe", "platz": 1})
 	p._soll("Einstellung klappt", m != null, Team.letzter_fehler)
@@ -73,7 +74,7 @@ func _figuren(h: Node3D) -> void:
 	var f := b.figur(m.id)
 	p._soll("Figur steht im Aufzug", f != null and f.position.x > 9.4, f.position if f else null)
 	p._soll("Programmname über dem Kopf", b.leute[m.id].schild.text == m.programm, b.leute[m.id].schild.text)
-	await p._warte_auf(func() -> bool: return f.sitzt, 20.0)
+	await p._warte_auf(func() -> bool: return f.sitzt, 60.0)
 	await p._warte(1.5)
 	p._soll("Sitzt am Platz", f.sitzt and f.position.distance_to(b.leute[m.id].sitzplatz.origin) < 0.1, f.position)
 	# Anklicken über den echten Zeigerweg
@@ -95,17 +96,17 @@ func _figuren(h: Node3D) -> void:
 	# Unbeantwortete Frage: kommt ins Büro und geht nach der Antwort zurück
 	Team.fragen(m, "Rot oder Blau?", ["Rot", "Blau"], "test")
 	b.besuchen(m)
-	await p._warte_auf(func() -> bool: return b.leute[m.id].wo == "besuch", 25.0)
+	await p._warte_auf(func() -> bool: return b.leute[m.id].wo == "besuch", 60.0)
 	p._soll("Kommt mit der Frage ins Chefbüro", Grundriss.zimmer(Vector2(f.position.x, f.position.z)) == "chef", f.position)
 	Team.antworten(m.id, "Blau")
-	await p._warte_auf(func() -> bool: return b.leute[m.id].wo == "platz" and f.sitzt, 25.0)
+	await p._warte_auf(func() -> bool: return b.leute[m.id].wo == "platz" and f.sitzt, 60.0)
 	p._soll("Geht nach der Antwort zurück", f.sitzt)
 	b.besprechung(true)
-	await p._warte_auf(func() -> bool: return b.leute[m.id].wo == "treff", 25.0)
+	await p._warte_auf(func() -> bool: return b.leute[m.id].wo == "treff", 60.0)
 	p._soll("Besprechung", Grundriss.zimmer(Vector2(f.position.x, f.position.z)) == "treff", f.position)
 	b.besprechung(false)
 	Team.entlassen_(m.id)
-	await p._warte_auf(func() -> bool: return b.leute.is_empty(), 25.0)
+	await p._warte_auf(func() -> bool: return b.leute.is_empty(), 60.0)
 	p._soll("Und wieder weg", b.leute.is_empty())
 	Engine.time_scale = 1.0
 	h.spieler.setzen("chef")

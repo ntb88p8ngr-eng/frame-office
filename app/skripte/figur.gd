@@ -164,7 +164,7 @@ func geht() -> bool:
 
 
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.1)
+	dt = minf(dt, 0.1 * maxf(Engine.time_scale, 1.0))
 	_zeit += dt
 	if _weg:
 		var ziel := _weg[0]

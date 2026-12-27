@@ -110,6 +110,8 @@ func _kommen(m: Mitarbeiter) -> void:
 	await get_tree().create_timer(1.0).timeout
 	if is_instance_valid(p.figur):
 		p.figur.set_process(true)
+		if p.wo == "geht":
+			return                          # gleich wieder entlassen
 		_an_den_platz(p, PackedVector2Array([Vector2(a.origin.x, a.origin.z), Vector2(8.7, a.origin.z)]))
 
 
