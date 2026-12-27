@@ -12,6 +12,7 @@ const STANDARD := {
 	"studio_anzahl": 3, "studio_zoll": 34.0, "studio_apps": ["", "", "", "", "", ""],
 	"programme": [], "programme_eigen": true, "stick_links": "laufen", "stick_rechts": "teleport", "blende": true, "stehhoehe": true,
 	"claude_modell": "", "claude_zugriff": true,
+	"licht_raeume": {}, "wand_inhalt": "dashboard",
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
 }
 

@@ -71,7 +71,7 @@ def entrauschen(a, lightmap=True):
 
 
 def lightmap(name, pass_):
-    o, s = ob[name], int(GROESSE[name] * (1 if TEMPO >= .5 else .5))
+    o, s = ob[name], int(GROESSE[name] * (1 if TEMPO >= .5 else .5)) // (2 if pass_ == "c" else 1)
     img = bpy.data.images.new(f"{name}_{pass_}", s, s, float_buffer=True, alpha=True)
     img.colorspace_settings.name = "Linear Rec.709"
     knoten = []
@@ -102,13 +102,17 @@ def lightmap(name, pass_):
 
 
 pf = ob["pflanze"]
-for k in ("A", "B"):
+for k in ("A", "B", "C"):
     pf.data.color_attributes.new("Bake" + k, "FLOAT_COLOR", "POINT")
 
-for pass_, a, w in (("a", True, False), ("b", False, True)):
+for pass_, a, w in (("a", True, False), ("b", False, True), ("c", True, False)):
     schalten(a, w)
+    if pass_ == "c":                                       # nur die Stadt, damit sich die Lampen wirklich ausschalten lassen
+        for x in lichter["warm"]:
+            x.hide_render = True
+        mats["licht_warm"].node_tree.nodes["leucht"].inputs[1].default_value = 0
     for n in GROESSE:
-        if not NUR or n in NUR:
+        if (not NUR or n in NUR or (pass_ == "c" and "stadt" in NUR)):
             lightmap(n, pass_)
     pf.data.color_attributes.active_color = pf.data.color_attributes["Bake" + pass_.upper()]
     pf.data.color_attributes.render_color_index = pf.data.color_attributes.find("Bake" + pass_.upper())
@@ -148,18 +152,20 @@ ob["tisch"].hide_render = ob["studio"].hide_render = ob["glas"].hide_render = Fa
 # ---- Export
 me = pf.data
 n = len(me.vertices)
-A, B_ = np.empty(n * 4, np.float32), np.empty(n * 4, np.float32)
+A, B_, C_ = (np.empty(n * 4, np.float32) for _ in range(3))
 me.color_attributes["BakeA"].data.foreach_get("color", A)
 me.color_attributes["BakeB"].data.foreach_get("color", B_)
-A, B_ = A.reshape(-1, 4), B_.reshape(-1, 4)
+me.color_attributes["BakeC"].data.foreach_get("color", C_)
+A, B_, C_ = A.reshape(-1, 4), B_.reshape(-1, 4), C_.reshape(-1, 4)
+A = np.clip(A - C_, 0, None)                             # Lampen ohne Stadt
 uv = me.uv_layers.new(name="Licht")
 vi = np.empty(len(me.loops), np.int32)
 me.loops.foreach_get("vertex_index", vi)
 lum = np.clip(B_[:, :3].mean(1), 0, 8)
-uv.data.foreach_set("uv", np.stack([lum[vi], np.zeros(len(vi), np.float32)], 1).ravel())
+uv.data.foreach_set("uv", np.stack([lum[vi], 1 - np.clip(C_[:, :3].mean(1), 0, 8)[vi]], 1).astype(np.float32).ravel())
 F = np.ones((n, 4), np.float32)
 F[:, :3] = np.clip(A[:, :3] / 4, 0, 1) ** (1 / 2.2)     # 8 Bit reichen nur mit Gammakurve
-for name in ("Col", "BakeA", "BakeB"):
+for name in ("Col", "BakeA", "BakeB", "BakeC"):
     me.color_attributes.remove(me.color_attributes[name])
 c = me.color_attributes.new("Farbe", "FLOAT_COLOR", "POINT")
 c.data.foreach_set("color", F.ravel())

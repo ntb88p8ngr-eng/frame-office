@@ -1,49 +1,100 @@
 class_name Grundriss
 extends RefCounted
-## Wo man gehen kann, was im Weg steht und welche Orte es gibt. Alles in Metern, x nach Osten, z nach Süden.
+## Räume, Durchgänge, Orte und die Karte zum Gehen. Alles in Metern, x nach Osten, z nach Süden.
 
-## Räume und Durchgänge. Jenseits davon sind Wände.
-static var flaechen: Array[Rect2] = [Rect2(-4.75, -3.75, 9.5, 7.5)]
-static var hindernisse: Array[Rect2] = [
-	Rect2(-1.80, -1.45, 1.15, 2.60), Rect2(-1.78, 1.32, 0.62, 0.44), Rect2(3.35, -2.95, 1.35, 2.75), Rect2(1.70, -3.60, 3.0, 1.15),
-	Rect2(2.05, -2.05, 1.0, 1.0), Rect2(-4.85, 3.35, 5.75, 0.6), Rect2(1.35, 3.40, 3.3, 0.5), Rect2(-4.25, -3.95, 3.9, 0.6),
-	Rect2(0.75, 0.45, 3.0, 0.95), Rect2(-4.65, -3.05, 0.6, 0.6), Rect2(-4.6, 2.2, 0.65, 0.65), Rect2(4.15, 1.65, 0.6, 0.6),
+## Zimmer als Rechtecke (x, z, Breite, Tiefe)
+const ZIMMER := {
+	"chef": Rect2(-5, -4, 10, 8), "lobby": Rect2(5, -6, 4.4, 12), "gang_sued": Rect2(5, 6, 4.4, 25), "gang_nord": Rect2(5, -10, 4.4, 4),
+	"team_west": Rect2(-2, 6.2, 7, 9.6), "team_ost": Rect2(9.4, 6.2, 7, 9.6), "leiter": Rect2(-2, 16.2, 7, 7.1), "gym": Rect2(9.4, 16.2, 7, 7.1),
+	"archiv": Rect2(-2, 23.7, 7, 6.8), "treff": Rect2(9.4, 23.7, 7, 6.8), "kantine": Rect2(5, -18.5, 11.4, 8.5), "wc": Rect2(9.6, -9.8, 6.8, 3.6),
+	"chef2": Rect2(-0.8, 31, 8, 10), "aufzug0": Rect2(9.4, 0.14, 1.5, 1.16), "aufzug1": Rect2(9.4, -1.30, 1.5, 1.16),
+}
+const NAMEN := {"chef": "Chefbüro", "lobby": "Lobby", "gang_sued": "Flur", "gang_nord": "Galerie", "team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung",
+	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro"}
+## Wo man durchsehen kann (auch durch Glas): Zimmer A, Zimmer B, von, bis
+const SICHT := [
+	["chef", "lobby", Vector2(5, -4), Vector2(5, 4)], ["lobby", "gang_sued", Vector2(5, 6), Vector2(9.4, 6)], ["lobby", "gang_nord", Vector2(5, -6), Vector2(9.4, -6)],
+	["gang_sued", "team_west", Vector2(5, 6.2), Vector2(5, 15.8)], ["gang_sued", "team_ost", Vector2(9.4, 6.2), Vector2(9.4, 15.8)],
+	["gang_sued", "leiter", Vector2(5, 16.2), Vector2(5, 23.3)], ["gang_sued", "gym", Vector2(9.4, 16.2), Vector2(9.4, 23.3)],
+	["gang_sued", "archiv", Vector2(5, 25.3), Vector2(5, 26.4)], ["gang_sued", "treff", Vector2(9.4, 23.7), Vector2(9.4, 30.5)],
+	["gang_sued", "chef2", Vector2(5, 31), Vector2(7.2, 31)], ["gang_nord", "kantine", Vector2(5, -10), Vector2(9.4, -10)],
+	["gang_nord", "wc", Vector2(9.5, -8.5), Vector2(9.5, -7.4)], ["lobby", "aufzug0", Vector2(9.3, 0.14), Vector2(9.3, 1.30)], ["lobby", "aufzug1", Vector2(9.3, -1.30), Vector2(9.3, -0.14)],
+]
+## Wo man durchgehen kann
+const TUEREN: Array[Rect2] = [
+	Rect2(4.6, 2.45, 0.9, 1.1), Rect2(5, 5.6, 4.4, 0.8), Rect2(5, -6.4, 4.4, 0.8), Rect2(4.6, 10.45, 0.9, 1.1), Rect2(8.9, 10.45, 0.9, 1.1), Rect2(4.6, 17.1, 0.9, 1.1), Rect2(8.9, 17.1, 0.9, 1.1),
+	Rect2(4.6, 25.3, 0.9, 1.1), Rect2(8.9, 25.3, 0.9, 1.1), Rect2(5.65, 30.6, 1.1, 0.9), Rect2(5, -10.4, 4.4, 0.8), Rect2(9.0, -8.5, 1.1, 1.1), Rect2(8.9, 0.14, 0.9, 1.16), Rect2(8.9, -1.30, 0.9, 1.16),
 ]
 ## Ziele im Reisemenü: Name, Standort, Blickrichtung (Gier), im Sitzen
 static var orte := {
-	"chef": ["Chef-PC", Vector3(-0.42, 0, -0.15), PI / 2, true],
-	"studio": ["Studio-Tisch", Vector3(2.25, 0, 1.70), 0.0, true],
-	"fenster": ["Fensterblick", Vector3(-3.7, 0, 0.9), PI / 2, false],
+	"chef": ["Chef-PC", Vector3(-0.42, 0, -0.15), PI / 2, true], "studio": ["Studio-Tisch", Vector3(2.25, 0, 1.70), 0.0, true],
+	"flipper": ["Flipper", Vector3(-2.95, 0, -0.55), PI / 2, false], "team_west": ["Team West", Vector3(3.9, 0, 11.0), PI / 2, false],
+	"team_ost": ["Team Ost", Vector3(10.5, 0, 11.0), -PI / 2, false], "leiter": ["Büroleitung", Vector3(3.9, 0, 17.9), 2.1, false],
+	"archiv": ["Archiv", Vector3(2.4, 0, 25.9), 2.75, false], "treff": ["Besprechung", Vector3(10.4, 0, 25.9), -2.2, false],
+	"kantine": ["Cafeteria", Vector3(8.0, 0, -10.6), -0.55, false], "gym": ["Fitness", Vector3(10.4, 0, 17.7), -2.2, false],
+	"wc": ["Toiletten", Vector3(10.4, 0, -7.9), -PI / 2, false], "lobby": ["Aufzüge", Vector3(7.6, 0, 0.0), -PI / 2, false],
+	"chef2": ["Zweites Chefbüro", Vector3(6.1, 0, 32.4), 2.6, false],
 }
 const RAND := 0.18
 const DECKE := 3.3
 
+static var _abstand: Image          ## Entfernung zum nächsten Möbel in Zentimetern, 0 = unerreichbar
+static var _ursprung := Vector2.ZERO
+static var _je_meter := 20.0
+static var _netz: AStarGrid2D
+
+
+static func laden() -> void:
+	if _abstand:
+		return
+	_abstand = Image.load_from_file("res://assets/karte.png") if not ResourceLoader.exists("res://assets/karte.png") else (load("res://assets/karte.png") as Texture2D).get_image()
+	if _abstand.is_compressed():
+		_abstand.decompress()
+	_abstand.convert(Image.FORMAT_L8)
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/karte.json"))
+	_ursprung = Vector2(d.x, d.z)
+	_je_meter = d.je_meter
+
+
+static func platz(p: Vector2) -> float:
+	laden()
+	var q := Vector2i(((p - _ursprung) * _je_meter).floor())
+	if q.x < 0 or q.y < 0 or q.x >= _abstand.get_width() or q.y >= _abstand.get_height():
+		return 0.0
+	return _abstand.get_pixel(q.x, q.y).r8 / 100.0
+
+
+## Zimmer an dieser Stelle, "" außerhalb
+static func zimmer(p: Vector2) -> String:
+	for z: String in ZIMMER:
+		if (ZIMMER[z] as Rect2).has_point(p):
+			return z
+	return ""
+
 
 static func innen(p: Vector2, rand := 0.0) -> bool:
-	for f in flaechen:
-		if f.grow(-rand).has_point(p):
+	for z: Rect2 in ZIMMER.values():
+		if z.grow(-maxf(rand, 0.06)).has_point(p):
+			return true
+	for t in TUEREN:
+		if t.has_point(p):
 			return true
 	return false
 
 
 static func frei(p: Vector2, rand := RAND) -> bool:
-	if not innen(p):
-		return false
-	for h in hindernisse:
-		if h.grow(rand).has_point(p):
-			return false
-	return true
+	return platz(p) > rand
 
 
 ## Freie Stelle möglichst nah am Wunsch. INF, wenn es im Umkreis keine gibt.
-static func freie_stelle(p: Vector2, umkreis := 0.7) -> Vector2:
-	if frei(p):
+static func freie_stelle(p: Vector2, umkreis := 0.7, rand := RAND) -> Vector2:
+	if frei(p, rand):
 		return p
 	var r := 0.1
 	while r <= umkreis:
 		for i in 16:
 			var q := p + Vector2.from_angle(i * TAU / 16) * r
-			if frei(q):
+			if frei(q, rand):
 				return q
 		r += 0.1
 	return Vector2.INF
@@ -67,3 +118,108 @@ static func bahn(von: Vector3, richtung: Vector3) -> Dictionary:
 		punkte.append(q)
 		p = q
 	return {"punkte": punkte, "ziel": null}
+
+
+# ------------------------------------------------------------------ Wege für Figuren und den Putzroboter
+static func _netz_bauen() -> void:
+	laden()
+	_netz = AStarGrid2D.new()
+	_netz.region = Rect2i(0, 0, int(_abstand.get_width() / 4.0), int(_abstand.get_height() / 4.0))
+	_netz.cell_size = Vector2.ONE * 4.0 / _je_meter
+	_netz.offset = _ursprung + _netz.cell_size / 2
+	_netz.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_netz.update()
+	for y in _netz.region.size.y:
+		for x in _netz.region.size.x:
+			var d := platz(_netz.get_point_position(Vector2i(x, y)))
+			if d < 0.22:
+				_netz.set_point_solid(Vector2i(x, y))
+			else:
+				_netz.set_point_weight_scale(Vector2i(x, y), 1.0 + 2.5 * clampf(0.55 - d, 0.0, 0.4))   # lieber mit Abstand
+
+
+static func _zelle(p: Vector2) -> Vector2i:
+	var c := Vector2i(((p - _ursprung) / _netz.cell_size).floor()).clamp(Vector2i.ZERO, _netz.region.size - Vector2i.ONE)
+	if not _netz.is_point_solid(c):
+		return c
+	for r in range(1, 9):
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var q := (c + Vector2i(x, y)).clamp(Vector2i.ZERO, _netz.region.size - Vector2i.ONE)
+				if maxi(absi(x), absi(y)) == r and not _netz.is_point_solid(q):
+					return q
+	return c
+
+
+## Weg um alle Möbel herum, geglättet. Anfang und Ende dürfen selbst eng stehen (Stuhl).
+static func weg(von: Vector2, nach: Vector2) -> PackedVector2Array:
+	if _netz == null:
+		_netz_bauen()
+	var roh := _netz.get_point_path(_zelle(von), _zelle(nach))
+	var aus := PackedVector2Array([von])
+	var i := 0
+	while i < roh.size():
+		var weit := i
+		for k in range(mini(i + 40, roh.size() - 1), i, -1):
+			if _gerade(aus[-1], roh[k]):
+				weit = k
+				break
+		aus.append(roh[weit])
+		i = weit + 1
+	aus.append(nach)
+	return aus
+
+
+static func _gerade(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.08))
+	for i in range(1, n + 1):
+		if platz(a.lerp(b, float(i) / n)) < 0.24:
+			return false
+	return true
+
+
+# ------------------------------------------------------------------ Welche Zimmer sind von hier aus zu sehen?
+## Folgt den Durchgängen und Glaswänden, jeweils nur im verbleibenden Blickwinkel.
+static func sichtbare(auge: Vector2) -> Dictionary:
+	var hier := zimmer(auge)
+	var erg := {}
+	if hier.is_empty():
+		var nah := INF
+		for z: String in ZIMMER:
+			var r: Rect2 = ZIMMER[z]
+			var d := auge.distance_to(auge.clamp(r.position, r.end))
+			if d < nah:
+				nah = d
+				hier = z
+	_folgen(hier, "", auge, Vector2.ZERO, Vector2.ZERO, erg, 0)
+	return erg
+
+
+static func _folgen(z: String, von: String, auge: Vector2, l: Vector2, r: Vector2, erg: Dictionary, tiefe: int) -> void:
+	erg[z] = true
+	if tiefe > 7:
+		return
+	for s: Array in SICHT:
+		var nach: String = s[1] if s[0] == z else s[0] if s[1] == z else ""
+		if nach.is_empty() or nach == von:
+			continue
+		var a: Vector2 = s[2] - auge
+		var b: Vector2 = s[3] - auge
+		# Dicht am Durchgang ist alles dahinter offen
+		if Geometry2D.get_closest_point_to_segment(auge, s[2], s[3]).distance_to(auge) < 0.35:
+			_folgen(nach, z, auge, l, r, erg, tiefe + 1)
+			continue
+		if a.cross(b) < 0:
+			var t := a
+			a = b
+			b = t
+		if l != Vector2.ZERO:
+			if l.cross(b) <= 0.0 or a.cross(r) <= 0.0:
+				continue
+			if l.cross(a) < 0.0:
+				a = l
+			if b.cross(r) < 0.0:
+				b = r
+			if a.cross(b) <= 0.0:
+				continue
+		_folgen(nach, z, auge, a, b, erg, tiefe + 1)

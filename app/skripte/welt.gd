@@ -1,6 +1,10 @@
 class_name Welt
 extends Node3D
-## Lädt das in Blender gebaute Büro und verteilt Shader und vorberechnetes Licht.
+## Lädt die in Blender gebauten Räume, verteilt Shader und vorberechnetes Licht, blendet Unsichtbares aus
+## und schaltet das Licht je Raum.
+
+signal sicht_geaendert(sichtbar: Dictionary)
+signal licht_geaendert(raum: String)
 
 const RAUHEIT := {
 	"matt": [0.9, 0.0, 0.02, "glatt", 0.0, 1.0], "satin": [0.42, 0.0, 0.04, "glatt", 0.0, 1.0],
@@ -9,37 +13,108 @@ const RAUHEIT := {
 	"beton": [0.72, 0.0, 0.03, "beton", 0.8, 0.35], "stahl": [0.42, 0.0, 0.05, "glatt", 0.0, 1.0],
 	"metall": [0.30, 0.85, 0.05, "beton", 0.25, 1.0], "chrom": [0.06, 1.0, 0.05, "glatt", 0.0, 1.0],
 	"stamm": [0.8, 0.0, 0.02, "holz", 0.5, 4.0],
+	"estrich": [0.16, 0.0, 0.07, "boden", 0.55, 0.28, 1.2], "parkett": [0.24, 0.0, 0.05, "holz", 0.6, 0.55, 0.0], "gummi": [0.75, 0.0, 0.02, "beton", 0.35, 1.4],
+	"fliese": [0.10, 0.0, 0.06, "glatt", 0.0, 1.0, 0.3], "bild": [0.6, 0.0, 0.03, "glatt", 0.0, 1.0], "spiegel": [0.0, 1.0, 0.05, "glatt", 0.0, 1.0],
+	"wasser": [0.03, 0.0, 0.08, "glatt", 0.0, 1.0],
 }
+const OST := Vector3(14.4, 0, 22.0)
+## Modell: Datei, Lichtname, Kasten für Spiegelungen, Bildmitte, Lichtschalter, sichtbar wenn eines dieser Zimmer zu sehen ist
+const MODELLE := {
+	"chef": ["raum_chef", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef", ["chef"]],
+	"lobby": ["raum_lobby", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "gang", ["lobby", "gang_sued", "gang_nord", "aufzug0", "aufzug1", "chef"]],
+	"deko": ["raum_deko", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef", ["chef", "lobby"]],
+	"gang": ["raum_gang", "gang", Vector3(5, 0, -10), Vector3(9.4, 3.4, 31), Vector3(7.2, 1.5, 14), "gang", ["lobby", "gang_sued", "gang_nord", "aufzug0", "aufzug1"]],
+	"team_west": ["raum_team", "team", Vector3(-2, 0, 6.2), Vector3(5, 3.4, 15.8), Vector3(2.2, 1.5, 11), "team_west", ["team_west"]],
+	"team_ost": ["raum_team", "team", Vector3(-2, 0, 6.2), Vector3(5, 3.4, 15.8), Vector3(2.2, 1.5, 11), "team_ost", ["team_ost"]],
+	"leiter": ["raum_leiter", "leiter", Vector3(-2, 0, 16.2), Vector3(5, 3.4, 23.3), Vector3(2.6, 1.6, 18.6), "leiter", ["leiter"]],
+	"gym": ["raum_gym", "gym", Vector3(9.4, 0, 16.2), Vector3(16.4, 3.4, 23.3), Vector3(12.6, 1.5, 21.2), "gym", ["gym"]],
+	"archiv": ["raum_archiv", "archiv", Vector3(-2, 0, 23.7), Vector3(5, 3.4, 30.5), Vector3(1.6, 1.5, 26.3), "archiv", ["archiv"]],
+	"treff": ["raum_treff", "treff", Vector3(9.4, 0, 23.7), Vector3(16.4, 3.4, 30.5), Vector3(10.8, 1.5, 27.0), "treff", ["treff"]],
+	"kantine": ["raum_kantine", "kantine", Vector3(5, 0, -18.5), Vector3(16.4, 3.4, -10), Vector3(9.8, 1.5, -14.2), "kantine", ["kantine"]],
+	"wc": ["raum_wc", "wc", Vector3(9.6, 0, -9.8), Vector3(16.4, 2.9, -6.2), Vector3(12.2, 1.5, -7.6), "wc", ["wc"]],
+	"chef2": ["raum_chef", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef2", ["chef2"]],
+	"deko2": ["raum_deko", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef2", ["chef2", "gang_sued"]],
+}
+## Raumname für Dinge und Figuren zu den Zimmern des Grundrisses
+const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang"}
 
 var anker: Dictionary
+var lagen: Dictionary               ## Orte im Flügel aus fluegel.json: [x, y, z, Gier, Breite]
 var stadt: Texture2D
+var raeume := {}                    ## Modellname -> Node3D
+var sichtbar := {}
 static var _karten := {}
+var _stoffe := {}                   ## Schaltername -> Materialien
+var _schalter := {}
+var _lichtwerte := {}
 var _spiegel: Node3D
+var _spiegel_stufe := 1
 var _boden: ShaderMaterial
+var _tueren: Array[Array] = []
+var _aus_seit := {}
+var _auge := Vector2.INF
 
 
 func _ready() -> void:
 	anker = JSON.parse_string(FileAccess.get_file_as_string("res://assets/anker.json"))
+	lagen = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fluegel.json"))
+	_lichtwerte = JSON.parse_string(FileAccess.get_file_as_string("res://assets/raumlicht.json"))
+	Grundriss.laden()
 	stadt = load("res://assets/stadt.jpg")
 	_himmel()
-	var buero: Node3D = (load("res://assets/buero.glb") as PackedScene).instantiate()
-	buero.name = "Buero"
-	_einrichten(buero, false)
-	add_child(buero)
-	# Zweite, nach unten gespiegelte Kopie: ergibt die Spiegelung im polierten Boden
-	_spiegel = buero.duplicate()
+	for m: String in MODELLE:
+		var n: Node3D = (load("res://assets/%s.glb" % MODELLE[m][0]) as PackedScene).instantiate()
+		n.name = m
+		n.transform = lage_von(m)
+		_einrichten(n, m, false)
+		add_child(n)
+		raeume[m] = n
+	# Zweite, nach unten gespiegelte Kopie: ergibt die Spiegelung im polierten Boden des Chefbüros
+	_spiegel = Node3D.new()
 	_spiegel.name = "Spiegelung"
 	_spiegel.scale = Vector3(1, -1, 1)
-	_einrichten(_spiegel, true)
+	for m in ["chef", "lobby", "deko"]:
+		var k: Node3D = raeume[m].duplicate()
+		k.visible = true
+		_einrichten(k, m, true)
+		_spiegel.add_child(k)
 	add_child(_spiegel)
+	_fassade()
+	_aufzugtueren()
+	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2"]:
+		var w: Array = (Einst.hole("licht_raeume") as Dictionary).get(s, [1.0, 1.0])
+		licht(s, w[0], w[1], false)
 
 
-## 2: ganzer Raum spiegelt sich, 1: ohne Pflanzen, 0: nur Näherung aus dem Spiegelbild
-func spiegelung(stufe: int) -> void:
-	_spiegel.visible = stufe > 0
-	for p in _spiegel.find_children("pflanze", "MeshInstance3D", true, false):
-		p.visible = stufe > 1
-	_boden.set_shader_parameter("planar", 1.0 if stufe > 0 else 0.0)
+## Lage eines Modells; der Teamraum steht zweimal, das Chefbüro auch
+static func lage_von(m: String) -> Transform3D:
+	match m:
+		"team_ost":
+			return Transform3D(Basis(Vector3.UP, PI), OST)
+		"chef2", "deko2":
+			return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(3.2, 0, 36))
+	return Transform3D()
+
+
+## Ort aus dem Flügel als Lage, auf Wunsch im gedrehten Zwilling des Raums
+func lage(name_: String, modell := "") -> Transform3D:
+	var a: Array = lagen[name_]
+	var t := Transform3D(Basis(Vector3.UP, a[3]), Vector3(a[0], a[1], a[2]))
+	return lage_von(modell) * t if modell else t
+
+
+## Alle Orte samt denen im Zwilling des Teamraums und im zweiten Chefbüro, als [x, y, z, Gier, Breite]
+func alle_lagen() -> Dictionary:
+	var d := {}
+	for n: String in lagen:
+		var a: Array = lagen[n]
+		var team: bool = n in ["schalter_team", "tv_team"] or n.begins_with("platz") and n != "platz_leiter" or n.begins_with("team_pc")
+		d["schalter_team_west" if n == "schalter_team" else n] = a
+		for z: Array in [["team_ost", "_ost", team], ["chef2", "2", n in ["schalter_chef", "flipper"]]]:
+			if z[2]:
+				var t := lage(n, z[0])
+				d[n + z[1]] = [t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y] + a.slice(4)
+	return d
 
 
 func ort(name_: String) -> Vector3:
@@ -47,6 +122,89 @@ func ort(name_: String) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
 
+## 2: ganzer Raum spiegelt sich, 1: ohne Pflanzen, 0: nur Näherung aus dem Spiegelbild
+func spiegelung(stufe: int) -> void:
+	_spiegel_stufe = stufe
+	for p in _spiegel.find_children("pflanze*", "MeshInstance3D", true, false):
+		p.visible = stufe > 1
+	_spiegel_an()
+
+
+func _spiegel_an() -> void:
+	var an: bool = _spiegel_stufe > 0 and (sichtbar.is_empty() or sichtbar.has("chef"))
+	_spiegel.visible = an
+	_boden.set_shader_parameter("planar", 1.0 if an else 0.0)
+
+
+# ------------------------------------------------------------------ Licht
+## Stellt Lampen und Lichtlinien eines Raums, 0 bis 1
+func licht(raum: String, lampen: float, linien: float, merken := true) -> void:
+	_schalter[raum] = Vector2(lampen, linien)
+	for m: ShaderMaterial in _stoffe.get(raum, []):
+		m.set_shader_parameter("schalter", Vector2(lampen, linien))
+	if merken:
+		var d: Dictionary = (Einst.hole("licht_raeume") as Dictionary).duplicate()
+		d[raum] = [lampen, linien]
+		Einst.setze("licht_raeume", d)
+	licht_geaendert.emit(raum)
+
+
+func schalter(raum: String) -> Vector2:
+	return _schalter.get(raum, Vector2.ONE)
+
+
+## Mittlere Helligkeit eines Raums für bewegliche Dinge: [Lampen, Akzent, Stadt] als Vector3
+func raumlicht(raum: String) -> Array:
+	var k: Dictionary = _lichtwerte.get({"team_west": "team", "team_ost": "team", "chef2": "chef"}.get(raum, raum), _lichtwerte.chef)
+	var s := schalter(raum)
+	var v := func(n: String) -> Vector3: return Vector3(k[n][0], k[n][1], k[n][2])
+	return [v.call("a") * s.x, v.call("b") * s.y, v.call("c")]
+
+
+# ------------------------------------------------------------------ Sicht
+func _process(_dt: float) -> void:
+	var k := get_viewport().get_camera_3d()
+	if k == null:
+		return
+	var hier := Vector2(k.global_position.x, k.global_position.z)
+	if hier.distance_squared_to(_auge) > 0.02 or Engine.get_process_frames() % 12 == 0:
+		_auge = hier
+		sicht(hier)
+
+
+## Zeigt nur, was vom Standort aus zu sehen sein kann. Ausgeblendet wird mit etwas Verzögerung.
+func sicht(auge: Vector2) -> void:
+	var neu := Grundriss.sichtbare(auge)
+	var jetzt := Time.get_ticks_msec()
+	for z: String in neu:
+		_aus_seit[z] = jetzt
+	for z: String in sichtbar:
+		if not neu.has(z) and jetzt - int(_aus_seit.get(z, 0)) < 600:
+			neu[z] = true
+	if neu.size() == sichtbar.size() and neu.has_all(sichtbar.keys()):
+		return
+	sichtbar = neu
+	for m: String in raeume:
+		raeume[m].visible = (MODELLE[m][6] as Array).any(func(z: String) -> bool: return neu.has(z))
+	_spiegel_an()
+	sicht_geaendert.emit(neu)
+
+
+## Ist dieser Raum (Name für Dinge und Figuren) zu sehen?
+func zeigt(raum: String) -> bool:
+	if sichtbar.is_empty():
+		return true
+	if raum == "gang":
+		return ["lobby", "gang_sued", "gang_nord", "aufzug0", "aufzug1"].any(func(z: String) -> bool: return sichtbar.has(z))
+	return sichtbar.has(raum)
+
+
+static func raum_bei(p: Vector3) -> String:
+	var z := Grundriss.zimmer(Vector2(p.x, p.z))
+	return RAUM_VON.get(z, z if z else "gang")
+
+
+# ------------------------------------------------------------------ Himmel und Außenwand
 func _himmel() -> void:
 	var himmel := ShaderMaterial.new()
 	himmel.shader = load("res://shader/himmel.gdshader")
@@ -68,58 +226,126 @@ func _himmel() -> void:
 	add_child(w)
 
 
+## Das eigene Hochhaus von außen, zu sehen durch die Fenster der anderen Flügel. Von innen unsichtbar.
+func _fassade() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: Array in [[Vector2(-5.1, 4.12), Vector2(5, 4.12)], [Vector2(5, -4.12), Vector2(-5.1, -4.12)], [Vector2(4.88, -18.6), Vector2(4.88, -4.1)], [Vector2(-2.05, 30.62), Vector2(-0.8, 30.62)]]:
+		var a: Vector2 = q[0]
+		var b: Vector2 = q[1]
+		var n := Vector3(-(b - a).y, 0, (b - a).x).normalized()
+		var l := a.distance_to(b)
+		var e := [Vector3(a.x, -16.1, a.y), Vector3(b.x, -16.1, b.y), Vector3(b.x, 11.2, b.y), Vector3(a.x, 11.2, a.y)]
+		var u := [Vector2(0, 0), Vector2(l, 0), Vector2(l, 27.3), Vector2(0, 27.3)]
+		for i in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.set_uv(u[i])
+			st.add_vertex(e[i])
+	var m := MeshInstance3D.new()
+	m.name = "Fassade"
+	m.mesh = st.commit()
+	var s := ShaderMaterial.new()
+	s.shader = load("res://shader/fassade.gdshader")
+	s.set_shader_parameter("stadt", stadt)
+	m.material_override = s
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+
+
+# ------------------------------------------------------------------ Aufzüge
+func _aufzugtueren() -> void:
+	for i in 2:
+		var paar := []
+		for s in 2:
+			var m := MeshInstance3D.new()
+			var q := BoxMesh.new()
+			q.size = Vector3(0.03, 2.24, 0.60)
+			m.mesh = q
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var stoff := Studio._stoff("stahl", Color(0.30, 0.30, 0.32), 0.34, 0.9)
+			m.material_override = stoff
+			(_stoffe.get_or_add("gang", []) as Array).append(stoff)
+			raeume.gang.add_child(m)
+			var t := lage("aufzugtuer%d" % i)
+			m.set_meta("zu", t.origin + Vector3(0, 0, -0.29 + s * 0.58))
+			m.set_meta("auf", t.origin + Vector3(0, 0, -0.29 + s * 0.58 + (s * 2 - 1) * 0.55))
+			m.position = m.get_meta("zu")
+			paar.append(m)
+		_tueren.append(paar)
+
+
+func aufzug(i: int, offen: bool) -> void:
+	for m: MeshInstance3D in _tueren[i]:
+		m.create_tween().set_trans(Tween.TRANS_SINE).tween_property(m, "position", m.get_meta("auf" if offen else "zu"), 0.9)
+
+
+# ------------------------------------------------------------------ Materialien
 static func karte(name_: String) -> Texture2D:
 	if not _karten.has(name_):
 		_karten[name_] = ImageTexture.create_from_image(load("res://assets/%s.res" % name_) as Image)
 	return _karten[name_]
 
 
-func _material(gruppe: String, art: String, gespiegelt: bool) -> Material:
+func _material(modell: String, gruppe: String, art: String, gespiegelt: bool) -> Material:
+	var i: Array = MODELLE[modell]
+	var licht_: String = i[1]
+	var teil: String = {"warm": "licht_warm", "akz": "licht_akzent", "glas": "glas", "pfl": "pflanze"}.get(gruppe.get_slice("_", 0), gruppe) if "_" in gruppe and not gruppe.begins_with("licht") else gruppe
 	var m := ShaderMaterial.new()
-	match gruppe:
+	var spiegel := "spiegel_%s_" % licht_ if licht_ else "spiegel_"
+	var zurueck := lage_von(modell).affine_inverse()
+	match teil:
 		"boden":
 			m.shader = load("res://shader/boden.gdshader")
-			m.set_shader_parameter("licht_a", karte("licht_boden_a"))
-			m.set_shader_parameter("licht_b", karte("licht_boden_b"))
+			for k in ["a", "b", "c"]:
+				m.set_shader_parameter("licht_" + k, karte("licht_boden_" + k))
 			m.set_shader_parameter("struktur", load("res://assets/struktur_boden.png"))
-			m.set_shader_parameter("spiegel_a", karte("spiegel_a"))
-			m.set_shader_parameter("spiegel_b", karte("spiegel_b"))
 			m.render_priority = -10
-			_boden = m
+			if modell == "chef":
+				_boden = m
+			else:
+				m.set_shader_parameter("planar", 0.0)
 		"pflanze":
 			m.shader = load("res://shader/pflanze.gdshader")
 		"licht_warm", "licht_akzent":
 			m.shader = load("res://shader/leuchte.gdshader")
-			m.set_shader_parameter("art", 2.0 if art == "kern" else 1.0 if gruppe == "licht_akzent" else 0.0)
+			m.set_shader_parameter("art", 2.0 if art == "kern" else 1.0 if teil == "licht_akzent" else 0.0)
 		"glas":
 			if gespiegelt:
 				if art != "glas_aussen":
 					return null
 				m.shader = load("res://shader/glas_spiegelung.gdshader")
 				m.set_shader_parameter("stadt", stadt)
-			else:
-				m.shader = load("res://shader/glas.gdshader")
-				m.set_shader_parameter("spiegel_a", karte("spiegel_a"))
-				m.set_shader_parameter("spiegel_b", karte("spiegel_b"))
-				m.set_shader_parameter("glanz", 0.06 if art == "glas_aussen" else 0.045)
+				return m
+			m.shader = load("res://shader/glas.gdshader")
+			m.set_shader_parameter("glanz", 0.06 if art == "glas_aussen" else 0.045)
 		_:
 			var w: Array = RAUHEIT.get(art, RAUHEIT["matt"])
-			m.shader = load("res://shader/raum.gdshader")
-			m.set_shader_parameter("licht_a", karte("licht_%s_a" % gruppe))
-			m.set_shader_parameter("licht_b", karte("licht_%s_b" % gruppe))
-			m.set_shader_parameter("spiegel_a", karte("spiegel_a"))
-			m.set_shader_parameter("spiegel_b", karte("spiegel_b"))
+			m.shader = load("res://shader/%s.gdshader" % ("bild" if art == "bild" else "raum"))
+			var l := licht_ if licht_ else gruppe.trim_prefix("r_")
+			for k in ["a", "b", "c"]:
+				m.set_shader_parameter("licht_" + k, karte("licht_%s_%s" % [l, k]))
+			if art == "bild":
+				m.set_shader_parameter("bilder", load("res://assets/bilder.png"))
 			m.set_shader_parameter("rauheit", w[0])
 			m.set_shader_parameter("metall", w[1])
 			m.set_shader_parameter("glanz", w[2])
 			m.set_shader_parameter("struktur", load("res://assets/struktur_%s.png" % w[3]))
 			m.set_shader_parameter("struktur_kraft", w[4])
 			m.set_shader_parameter("struktur_mass", w[5])
+			m.set_shader_parameter("fugen", w[6] if w.size() > 6 else 0.0)
 			m.set_shader_parameter("gespiegelt", 1.0 if gespiegelt else 0.0)
+	if teil not in ["pflanze", "licht_warm", "licht_akzent"]:
+		m.set_shader_parameter("spiegel_a", karte(spiegel + "a"))
+		m.set_shader_parameter("spiegel_b", karte(spiegel + "b"))
+		m.set_shader_parameter("nach_lokal", Projection(zurueck))
+		m.set_shader_parameter("kasten_min", i[2])
+		m.set_shader_parameter("kasten_max", i[3])
+		m.set_shader_parameter("kasten_ort", i[4])
+	(_stoffe.get_or_add(i[5], []) as Array).append(m)
 	return m
 
 
-func _einrichten(wurzel: Node, gespiegelt: bool) -> void:
+func _einrichten(wurzel: Node, modell: String, gespiegelt: bool) -> void:
 	for k: MeshInstance3D in wurzel.find_children("*", "MeshInstance3D", true, false):
 		var gruppe := String(k.name)
 		if gespiegelt and gruppe == "boden":
@@ -129,12 +355,8 @@ func _einrichten(wurzel: Node, gespiegelt: bool) -> void:
 		k.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		for i in k.mesh.get_surface_count():
 			var alt := k.mesh.surface_get_material(i)
-			var art := alt.resource_name if alt else ""
-			var neu := _material(gruppe, art, gespiegelt)
-			if neu == null:
-				k.set_surface_override_material(i, _unsichtbar())
-			else:
-				k.set_surface_override_material(i, neu)
+			var neu := _material(modell, gruppe, alt.resource_name if alt else "", gespiegelt)
+			k.set_surface_override_material(i, neu if neu else _unsichtbar())
 
 
 func _unsichtbar() -> Material:
