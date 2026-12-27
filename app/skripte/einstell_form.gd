@@ -59,6 +59,7 @@ func _ready() -> void:
 	_aufgabe.custom_minimum_size.y = _s * 5.2
 	_aufgabe.add_theme_font_size_override("font_size", _s)
 	add_child(_aufgabe)
+	TeamUI.fertig_schliesst(_aufgabe)
 	var u := UI.zeile(14)
 	add_child(u)
 	_name = LineEdit.new()

@@ -281,13 +281,14 @@ func entlassen_(id: String) -> void:
 
 ## Wer im Projekt gearbeitet hat, bleibt im Archiv stehen
 func _ins_projekt(m: Mitarbeiter) -> void:
-	if projekt.is_empty():
+	var p := projekt_von(m)
+	if p.is_empty():
 		return
-	var l: Array = projekt.get("leute", []).filter(func(x: Dictionary) -> bool: return x.get("id") != m.id)
+	var l: Array = p.get("leute", []).filter(func(x: Dictionary) -> bool: return x.get("id") != m.id)
 	l.append({"id": m.id, "name": m.name, "rolle": m.rolle, "programm": m.programm, "modell": m.modell, "farbe": m.farbe.to_html(false), "tokens": m.tokens_ein + m.tokens_aus, "kosten": m.kosten, "preis_bekannt": m.preis_bekannt,
 		"aufgaben": m.erledigt.map(func(e: Dictionary) -> String: return e.text), "ergebnis": m.ergebnis.left(3000)})
-	projekt["leute"] = l
-	Projekt.sichern(projekt)
+	p["leute"] = l
+	Projekt.sichern(p)
 
 
 # ------------------------------------------------------------------ Aufträge
@@ -303,6 +304,10 @@ func auftrag(id: String, text: String) -> bool:
 	if m.beschaeftigt() or m.zustand == "pause":
 		anweisen(id, text)
 		return false
+	if m.projekt != projekt.get("id", ""):          # anderes Projekt: neue Maschine, neues Gespräch
+		if m.projekt:
+			_werke[id].vergessen()
+		m.projekt = projekt.get("id", "")
 	m.aufgabe = text
 	m.schritte = 0
 	m.fortschritt = -1.0
@@ -703,8 +708,6 @@ func projekt_neu(name_: String) -> void:
 	for m in leute:
 		_ins_projekt(m)
 	projekt = Projekt.neu(name_ if name_.strip_edges() else "Neues Projekt")
-	for m in leute:
-		m.cloud.erase("mitgegeben")
 	_schmutzig = true
 	projekt_geaendert.emit()
 
@@ -739,20 +742,28 @@ func projekt_repo(repo: String) -> bool:
 	return true
 
 
+## Wer noch an einem älteren Projekt sitzt, legt seine Ergebnisse auch dort ab
+func projekt_von(m: Mitarbeiter) -> Dictionary:
+	if m.projekt.is_empty() or m.projekt == projekt.get("id", ""):
+		return projekt
+	var p := Projekt.finden(m.projekt)
+	return p if p else projekt
+
+
 # ------------------------------------------------------------------ Dateien und Bilder aus der Cloud
 func datei(m: Mitarbeiter, name_: String, inhalt: PackedByteArray) -> void:
 	name_ = name_.get_file()
-	var r := Projekt.schreiben(projekt, m.name + "/" + name_, inhalt)
+	var r := Projekt.schreiben(projekt_von(m), m.name + "/" + name_, inhalt)
 	m.notiere("fehler" if r.begins_with("Fehler") else "info", r if r.begins_with("Fehler") else "Abgelegt: " + name_)
 	if Projekt.bildart(inhalt):
 		bild(m, inhalt, name_)
 	elif name_.get_extension().to_lower() == "svg":
-		bild_da(m, Projekt.svg_bild(projekt, inhalt.get_string_from_utf8(), name_))
+		bild_da(m, Projekt.svg_bild(projekt_von(m), inhalt.get_string_from_utf8(), name_))
 	melde(m)
 
 
 func bild(m: Mitarbeiter, inhalt: PackedByteArray, name_: String) -> void:
-	bild_da(m, Projekt.bild_sichern(projekt, inhalt, name_))
+	bild_da(m, Projekt.bild_sichern(projekt_von(m), inhalt, name_))
 
 
 func bild_da(m: Mitarbeiter, pfad: String) -> void:
@@ -786,7 +797,7 @@ func verbuchen(m: Mitarbeiter, ein: int, aus: int, usd: float, bekannt: bool) ->
 		projekt["tokens"] = maxi(0, int(projekt.get("tokens", 0)) + ein + aus)
 	if ziel_stand == "laeuft":
 		ziel_kosten += usd
-		if ziel_kosten >= budget_ziel() and not (leiter and leiter.frage.get("art", "") == "budget_ziel"):
+		if ziel_kosten >= budget_ziel():
 			_ziel_budget_voll()
 
 
@@ -827,7 +838,8 @@ func _ziel_voll(m: Mitarbeiter) -> bool:
 
 func _ziel_budget_voll() -> void:
 	var wer: Mitarbeiter = leiter if leiter else leute[0] if leute else null
-	if wer == null or alle().any(func(x: Mitarbeiter) -> bool: return x.frage.get("art", "") == "budget_ziel"):
+	var schon := func(f: Dictionary) -> bool: return f.get("art", "") == "budget_ziel"
+	if wer == null or alle().any(func(x: Mitarbeiter) -> bool: return schon.call(x.frage) or x.weitere_fragen.any(schon)):
 		return
 	for x in alle():
 		if x.beschaeftigt():

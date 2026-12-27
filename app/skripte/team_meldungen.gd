@@ -19,7 +19,16 @@ func _ready() -> void:
 	Team.frage_verschoben.connect(func(m: Mitarbeiter) -> void: _weg(m, true))
 	Team.entlassen.connect(func(m: Mitarbeiter) -> void: _weg(m))
 	Team.mitteilung.connect(func(m: Mitarbeiter, t: String) -> void: os.hinweis("%s, %s" % [m.name, m.rolle], t, "Ansehen", func() -> void: os.oeffnen("ueberwachung", m.id), 12.0))
+	os.app_gewechselt.connect(func(_id: String) -> void: _zeigen())
 	_ordnen.call_deferred()
+
+
+## In der Überwachung stehen die Fragen schon auf den Karten
+func _zeigen() -> void:
+	var an: bool = not (os.offen and os.offen.info.id == "ueberwachung")
+	for k: Variant in _karten.values() + [_mehr]:
+		if is_instance_valid(k):
+			k.visible = an
 
 
 func _weg(m: Mitarbeiter, nur_weg := false) -> void:
@@ -43,11 +52,12 @@ func _ordnen() -> void:
 	if rest > 0 and _karten.size() >= HOECHSTENS:
 		_mehr = UI.knopf("%d weitere Fragen ansehen" % rest if rest > 1 else "Eine weitere Frage ansehen", func() -> void: os.oeffnen("ueberwachung"), false, 24)
 		os._hinweise.add_child(_mehr)
+	_zeigen()
 
 
 func _karte(m: Mitarbeiter) -> Control:
 	var k := UI.karte(24, Color(0.13, 0.14, 0.18, 0.985), 30)
-	k.add_theme_stylebox_override("panel", UI.box(Color(0.135, 0.14, 0.175, 0.99), 30, 24, Color(1.0, 0.76, 0.25, 0.85)))
+	k.add_theme_stylebox_override("panel", UI.box(Color(0.135, 0.14, 0.175), 30, 24, Color(1.0, 0.76, 0.25, 0.85)))
 	k.custom_minimum_size = Vector2(580, 0)
 	var v := UI.spalte(12)
 	k.add_child(v)

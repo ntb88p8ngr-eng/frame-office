@@ -41,7 +41,7 @@ func aufbauen() -> void:
 	v.add_child(h)
 	var k := UI.karte(34, UI.KARTE, 36)
 	k.size_flags_horizontal = SIZE_EXPAND_FILL
-	k.size_flags_stretch_ratio = 1.55
+	k.size_flags_stretch_ratio = 1.25
 	h.add_child(k)
 	var kv := UI.spalte(20)
 	k.add_child(kv)
@@ -59,7 +59,7 @@ func aufbauen() -> void:
 	v2.add_child(_sagtkopf)
 	_sagt = TeamUI.absatz("", 28, 480, UI.TEXT, 4)
 	v2.add_child(_sagt)
-	var k3 := UI.karte(30, UI.KARTE, 36)
+	var k3 := UI.karte(26, UI.KARTE, 36)
 	k3.size_flags_vertical = SIZE_EXPAND_FILL
 	r.add_child(k3)
 	_fragen = UI.spalte(14)
@@ -122,7 +122,7 @@ func _auffrischen() -> void:
 			z.add_child(TeamUI.gesicht(x.farbe, x.name, 44))
 			z.add_child(TeamUI.einzeiler("%s fragt" % x.name, 26, 640, Color(1.0, 0.82, 0.42)))
 			_fragen.add_child(z)
-			_fragen.add_child(FrageFeld.new(x, 26))
+			_fragen.add_child(FrageFeld.new(x, 24))
 	if _anders("geld", [Team.ziel_kosten, Team.budget_ziel(), Team.ziel_stand]):
 		UI.leeren(_geld)
 		if Team.ziel:

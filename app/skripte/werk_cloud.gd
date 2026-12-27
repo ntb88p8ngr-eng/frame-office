@@ -104,10 +104,10 @@ func _anlegen() -> bool:
 		if a.has("fehler"):
 			return _kein(a.fehler)
 		var grenze := Team.spielraum(m)
-		var d := {"agent": a.id, "environment_id": u.id, "title": "%s: %s" % [m.name, m.aufgabe.left(80)], "metadata": {"projekt": String(Team.projekt.get("id", "")).left(100)}, "budget": Cloud.betrag(grenze)}
+		var d := {"agent": a.id, "environment_id": u.id, "title": "%s: %s" % [m.name, m.aufgabe.left(80)], "metadata": {"projekt": String(Team.projekt_von(m).get("id", "")).left(100)}, "budget": Cloud.betrag(grenze)}
 		var quellen := []
-		if Projekt.repo_name(String(Team.projekt.get("repo", ""))):
-			var r := {"type": "github_repository", "url": "https://github.com/" + String(Team.projekt.repo), "mount_path": "/workspace/repo"}
+		if Projekt.repo_name(String(Team.projekt_von(m).get("repo", ""))):
+			var r := {"type": "github_repository", "url": "https://github.com/" + String(Team.projekt_von(m).repo), "mount_path": "/workspace/repo"}
 			if Ki.github_token():
 				r["authorization_token"] = Ki.github_token()
 			quellen.append(r)
@@ -147,6 +147,13 @@ func _kein(e: Dictionary) -> bool:
 	return false
 
 
+func vergessen() -> void:
+	var s := sitzung()
+	_vergessen()
+	if s:
+		Cloud.posten("/sessions/%s/archive" % s, {})
+
+
 func _vergessen() -> void:
 	m.cloud = {"dateien": _c("dateien", [])}
 	_gesehen.clear()
@@ -168,7 +175,7 @@ func _quellen() -> Array:
 	var l := []
 	var da: Dictionary = _c("mitgegeben", {})
 	var summe := 0
-	for f in Projekt.dateien(Team.projekt):
+	for f in Projekt.dateien(Team.projekt_von(m)):
 		if String(f.rel).begins_with(m.name + "/") or da.get(f.rel, 0) == f.zeit or l.size() >= MAX_MITGEBEN or summe + f.gross > 40000000:
 			continue
 		var s := "%s@%d" % [f.pfad, f.zeit]
@@ -185,7 +192,7 @@ func _quellen() -> Array:
 
 
 func _mitgeben() -> void:
-	if Team.projekt.get("repo", ""):
+	if Team.projekt_von(m).get("repo", ""):
 		return
 	for q: Dictionary in await _quellen():
 		await Cloud.posten("/sessions/%s/resources" % sitzung(), q)
@@ -194,6 +201,10 @@ func _mitgeben() -> void:
 func unterbrechen() -> void:
 	_halt = true
 	_nr += 1
+	# Ein Stopp schließt offene Aufrufe. Eine Antwort auf die Frage geht danach als normale Nachricht hin.
+	m.frage.erase("werkzeug")
+	m.cloud["offen"] = {}
+	_in_arbeit.clear()
 	if not laeuft or sitzung().is_empty():
 		laeuft = false
 		return
@@ -274,6 +285,11 @@ func _horchen() -> void:
 			_strom.abbrechen()
 			laeuft = false
 			Team.werk_fehler(m, "Die Sitzung in der Cloud gibt es nicht mehr. Gib den Auftrag nochmal, dann richte ich einen neuen Rechner ein.")
+			break
+		if alt.code in [401, 403]:
+			_strom.abbrechen()
+			laeuft = false
+			Team.werk_fehler(m, Ki.fehlertext("anthropic", {"code": alt.code, "text": ""}))
 			break
 		for x: Dictionary in alt.liste:
 			_verarbeiten(x)
@@ -467,9 +483,12 @@ func _schritt(n: String, a: Dictionary) -> void:
 	elif n == "web_fetch":
 		was = was.trim_prefix("https://").trim_prefix("http://").get_slice("/", 0)
 	was = was.strip_edges().replace("\n", " ")
-	m.zustand = "arbeitet"
-	m.taetigkeit = (String(SCHRITTE.get(n, n + " %s")) % was).left(110)
-	m.notiere("schritt", m.taetigkeit)
+	if laeuft and m.zustand != "frage":      # nach einem Stopp kommen noch letzte Ereignisse an
+		m.zustand = "arbeitet"
+	var t := (String(SCHRITTE.get(n, n + " %s")) % was).left(110)
+	if laeuft:
+		m.taetigkeit = t
+	m.notiere("schritt", t)
 	if "/mnt/session/outputs" in JSON.stringify(a):
 		_dateien_bald()
 
@@ -495,7 +514,7 @@ func _bild_holen(id: String) -> void:
 
 
 func _werkzeug(nr: String) -> void:
-	if _in_arbeit.has(nr):
+	if _in_arbeit.has(nr) or not laeuft:
 		return
 	_in_arbeit[nr] = true
 	var w: Dictionary = (_c("offen", {}) as Dictionary).get(nr, {})

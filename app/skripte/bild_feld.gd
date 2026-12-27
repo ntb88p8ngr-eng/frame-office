@@ -29,7 +29,8 @@ func zeige(p: String) -> void:
 		return
 	hole(p, breite, func(t: Texture2D) -> void:
 		if is_instance_valid(self) and pfad == p:
-			texture = t)
+			texture = t
+			TeamUI.neu_zeichnen(self))
 
 
 static func hole(p: String, b: int, dann: Callable) -> void:

@@ -18,6 +18,7 @@ var stimme := "alloy"
 var von := "chef"                  ## wer ihn eingestellt hat: "chef" oder "leiter"
 var zustand := "kommt"
 var aufgabe := ""                  ## was zu tun ist, in den Worten des Auftrags
+var projekt := ""                  ## Kennung des Projekts, zu dem die Aufgabe gehört
 var prompt := ""                   ## zuletzt gesendeter Text
 var taetigkeit := ""               ## eine Zeile: was gerade passiert
 var live := ""                     ## Text, der gerade entsteht
@@ -87,7 +88,7 @@ func stand_text() -> String:
 	return t
 
 
-const FELDER := ["id", "name", "rolle", "anbieter", "modell", "programm", "platz", "stimme", "von", "zustand", "aufgabe", "prompt", "taetigkeit", "ergebnis", "fortschritt", "hinweis",
+const FELDER := ["id", "name", "rolle", "anbieter", "modell", "programm", "platz", "stimme", "von", "zustand", "aufgabe", "prompt", "projekt", "taetigkeit", "ergebnis", "fortschritt", "hinweis",
 	"protokoll", "bilder", "frage", "weitere_fragen", "tokens_ein", "tokens_aus", "kosten", "preis_bekannt", "seit", "schritte", "warteschlange", "erledigt", "pause_grund", "cloud"]
 
 

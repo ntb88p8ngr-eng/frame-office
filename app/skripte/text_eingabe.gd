@@ -17,6 +17,7 @@ func _init(platzhalter: String, schrift: int, tun: Callable, knopf := "Abschicke
 	feld.custom_minimum_size.y = hoehe
 	feld.add_theme_font_size_override("font_size", schrift)
 	add_child(feld)
+	TeamUI.fertig_schliesst(feld)
 	var z := UI.zeile(14)
 	z.alignment = BoxContainer.ALIGNMENT_END
 	add_child(z)

@@ -85,6 +85,8 @@ func _knopfbox(an: bool) -> StyleBoxFlat:
 
 
 func _auffrischen() -> void:
+	var n := Team.fragende().size()
+	_knoepfe.uebersicht.text = "Übersicht" if n == 0 else "Übersicht  ·  1 Frage" if n == 1 else "Übersicht  ·  %d Fragen" % n
 	match _reiter:
 		"uebersicht": _karten_abgleichen()
 		"ziel": _ziel_malen()
@@ -156,7 +158,7 @@ class Karte extends PanelContainer:
 		m = m_
 		app = app_
 		add_theme_stylebox_override("panel", UI.box(UI.KARTE, 30, 24))
-		custom_minimum_size = Vector2(577, 0)
+		custom_minimum_size = Vector2(540, 0)
 		size_flags_horizontal = SIZE_EXPAND_FILL
 		size_flags_vertical = SIZE_FILL
 		mouse_filter = MOUSE_FILTER_PASS
@@ -194,13 +196,13 @@ class Karte extends PanelContainer:
 			_oben.add_child(UI.dehnen(TeamUI.kopf(m, 30)))
 			_oben.add_child(TeamUI.zustand(m, 21))
 			UI.leeren(_unten)
-			_unten.add_child(UI.knopf("Auftrag", func() -> void: app._auftrag(m), m.zustand == "bereit", 23))
+			_unten.add_child(UI.knopf("Auftrag", func() -> void: app._auftrag(m), m.zustand == "bereit", 21))
 			if m.zustand in ["pause", "fehler"]:
-				_unten.add_child(UI.knopf("Weiter", func() -> void: Team.weiter(m.id), true, 23))
+				_unten.add_child(UI.knopf("Weiter", func() -> void: Team.weiter(m.id), true, 21))
 			elif m.beschaeftigt():
-				_unten.add_child(UI.knopf("Pause", func() -> void: Team.pause(m.id), false, 23))
-			_unten.add_child(UI.knopf("Reden", func() -> void: app._reden(m), false, 23))
-			_unten.add_child(UI.knopf("Mehr", func() -> void: app._mehr(m), false, 23))
+				_unten.add_child(UI.knopf("Pause", func() -> void: Team.pause(m.id), false, 21))
+			_unten.add_child(UI.knopf("Reden", func() -> void: app._reden(m), false, 21))
+			_unten.add_child(UI.knopf("Mehr", func() -> void: app._mehr(m), false, 21))
 			UI.leeren(_balken)
 			_balken.visible = m.fortschritt >= 0
 			if m.fortschritt >= 0:
@@ -209,9 +211,9 @@ class Karte extends PanelContainer:
 				b.custom_minimum_size.y = 10
 				_balken.custom_minimum_size.y = 10
 				_balken.add_child(b)
-		_auf.text = m.aufgabe if m.aufgabe else "Keine Aufgabe"
+		_auf.text = m.aufgabe if m.aufgabe else "Noch kein Ziel" if m.ist_leiter() else "Keine Aufgabe"
 		_tut.text = m.taetigkeit + ("\nDanach: " + m.warteschlange[0] if m.warteschlange else "")
-		_bildrahmen.visible = not m.bilder.is_empty()
+		_bildrahmen.visible = not m.bilder.is_empty() and m.frage.is_empty()
 		_bild.zeige(m.bilder[-1] if m.bilder else "")
 		_werte.text = TeamUI.verbrauch(m) + ("  ·  %s dran" % TeamUI.dauer(m.dauer()) if m.beschaeftigt() else "")
 		var nr := "%s%s" % [m.frage.get("seit", ""), m.frage.get("text", "")]

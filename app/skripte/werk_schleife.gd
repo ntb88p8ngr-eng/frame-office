@@ -45,7 +45,7 @@ func _werkzeugliste() -> Array[Dictionary]:
 
 
 func _system() -> String:
-	return SYSTEM % [m.rolle, Team.rollentext(m.rolle), "GitHub-Repo, eigener Arbeitszweig" if Projekt.mit_github(Team.projekt) else "Projektordner"]
+	return SYSTEM % [m.rolle, Team.rollentext(m.rolle), "GitHub-Repo, eigener Arbeitszweig" if Projekt.mit_github(Team.projekt_von(m)) else "Projektordner"]
 
 
 func _datei() -> String:
@@ -120,8 +120,8 @@ func antwort(text: String, frage: Dictionary) -> String:
 	return ""
 
 
-func fortsetzen() -> void:
-	pass
+func vergessen() -> void:
+	g.verlauf = []
 
 
 func beenden() -> void:
@@ -171,7 +171,7 @@ func _schritt(n: String, a: Dictionary) -> void:
 
 ## Führt ein Werkzeug aus. Alles bleibt im Projekt, nichts davon startet ein Programm.
 func _ausfuehren(n: String, a: Dictionary) -> Variant:
-	var p := Team.projekt
+	var p := Team.projekt_von(m)
 	var pfad := String(a.get("pfad", ""))
 	match n:
 		"chef_fragen":

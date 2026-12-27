@@ -161,6 +161,25 @@ static func planzeile(s: Dictionary, groesse := 28, zeilen := 2) -> HBoxContaine
 	return z
 
 
+## Mehrzeilige Felder: „Fertig“ auf der Bildschirmtastatur schließt sie, statt eine neue Zeile zu beginnen
+static func fertig_schliesst(feld: TextEdit) -> void:
+	feld.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ENTER and e.has_meta("schirm"):
+			feld.accept_event()
+			for t in feld.get_viewport().find_children("*", "PanelContainer", true, false):
+				if t is Tastatur and t.is_visible_in_tree():
+					t.schliessen.emit())
+
+
+## Sagt dem Schirm, in dem k steckt, dass er sich neu zeichnen soll
+static func neu_zeichnen(k: Node) -> void:
+	while k:
+		if k is MitTastatur:
+			k.zeichnen.emit()
+			return
+		k = k.get_parent()
+
+
 ## Runder Mikrofonknopf: rot, solange er zuhört
 static func mikro_an(b: Button, an: bool) -> void:
 	var f := UI.ROT.darkened(0.08) if an else UI.AKZENT

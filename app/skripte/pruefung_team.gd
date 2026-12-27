@@ -83,6 +83,7 @@ func lauf(pruefung: Node) -> void:
 	await _cloudarbeit()
 	await _geld()
 	await _neustart()
+	await _zentrale()
 	await _andere()
 	await _leiter()
 	await _tafeln()
@@ -192,6 +193,13 @@ func _cloudarbeit() -> void:
 	_soll("Pause bleibt", m.zustand == "pause" and (await _geschickt(m)).any(func(e: Dictionary) -> bool: return e.type == "user.interrupt"), m.zustand)
 	Team.weiter(m.id)
 	_soll("Weiter macht fertig", await _bis(func() -> bool: return m.zustand == "bereit"), m.zustand)
+	Team.auftrag(m.id, "FRAGE und Pause")
+	await _bis(func() -> bool: return m.zustand == "frage")
+	Team.pause(m.id)
+	await p._warte(0.4)
+	_soll("Frage übersteht die Pause", m.zustand == "pause" and not m.frage.is_empty())
+	Team.antworten(m.id, "Rot")
+	_soll("Antwort weckt aus der Pause", await _bis(func() -> bool: return m.zustand == "bereit"), m.zustand)
 	v.queue_free()
 
 
@@ -245,7 +253,7 @@ func _neustart() -> void:
 	var kosten := m.kosten
 	_abschalten()
 	_soll("App ist zu", Team.leute.is_empty())
-	await p._warte(4.0)                  # in der Cloud wird inzwischen alles fertig
+	await p._warte(3.2)                  # in der Cloud wird inzwischen alles fertig
 	Team._laden()
 	var neu := Team.nach_name("Mira")
 	_soll("Nach dem Neustart ist alles da", neu != null and neu.platz == 0 and Team.projekt.name == "Prüf Spiel" and neu.farbe == m.farbe and neu.protokoll.size() > 5)
@@ -261,6 +269,44 @@ func _neustart() -> void:
 	await p._warte(0.5)
 	Team.antworten(neu.id, "Blau")
 	_soll("Antwort nach dem Neustart", await _bis(func() -> bool: return neu.zustand == "bereit") and neu.protokoll.any(func(e: Dictionary) -> bool: return "ich nehme: Blau" in e.text), neu.zustand)
+
+
+## Bedienung über die App Überwachung, dazu ein Projektwechsel mitten in der Arbeit
+func _zentrale() -> void:
+	var m := Team.nach_name("Mira")
+	Team.auftrag(m.id, "LANGSAM für die Zentrale")
+	p._os.oeffnen("ueberwachung")
+	await _bis(func() -> bool: return m.zustand == "arbeitet")
+	await p._warte(0.8)
+	var app: AppBasis = p._os.offen
+	_soll("Überwachung zeigt alle", app._karten.size() == Team.alle().size() and app._karten.has(m.id), app._karten.keys())
+	await p._klick(p._knopf(app._karten[m.id], "Pause"))
+	_soll("Pause aus der Zentrale", m.zustand == "pause", m.zustand)
+	await p._warte(0.6)
+	await p._klick(p._knopf(app._karten[m.id], "Weiter"))
+	await p._warte(0.3)
+	_soll("Weiter aus der Zentrale", m.beschaeftigt(), m.zustand)
+	Team.projekt_neu("Zweites Spiel")
+	var vorher := m.bilder.size()
+	_soll("Alte Arbeit landet im alten Projekt", await _bis(func() -> bool: return m.zustand == "bereit") and m.bilder.size() > vorher and "/pruef-spiel/" in m.bilder[-1] and Projekt.dateien(Team.projekt).is_empty(), m.bilder)
+	var alt: String = m.cloud.sitzung
+	Team.auftrag(m.id, "Etwas Neues")
+	_soll("Neues Projekt, neue Maschine", await _bis(func() -> bool: return m.zustand == "bereit") and m.cloud.sitzung != alt and "/zweites-spiel/" in m.bilder[-1], m.bilder)
+	Team.projekt_waehlen("pruef-spiel")
+	for r: String in ["ziel", "einstellen", "projekte", "grenzen"]:
+		await p._klick(app._knoepfe[r])
+		await p._warte(0.2)
+		_soll("Reiter " + r, app._reiter == r and app._inhalt.get_child_count() > 0)
+	app._wechseln("einstellen")
+	await p._warte(0.4)
+	var form: EinstellForm = app.find_children("*", "VBoxContainer", true, false).filter(func(x: Node) -> bool: return x is EinstellForm and not x.is_queued_for_deletion())[0]
+	form._name.text = "Nora"
+	await p._klick(p._knopf(form, "Einstellen"))
+	_soll("Einstellen in der Zentrale", Team.nach_name("Nora") != null and app._reiter == "uebersicht")
+	if Team.nach_name("Nora"):
+		Team.entlassen_(Team.nach_name("Nora").id)
+	p._os.nach_hause()
+	await p._warte(0.4)
 
 
 func _andere() -> void:

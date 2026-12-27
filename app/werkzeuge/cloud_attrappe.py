@@ -158,8 +158,8 @@ class Sitzung:
                 return self.ruhe("end_turn")
             self.text(f"Gut, ich nehme: {a}")
         if "LANGSAM" in kurz:
-            for i in range(8):
-                self.werkzeug("bash", {"command": f"python3 bauen.py schritt{i}"}, [{"type": "text", "text": f"Schritt {i} von 8 ist gebaut"}])
+            for i in range(6):
+                self.werkzeug("bash", {"command": f"python3 bauen.py schritt{i}"}, [{"type": "text", "text": f"Schritt {i + 1} von 6 ist gebaut"}])
                 for _ in range(10):
                     time.sleep(0.03)
                     if self.halt.is_set():

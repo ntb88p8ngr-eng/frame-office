@@ -8,7 +8,7 @@ signal zeichnen
 
 var flaeche: Control
 var eigene_tastatur := true        ## im Chef-OS aus, dort gibt es schon eine
-var ruhe := 1.0                    ## Bilder je Sekunde, wenn nichts passiert
+var ruhe := 0.2                    ## Bilder je Sekunde, wenn nichts passiert; Änderungen melden sich über "zeichnen"
 var _tastatur: Tastatur
 var _an := false
 var _zeiger := -99999
@@ -49,6 +49,14 @@ func aufbauen() -> void:
 ## Für Schirm.rate: ruhige Schirme kosten so fast nichts
 func bildrate() -> float:
 	return 60.0 if Time.get_ticks_msec() < _bewegt_bis else ruhe
+
+
+## Verbindet diesen Inhalt mit einem Schirm im Raum: Er zeichnet dann nur bei Änderungen und Eingaben
+func an_schirm(s: Schirm) -> void:
+	s.rate = bildrate
+	zeichnen.connect(func() -> void:
+		if s._im_blick():
+			s.zeichnen())
 
 
 func bewegt(ms := 500) -> void:

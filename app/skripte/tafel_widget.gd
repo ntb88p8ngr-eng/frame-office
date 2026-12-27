@@ -68,6 +68,7 @@ func _anders(daten: Variant) -> bool:
 		return false
 	_stand = s
 	UI.leeren(_inhalt)
+	TeamUI.neu_zeichnen(self)
 	return true
 
 

@@ -27,6 +27,11 @@ func fortsetzen() -> void:
 	pass
 
 
+## Neues Projekt: ohne Erinnerung an das alte anfangen
+func vergessen() -> void:
+	pass
+
+
 func beenden() -> void:
 	queue_free()
 
