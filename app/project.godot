@@ -21,6 +21,7 @@ general/text_to_speech=false
 Einst="*res://skripte/einst.gd"
 Fenster="*res://skripte/fenster.gd"
 Aktuell="*res://skripte/aktuell.gd"
+Ki="*res://skripte/ki.gd"
 
 [display]
 

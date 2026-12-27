@@ -9,6 +9,7 @@ const STANDARD := {
 	"monitor_groesse": 1.0, "monitor_abstand": 0.0, "wand_an": true, "spiegelung": true, "helligkeit": 1.0,
 	"drehschritt": 30.0, "tempo": 2.0, "lautstaerke": 0.8, "hintergrund": 0, "wetter_ort": {}, "auto_update": true,
 	"eingaben": true, "bildrate": 60, "zeichnung": 0, "rekord_schlange": 0,
+	"studio_anzahl": 3, "studio_zoll": 34.0, "studio_apps": ["", "", "", "", "", ""],
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
 }
 

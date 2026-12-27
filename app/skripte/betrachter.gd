@@ -21,7 +21,7 @@ func _ready() -> void:
 	s.set_anchors_preset(PRESET_FULL_RECT)
 	s.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(s)
-	_bild = UI.bildflaeche(Fenster.textur)
+	_bild = UI.bildflaeche(os.fenster.textur)
 	_bild.set_anchors_preset(PRESET_FULL_RECT)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shader/bgr.gdshader")
@@ -44,7 +44,7 @@ func _ready() -> void:
 		Einst.setze("eingaben", not Einst.hole("eingaben"))
 		_beschriften(), false, 24)
 	z.add_child(_eingabe)
-	z.add_child(UI.knopf("Trennen", func() -> void: Fenster.trennen("Stream getrennt. Er läuft in seinem Tab weiter."), false, 24))
+	z.add_child(UI.knopf("Trennen", func() -> void: os.fenster.trennen("Stream getrennt. Er läuft in seinem Tab weiter."), false, 24))
 	z.add_child(UI.knopf("Startseite", os.nach_hause, true, 24))
 	_beschriften()
 
@@ -66,19 +66,19 @@ func _process(dt: float) -> void:
 	_ruhe += dt
 	_leiste.modulate.a = move_toward(_leiste.modulate.a, 1.0 if _ruhe < 3.0 else 0.0, dt * 5)
 	_leiste.visible = _leiste.modulate.a > 0.01
-	var e := Fenster.eintrag
+	var e := os.fenster.eintrag
 	if e:
-		_info.text = "%s  ·  %d×%d  ·  %d Bilder/s" % [String(e.titel).left(18), Fenster.textur.get_width(), Fenster.textur.get_height(), roundi(Fenster.bilder_pro_s)]
+		_info.text = "%s  ·  %d×%d  ·  %d Bilder/s" % [String(e.titel).left(18), os.fenster.textur.get_width(), os.fenster.textur.get_height(), roundi(os.fenster.bilder_pro_s)]
 
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventKey:
-		Fenster.taste(e)
+		os.fenster.taste(e)
 		accept_event()
 		return
 	if not e is InputEventMouse:
 		return
-	var tex := Vector2(Fenster.textur.get_size())
+	var tex := Vector2(os.fenster.textur.get_size())
 	if tex.x < 1:
 		return
 	# oberer Rand holt die Leiste hervor
@@ -89,13 +89,13 @@ func _gui_input(e: InputEvent) -> void:
 	if not Rect2(0, 0, 1, 1).has_point(p):
 		return
 	if e is InputEventMouseMotion:
-		Fenster.zeiger(p)
+		os.fenster.zeiger(p)
 	elif e is InputEventMouseButton:
-		Fenster.zeiger(p)
+		os.fenster.zeiger(p)
 		match e.button_index:
 			MOUSE_BUTTON_LEFT:
-				Fenster.klick(1, e.pressed)
+				os.fenster.klick(1, e.pressed)
 			MOUSE_BUTTON_WHEEL_UP when e.pressed:
-				Fenster.rad(true)
+				os.fenster.rad(true)
 			MOUSE_BUTTON_WHEEL_DOWN when e.pressed:
-				Fenster.rad(false)
+				os.fenster.rad(false)

@@ -13,7 +13,7 @@ const RAUHEIT := {
 
 var anker: Dictionary
 var stadt: Texture2D
-var _karten := {}
+static var _karten := {}
 var _spiegel: Node3D
 var _boden: ShaderMaterial
 
@@ -68,7 +68,7 @@ func _himmel() -> void:
 	add_child(w)
 
 
-func karte(name_: String) -> Texture2D:
+static func karte(name_: String) -> Texture2D:
 	if not _karten.has(name_):
 		_karten[name_] = ImageTexture.create_from_image(load("res://assets/%s.res" % name_) as Image)
 	return _karten[name_]

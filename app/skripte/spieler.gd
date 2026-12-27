@@ -7,10 +7,14 @@ signal menue
 const HINDERNISSE: Array[Rect2] = [  # x, z, Breite, Tiefe
 	Rect2(-1.80, -1.45, 1.15, 2.60), Rect2(-1.78, 1.32, 0.62, 0.44), Rect2(3.35, -2.95, 1.35, 2.75), Rect2(1.70, -3.60, 3.0, 1.15),
 	Rect2(2.05, -2.05, 1.0, 1.0), Rect2(-4.85, 3.35, 5.75, 0.6), Rect2(1.35, 3.40, 3.3, 0.5), Rect2(-4.25, -3.95, 3.9, 0.6),
-	Rect2(-4.65, -3.05, 0.6, 0.6), Rect2(-4.6, 2.2, 0.65, 0.65), Rect2(4.15, 1.65, 0.6, 0.6),
+	Rect2(0.75, 0.45, 3.0, 0.95), Rect2(-4.65, -3.05, 0.6, 0.6), Rect2(-4.6, 2.2, 0.65, 0.65), Rect2(4.15, 1.65, 0.6, 0.6),
 ]
 const RAUM := Rect2(-4.75, -3.75, 9.5, 7.5)
-const SITZ := Vector3(-0.42, 0, -0.15)
+## Sitzplätze: Ort und Blickrichtung (Gier)
+const SITZE := {
+	"chef": [Vector3(-0.42, 0, -0.15), PI / 2],
+	"studio": [Vector3(2.25, 0, 1.70), 0.0],
+}
 
 var vr := false
 var kamera: Camera3D
@@ -130,19 +134,25 @@ func _leuchtend(f: Color) -> Material:
 	return m
 
 
-## Setzt den Kopf vor den Chef-PC, Blick zum Fenster.
 func zum_schreibtisch() -> void:
+	setzen("chef")
+
+
+## Setzt den Kopf an einen Platz, Blick auf die Monitore.
+func setzen(platz: String) -> void:
+	var ort: Vector3 = SITZE[platz][0]
+	var blick: float = SITZE[platz][1]
 	if vr:
 		var kopf := kamera.transform
 		var vorn := -kopf.basis.z
 		var gier := atan2(-vorn.x, -vorn.z)
-		_wurzel.rotation.y = PI / 2 - gier
+		_wurzel.rotation.y = blick - gier
 		var versatz := _wurzel.basis * Vector3(kopf.origin.x, 0, kopf.origin.z)
-		_wurzel.position = SITZ - versatz
+		_wurzel.position = ort - versatz
 	else:
 		_hoehe = 1.24
-		_wurzel.position = SITZ
-		_blick = Vector2(PI / 2, 0.02)
+		_wurzel.position = ort
+		_blick = Vector2(blick, 0.02)
 		_flach_kamera()
 
 

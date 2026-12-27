@@ -44,7 +44,7 @@ func bauen() -> void:
 	_suche.wait_time = 1.5
 	_suche.timeout.connect(_suchen)
 	add_child(_suche)
-	Fenster.getrennt.connect(func(grund: String) -> void:
+	os.fenster.getrennt.connect(func(grund: String) -> void:
 		if _bild.visible:
 			_bild.visible = false
 			_seite.visible = true
@@ -61,7 +61,7 @@ func _text(a: String, b: String) -> void:
 
 
 func gezeigt(_ziel: Variant = null) -> void:
-	if Fenster.laeuft():
+	if os.fenster.laeuft():
 		_zeigen()
 		return
 	if not Fenster.verfuegbar():
@@ -81,15 +81,15 @@ func verborgen() -> void:
 
 
 func _suchen() -> void:
-	if _warten or Fenster.laeuft():
+	if _warten or os.fenster.laeuft():
 		return
 	for e in await Fenster.liste():
-		if Fenster.ist_stream(e) and os.offen == self and not Fenster.laeuft():
-			Fenster.verbinden(e)
-			if Fenster.laeuft():
+		if Fenster.ist_stream(e) and os.offen == self and not os.fenster.laeuft():
+			os.fenster.verbinden(e)
+			if os.fenster.laeuft():
 				_zeigen()
 			return
-	if os.offen == self and not _warten and not Fenster.laeuft():
+	if os.offen == self and not _warten and not os.fenster.laeuft():
 		_text("Kein Stream gefunden", "Öffne Steam, wähle deinen PC und starte den Stream.\nSobald er läuft, holt ihn der Chef-PC automatisch auf diesen Bildschirm.")
 
 

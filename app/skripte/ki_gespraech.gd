@@ -1,0 +1,284 @@
+class_name KiGespraech
+extends Node
+## Ein Gespräch mit einem Modell, samt Werkzeugen. Verlauf bleibt im Format des Anbieters,
+## damit Denkblöcke und Signaturen unverändert zurückgehen.
+
+signal text_stueck(t: String)
+signal denkt
+signal werkzeug(name_: String, angaben: Dictionary)
+signal fertig(antwort: String)
+signal fehler(meldung: String)
+
+const MAX_AUSGABE := 24000
+
+var anbieter := "anthropic"
+var modell := ""
+var system := ""
+var werkzeuge: Array[Dictionary] = []      ## {"name", "text", "felder": JSON-Schema}
+var ausfuehren := Callable()               ## (name, angaben) -> String
+var max_runden := 30
+var max_tokens_auftrag := 600000           ## Kostenbremse je Auftrag
+var verlauf := []
+var tokens_ein := 0
+var tokens_aus := 0
+var laeuft := false
+var _anfrage: KiAnfrage
+var _halt := false
+var _bloecke := {}
+var _antwort := {}
+var _auftrag_tokens := 0
+
+
+func abbrechen() -> void:
+	_halt = true
+	if _anfrage:
+		_anfrage.abbrechen()
+
+
+func senden(text: String) -> void:
+	if laeuft:
+		return
+	laeuft = true
+	_halt = false
+	_auftrag_tokens = 0
+	_reparieren()
+	verlauf.append({"role": "user", "content": text})
+	_kuerzen()
+	var gesamt := ""
+	var meldung := ""
+	for runde in max_runden:
+		var e := await _runde()
+		if _halt:
+			meldung = "Abgebrochen."
+			break
+		if e.fehler:
+			meldung = e.fehler
+			break
+		if e.text:
+			gesamt = e.text if gesamt.is_empty() else gesamt + "\n\n" + e.text
+		if e.aufrufe.is_empty():
+			break
+		var ergebnisse := []
+		for a: Dictionary in e.aufrufe:
+			werkzeug.emit(a.name, a.angaben)
+			var r: String = "Fehler: Die Angaben waren kein gültiges JSON." if a.kaputt else await ausfuehren.call(a.name, a.angaben)
+			ergebnisse.append([a.id, r])
+		_ergebnisse_anhaengen(ergebnisse)
+		if _halt:
+			meldung = "Abgebrochen."
+			break
+		if _auftrag_tokens > max_tokens_auftrag:
+			meldung = "Pause: Dieser Auftrag hat schon %d Tokens verbraucht. Schreib „weiter“, wenn es weitergehen soll." % _auftrag_tokens
+			break
+		if runde == max_runden - 1:
+			meldung = "Pause nach %d Arbeitsschritten. Schreib „weiter“, wenn es weitergehen soll." % max_runden
+	laeuft = false
+	if meldung:
+		fehler.emit(meldung)
+	else:
+		fertig.emit(gesamt)
+
+
+func _format() -> String:
+	return Ki.ANBIETER[anbieter].format
+
+
+## Eine Anfrage samt Wiederholung bei Überlastung. Ergebnis: {"text", "aufrufe", "fehler"}
+func _runde() -> Dictionary:
+	denkt.emit()
+	for versuch in 4:
+		_bloecke = {}
+		_antwort = {}
+		_anfrage = KiAnfrage.new()
+		_anfrage.ereignis.connect(_ereignis)
+		var pfad: String = {"anthropic": "/messages", "responses": "/responses", "chat": "/chat/completions"}[_format()]
+		var e: Dictionary = await _anfrage.senden(Ki.url(anbieter) + pfad, Ki.kopf(anbieter), _inhalt())
+		_anfrage = null
+		if _halt:
+			return {"text": "", "aufrufe": [], "fehler": ""}
+		if e.code == 200 and _antwort.has("error"):
+			e.code = 529 if String(_antwort.error.get("type", "")) == "overloaded_error" else 500
+			e.text = JSON.stringify(_antwort)
+		if e.code == 200:
+			return _auswerten(e)
+		if e.code in [429, 500, 502, 503, 504, 529] and versuch < 3:
+			await get_tree().create_timer(clampf(e.warten if e.warten > 0 else pow(2, versuch + 1), 1, 40)).timeout
+			if _halt:
+				break
+			continue
+		return {"text": "", "aufrufe": [], "fehler": Ki.fehlertext(anbieter, e)}
+	return {"text": "", "aufrufe": [], "fehler": ""}
+
+
+func _inhalt() -> Dictionary:
+	match _format():
+		"anthropic":
+			var i := {"model": modell, "max_tokens": MAX_AUSGABE, "stream": true, "messages": verlauf, "cache_control": {"type": "ephemeral"}}
+			if system:
+				i["system"] = system
+			if werkzeuge:
+				i["tools"] = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"name": w.name, "description": w.text, "input_schema": w.felder})
+			return i
+		"responses":
+			var i := {"model": modell, "max_output_tokens": MAX_AUSGABE, "stream": true, "store": false, "input": verlauf}
+			if system:
+				i["instructions"] = system
+			if werkzeuge:
+				i["tools"] = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"type": "function", "name": w.name, "description": w.text, "parameters": w.felder, "strict": false})
+			return i
+	var m := verlauf.duplicate()
+	if system:
+		m.push_front({"role": "system", "content": system})
+	var i := {"model": modell, "messages": m}
+	if werkzeuge:
+		i["tools"] = werkzeuge.map(func(w: Dictionary) -> Dictionary: return {"type": "function", "function": {"name": w.name, "description": w.text, "parameters": w.felder}})
+	return i
+
+
+func _ereignis(d: Dictionary) -> void:
+	match String(d.get("type", "")):
+		"message_start":
+			_antwort["usage"] = d.message.get("usage", {})
+		"content_block_start":
+			_bloecke[int(d.index)] = (d.content_block as Dictionary).duplicate(true)
+		"content_block_delta":
+			var b: Dictionary = _bloecke.get(int(d.index), {})
+			match String(d.delta.get("type", "")):
+				"text_delta":
+					b["text"] = String(b.get("text", "")) + d.delta.text
+					text_stueck.emit(d.delta.text)
+				"input_json_delta":
+					b["_json"] = String(b.get("_json", "")) + d.delta.partial_json
+				"thinking_delta":
+					b["thinking"] = String(b.get("thinking", "")) + d.delta.thinking
+				"signature_delta":
+					b["signature"] = String(b.get("signature", "")) + d.delta.signature
+				"citations_delta":
+					pass
+		"message_delta":
+			_antwort["stop"] = d.delta.get("stop_reason")
+			_antwort["usage"] = (_antwort.get("usage", {}) as Dictionary).merged(d.get("usage", {}), true)
+		"error":
+			_antwort["error"] = d.error if d.get("error") is Dictionary else {"type": "", "message": str(d.get("message", ""))}
+		"response.output_text.delta":
+			text_stueck.emit(d.delta)
+		"response.completed", "response.incomplete", "response.failed":
+			_antwort["response"] = d.response
+
+
+func _auswerten(e: Dictionary) -> Dictionary:
+	var erg := {"text": "", "aufrufe": [], "fehler": ""}
+	var ein := 0
+	var aus := 0
+	match _format():
+		"anthropic":
+			var inhalt := []
+			var nr := _bloecke.keys()
+			nr.sort()
+			for n: int in nr:
+				var b: Dictionary = _bloecke[n]
+				if b.type == "tool_use":
+					var roh: String = b.get("_json", "")
+					b.erase("_json")
+					var j: Variant = JSON.parse_string(roh) if roh.strip_edges() else {}
+					b["input"] = j if j is Dictionary else {}
+					erg.aufrufe.append({"id": b.id, "name": b.name, "angaben": b.input, "kaputt": not j is Dictionary})
+				elif b.type == "text":
+					if String(b.text).strip_edges().is_empty():
+						continue
+					erg.text += b.text
+				inhalt.append(b)
+			var u: Dictionary = _antwort.get("usage", {})
+			ein = int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+			aus = int(u.get("output_tokens", 0))
+			if _antwort.get("stop") == "refusal":
+				erg.fehler = "Claude hat diese Anfrage abgelehnt. Formuliere sie anders oder fang neu an."
+				verlauf.pop_back()
+			elif inhalt.is_empty():
+				erg.fehler = "Es kam keine Antwort an. Versuch es nochmal."
+			else:
+				verlauf.append({"role": "assistant", "content": inhalt})
+			if _antwort.get("stop") == "max_tokens" and erg.aufrufe:
+				# Abgeschnittener Werkzeugaufruf: nicht ausführen
+				erg.aufrufe[-1].kaputt = true
+		"responses":
+			var r: Dictionary = _antwort.get("response", {})
+			if r.is_empty() or r.get("status") == "failed":
+				var f: Variant = r.get("error")
+				erg.fehler = "ChatGPT meldet einen Fehler. %s" % (String(f.get("message", "")).left(200) if f is Dictionary else "")
+				return erg
+			for o: Dictionary in r.get("output", []):
+				verlauf.append(o)
+				if o.type == "function_call":
+					var j: Variant = JSON.parse_string(String(o.arguments)) if String(o.arguments) else {}
+					erg.aufrufe.append({"id": o.call_id, "name": o.name, "angaben": j if j is Dictionary else {}, "kaputt": not j is Dictionary})
+				elif o.type == "message":
+					for c: Dictionary in o.content:
+						erg.text += String(c.get("text", c.get("refusal", "")))
+			var u: Dictionary = r.get("usage", {}) if r.get("usage") is Dictionary else {}
+			ein = int(u.get("input_tokens", 0))
+			aus = int(u.get("output_tokens", 0))
+		_:
+			var d: Variant = JSON.parse_string(e.text)
+			if not d is Dictionary or not d.get("choices") is Array or d.choices.is_empty():
+				erg.fehler = "%s hat eine unlesbare Antwort geschickt." % Ki.ANBIETER[anbieter].programm
+				return erg
+			var m: Dictionary = d.choices[0].message
+			verlauf.append(m)
+			erg.text = String(m.get("content")) if m.get("content") is String else ""
+			if erg.text:
+				text_stueck.emit(erg.text)
+			for t: Dictionary in m.get("tool_calls", []) if m.get("tool_calls") is Array else []:
+				var j: Variant = JSON.parse_string(String(t.function.arguments)) if String(t.function.arguments) else {}
+				erg.aufrufe.append({"id": t.id, "name": t.function.name, "angaben": j if j is Dictionary else {}, "kaputt": not j is Dictionary})
+			var u: Dictionary = d.get("usage", {}) if d.get("usage") is Dictionary else {}
+			ein = int(u.get("prompt_tokens", 0))
+			aus = int(u.get("completion_tokens", 0))
+	tokens_ein += ein
+	tokens_aus += aus
+	_auftrag_tokens += ein + aus
+	return erg
+
+
+func _ergebnisse_anhaengen(l: Array) -> void:
+	match _format():
+		"anthropic":
+			verlauf.append({"role": "user", "content": l.map(func(r: Array) -> Dictionary: return {"type": "tool_result", "tool_use_id": r[0], "content": r[1]})})
+		"responses":
+			for r: Array in l:
+				verlauf.append({"type": "function_call_output", "call_id": r[0], "output": r[1]})
+		_:
+			for r: Array in l:
+				verlauf.append({"role": "tool", "tool_call_id": r[0], "content": r[1]})
+
+
+func _ist_auftrag(m: Dictionary) -> bool:
+	return m.get("role") == "user" and m.get("content") is String
+
+
+## Nach Abbruch oder Fehler kann der Verlauf mitten in einem Werkzeugaufruf enden: dort sauber abschneiden
+func _reparieren() -> void:
+	while verlauf:
+		var l: Dictionary = verlauf[-1]
+		var gut := false
+		match _format():
+			"anthropic":
+				gut = l.role == "assistant" and not (l.content as Array).any(func(b: Dictionary) -> bool: return b.type == "tool_use")
+			"responses":
+				gut = l.get("type") == "message"
+			_:
+				gut = l.role == "assistant" and not l.get("tool_calls")
+		if gut:
+			return
+		verlauf.pop_back()
+
+
+## Alte Aufträge vergessen, wenn der Verlauf zu groß wird. Schneidet nur vor einem neuen Auftrag.
+func _kuerzen(grenze := 400000) -> void:
+	while JSON.stringify(verlauf).length() > grenze:
+		var i := 1
+		while i < verlauf.size() and not _ist_auftrag(verlauf[i]):
+			i += 1
+		if i >= verlauf.size():
+			return
+		verlauf = verlauf.slice(i)

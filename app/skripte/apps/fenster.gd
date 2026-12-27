@@ -14,7 +14,7 @@ func bauen() -> void:
 	_bild = Betrachter.new(os)
 	_bild.visible = false
 	add_child(_bild)
-	Fenster.getrennt.connect(func(grund: String) -> void:
+	os.fenster.getrennt.connect(func(grund: String) -> void:
 		if _bild.visible:
 			_bild.visible = false
 			_seite.get_parent().visible = true
@@ -26,7 +26,7 @@ func bauen() -> void:
 
 
 func gezeigt(_ziel: Variant = null) -> void:
-	if Fenster.laeuft():
+	if os.fenster.laeuft():
 		_seite.get_parent().visible = false
 		_bild.zeigen()
 	else:
@@ -59,7 +59,7 @@ func _laden() -> void:
 		v.add_child(UI.text("%s  ·  %d × %d" % [e.klasse if e.klasse else "Programm", e.breite, e.hoehe], 25, 420, UI.LEISE))
 		z.add_child(v)
 		var b := UI.knopf("Anzeigen", func() -> void:
-			Fenster.verbinden(e)
+			os.fenster.verbinden(e)
 			gezeigt(), true)
 		b.size_flags_vertical = SIZE_SHRINK_CENTER
 		z.add_child(b)

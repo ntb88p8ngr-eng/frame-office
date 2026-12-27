@@ -27,7 +27,7 @@ sc.render.engine = "CYCLES"
 sc.cycles.device = "CPU"
 
 H = 3.4
-raum, boden, moebel, tisch, pflanze = (Gruppe(n) for n in ("raum", "boden", "moebel", "tisch", "pflanze"))
+raum, boden, moebel, tisch, studio, pflanze = (Gruppe(n) for n in ("raum", "boden", "moebel", "tisch", "studio", "pflanze"))
 glas, warm, akzent = Gruppe("glas"), Gruppe("licht_warm"), Gruppe("licht_akzent")
 anker = {}
 
@@ -367,21 +367,24 @@ flaeche(glas, [P @ V(p) for p in ((.241, -.10, .115), (.241, .10, .115), (.241, 
 licht("akzent", "AREA", P @ V((.05, .05, .35)), 5, groesse=(.35, .4), ziel=P @ V((.05, 1, .35)))
 
 # Chefsessel, etwas zurückgeschoben
-S = Matrix.Translation((.42, TY + .28, 0)) @ Matrix.Rotation(math.pi + .35, 4, "Z")
-for k in range(5):
-    a = k * 2 * math.pi / 5
-    p = (math.cos(a) * .30, math.sin(a) * .30, .085)
-    rohr(tisch, [S @ V((0, 0, .11)), S @ V(p)], [.024, .015], "chrom", CHROM, 10)
-    rohr(tisch, [S @ V((p[0] - .012, p[1], .032)), S @ V((p[0] + .012, p[1], .032))], .032, "satin", (.02, .02, .022), 14)
-zyl(tisch, (0, 0, .10), .028, .30, "chrom", CHROM, 16, S)
-kissen(tisch, (0, 0, .47), (.52, .54, .12), "leder", COGNAC, S, .05)
-R = S @ Matrix.Translation((-.25, 0, .52)) @ Matrix.Rotation(-.16, 4, "Y")
-for i in range(4):
-    kissen(tisch, (0, 0, .11 + i * .185), (.10, .52 - i * .015, .18), "leder", COGNAC, R, .042)
-kiste(tisch, (-.055, 0, .38), (.03, .46, .70), "gloss", LACK, .012, R)
-for s in (-1, 1):
-    rohr(tisch, [S @ V((-.18, s * .28, .44)), S @ V((-.18, s * .31, .66)), S @ V((.16, s * .31, .67)), S @ V((.20, s * .29, .46))], .013, "chrom", CHROM, 10)
-    kissen(tisch, (-.01, s * .31, .69), (.30, .06, .035), "leder", COGNAC, S, .017)
+def sessel(g, S, bezug):
+    for k in range(5):
+        a = k * 2 * math.pi / 5
+        p = (math.cos(a) * .30, math.sin(a) * .30, .085)
+        rohr(g, [S @ V((0, 0, .11)), S @ V(p)], [.024, .015], "chrom", CHROM, 10)
+        rohr(g, [S @ V((p[0] - .012, p[1], .032)), S @ V((p[0] + .012, p[1], .032))], .032, "satin", (.02, .02, .022), 14)
+    zyl(g, (0, 0, .10), .028, .30, "chrom", CHROM, 16, S)
+    kissen(g, (0, 0, .47), (.52, .54, .12), "leder", bezug, S, .05)
+    R = S @ Matrix.Translation((-.25, 0, .52)) @ Matrix.Rotation(-.16, 4, "Y")
+    for i in range(4):
+        kissen(g, (0, 0, .11 + i * .185), (.10, .52 - i * .015, .18), "leder", bezug, R, .042)
+    kiste(g, (-.055, 0, .38), (.03, .46, .70), "gloss", LACK, .012, R)
+    for s in (-1, 1):
+        rohr(g, [S @ V((-.18, s * .28, .44)), S @ V((-.18, s * .31, .66)), S @ V((.16, s * .31, .67)), S @ V((.20, s * .29, .46))], .013, "chrom", CHROM, 10)
+        kissen(g, (-.01, s * .31, .69), (.30, .06, .035), "leder", bezug, S, .017)
+
+
+sessel(tisch, Matrix.Translation((.42, TY + .28, 0)) @ Matrix.Rotation(math.pi + .35, 4, "Z"), COGNAC)
 
 # Lichtprofil über dem Schreibtisch
 for y in (-.85, 1.15):
@@ -472,6 +475,59 @@ palme(pflanze, q, 2.3, 13)
 q = topf(moebel, (7.4, 5.2, 0), .28, .46, (.10, .11, .12), "beton")
 ficus(pflanze, q, 2.4, "geige", 100, .22)
 
+# ------------------------------------------------------------ Studio-Schreibtisch (Monitore setzt die App)
+# Steht am Ende, damit alles davor unverändert bleibt und seine Lightmaps behält.
+SXM, SYM, SB, ST = 2.25, -.92, 3.0, .95                # Mitte, Breite, Tiefe; Blick nach Norden
+anker["studio"] = (SXM, SYM, .75)
+kiste(studio, (SXM, SYM, .728), (SB, ST, .044), "holz", NUSS, .014)
+kiste(studio, (SXM, SYM - ST / 2 + .19, .7515), (SB - .24, .34, .003), "leder", (.030, .032, .036), .001)
+for y in (-1, 1):
+    kiste(akzent, (SXM, SYM + y * (ST / 2 - .03), .700), (SB - .1, .010, .010), "licht_akzent", (1, 1, 1))
+licht("akzent", "AREA", (SXM, SYM, .69), 14, groesse=(SB - .2, ST - .1), ziel=(SXM, SYM, 0))
+for sx in (-1, 1):
+    x = SXM + sx * (SB / 2 - .16)
+    for sy in (-1, 1):
+        y = SYM + sy * (ST / 2 - .09)
+        kiste(studio, (x, y, .39), (.055, .055, .60), "stahl", (.02, .021, .024), .006)
+        rohr(studio, [(x, y - .015, .045), (x, y + .015, .045)], .045, "satin", (.02, .02, .022), 18)
+        rohr(studio, [(x, y - .017, .045), (x, y + .017, .045)], .022, "chrom", MESSING, 12)
+        zyl(studio, (x, y, .085), .013, .02, "chrom", CHROM, 10)
+    kiste(studio, (x, SYM, .665), (.055, ST - .2, .05), "stahl", (.02, .021, .024), .005)
+    kiste(studio, (x, SYM, .17), (.035, ST - .2, .03), "stahl", (.02, .021, .024), .004)
+kiste(studio, (SXM, SYM + .30, .60), (SB - .5, .16, .012), "stahl", (.03, .031, .034), .003)       # Kabelwanne
+kiste(studio, (SXM, SYM + .375, .625), (SB - .5, .010, .06), "stahl", (.03, .031, .034), .002)
+for k, f in enumerate([(.02, .02, .022), (.30, .10, .02), (.02, .05, .12)]):
+    rohr(studio, [(SXM - 1.2 + q * .2, SYM + .27 + k * .03 + .008 * math.sin(q * 1.7 + k), .614) for q in range(13)], .008, "satin", f, 6)
+kiste(studio, (SXM - 1.10, SYM + .02, .46), (.44, .55, .44), "gloss", LACK, .010)                  # Rollcontainer
+for z in (.33, .47, .61):
+    kiste(studio, (SXM - 1.10, SYM - .262, z), (.41, .012, .125), "gloss", (.016, .016, .019), .003)
+    kiste(studio, (SXM - 1.10, SYM - .272, z + .04), (.14, .010, .008), "chrom", MESSING, .002)
+for a in (-1, 1):
+    for b in (-1, 1):
+        rohr(studio, [(SXM - 1.10 + a * .17 - .012, SYM + .02 + b * .22, .115), (SXM - 1.10 + a * .17 + .012, SYM + .02 + b * .22, .115)], .028, "satin", (.02, .02, .022), 12)
+        zyl(studio, (SXM - 1.10 + a * .17, SYM + .02 + b * .22, .115), .008, .13, "chrom", CHROM, 8)
+T = Matrix.Translation((SXM - .06, SYM - .27, .756)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")        # Tastatur, Maus, Kopfhörer
+kiste(studio, (0, 0, .008), (.135, .44, .014), "metall", (.05, .05, .056), .004, T)
+for q in range(5):
+    m = [14, 14, 13, 12, 7][q]
+    for i in range(m):
+        w = .42 / m
+        kiste(studio, (-.052 + q * .026, -.21 + (i + .5) * w, .0185), (.022, w * .88, .007), "satin", (.42, .15, .05) if (q, i) in ((0, 0), (2, 12), (4, 3)) else (.30, .30, .32), .002, T)
+kugel(studio, (SXM + .33, SYM - .27, .765), .032, "gloss", (.30, .30, .32), 18, 10, None, .55)
+q = topf(studio, (SXM + 1.32, SYM + .25, .75), .075, .12, (.40, .13, .05), "gloss")
+busch(pflanze, q, .17, 26, .065)
+zyl(studio, (SXM - 1.30, SYM + .22, .75), .055, .012, "chrom", MESSING, 24, None, .003)             # Kopfhörerständer
+rohr(studio, [(SXM - 1.30, SYM + .22, .76), (SXM - 1.30, SYM + .22, .99)], .007, "chrom", MESSING, 10)
+rohr(studio, [(SXM - 1.30 + .085 * math.cos(a), SYM + .22, .985 + .085 * math.sin(a) - .075) for a in [math.pi * k / 12 for k in range(13)]], .011, "satin", (.03, .03, .034), 10)
+for s_ in (-1, 1):
+    rohr(studio, [(SXM - 1.30 + s_ * .070, SYM + .22, .905), (SXM - 1.30 + s_ * .102, SYM + .22, .905)], .038, "leder", (.035, .03, .03), 18)
+sessel(studio, Matrix.Translation((SXM + .12, SYM - 1.22, 0)) @ Matrix.Rotation(math.pi / 2 - .3, 4, "Z"), (.030, .031, .035))
+for x in (SXM - 1.1, SXM + 1.1):                       # Lichtprofil darüber
+    rohr(studio, [(x, SYM, 2.56), (x, SYM, H)], .0025, "stahl", DUNKEL, 5, False)
+kiste(studio, (SXM, SYM, 2.56), (2.8, .06, .05), "stahl", DUNKEL, .005)
+kiste(warm, (SXM, SYM, 2.533), (2.76, .045, .008), "licht_warm", (1, 1, 1))
+licht("warm", "AREA", (SXM, SYM, 2.52), 50, NW, (2.76, .045), (SXM, SYM, 0))
+
 # ------------------------------------------------------------ Materialien
 ART = {  # Rauheit, Metall
     "matt": (.9, 0), "satin": (.45, 0), "gloss": (.06, 0), "leder": (.38, 0), "stoff": (.95, 0), "holz": (.36, 0), "beton": (.75, 0),
@@ -520,7 +576,7 @@ def mat(name, nur_diffus=False):
     return m
 
 
-gruppen = [raum, boden, moebel, tisch, pflanze, glas, warm, akzent]
+gruppen = [raum, boden, moebel, tisch, studio, pflanze, glas, warm, akzent]
 for g in gruppen:
     for m in g.mats:
         mats.setdefault(m, None)
@@ -600,7 +656,7 @@ if MODUS == "vorschau":
     sc.render.resolution_x, sc.render.resolution_y = 1120, 630
     sc.cycles.samples = int(40 * TEMPO)
     sc.render.image_settings.file_format = "PNG"
-    for i, (p, z, w) in enumerate([((3.9, -2.9, 1.65), (-3.2, 1.6, 1.15), 84), ((-3.9, 2.0, 1.6), (2.8, -2.4, 1.2), 88), ((-.15, .15, 1.28), (-5, .15, 1.28), 90)]):
+    for i, (p, z, w) in enumerate([((3.9, -2.9, 1.65), (-3.2, 1.6, 1.15), 84), ((-3.9, 2.0, 1.6), (2.8, -2.4, 1.2), 88), ((-.15, .15, 1.28), (-5, .15, 1.28), 90), ((4.4, -3.2, 1.75), (1.4, .4, .75), 80)]):
         if os.environ.get("NUR") and str(i) not in os.environ["NUR"]:
             continue
         kamera(p, z, w)

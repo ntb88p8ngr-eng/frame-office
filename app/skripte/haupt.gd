@@ -10,6 +10,7 @@ var monitor: Schirm
 var wand: Schirm
 var _monitor_ort: Vector3
 var leistung: Leistung
+var studio: Studio
 var _farbton := 0.0
 
 
@@ -33,18 +34,16 @@ func _ready() -> void:
 	spieler.aktiv = monitor
 	monitor.geschwister = [wand]
 	wand.geschwister = [monitor]
-	monitor.kamera = func() -> Camera3D: return spieler.kamera
-	monitor.rate = os_.bildrate
-	Fenster.neues_bild.connect(func() -> void:
-		if os_.offen and os_.offen.info.id in ["steamlink", "fenster"]:
-			monitor.zeichnen())
 	leistung = Leistung.new(welt, spieler.vr)
 	add_child(leistung)
-	os_.set_meta("leistung", leistung)
-	spieler.menue.connect(func() -> void: os_.nach_hause())
-	os_.hinsetzen.connect(spieler.zum_schreibtisch)
-	os_.beenden.connect(func() -> void: _schluss(0))
-	os_.neustart.connect(func() -> void: _schluss(NEUSTART))
+	koppeln(monitor, os_)
+	studio = Studio.new()
+	studio.ort = welt.ort("studio")
+	studio.neuer_monitor.connect(koppeln)
+	studio.geaendert.connect(func() -> void: spieler.schirme = [monitor, wand] as Array[Schirm] + studio.schirme())
+	studio.hinsetzen.connect(func() -> void: spieler.setzen("studio"))
+	add_child(studio)
+	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
 	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_an", "drehschritt", "tempo"]:
 		_anwenden(n)
@@ -69,8 +68,22 @@ func _ready() -> void:
 		add_child(load("res://skripte/pruefung.gd").new())
 
 
+## Verbindet einen Monitor mit seinem Chef-OS und der übrigen App
+func koppeln(s: Schirm, o: ChefOS) -> void:
+	s.kamera = func() -> Camera3D: return spieler.kamera
+	s.rate = o.bildrate
+	o.set_meta("leistung", leistung)
+	o.fenster.neues_bild.connect(func() -> void:
+		if o.offen and o.offen.info.id in ["steamlink", "fenster"]:
+			s.zeichnen())
+	o.hinsetzen.connect(func(wo: String) -> void: spieler.setzen(wo))
+	o.beenden.connect(func() -> void: _schluss(0))
+	o.neustart.connect(func() -> void: _schluss(NEUSTART))
+
+
 func _schluss(code: int) -> void:
-	Fenster.trennen("")
+	os_.fenster.trennen("")
+	studio.schliessen()
 	Einst.sichern()
 	get_tree().quit(code)
 
@@ -124,3 +137,16 @@ func _process(dt: float) -> void:
 	if Einst.hole("farbwechsel"):
 		_farbton = fmod(_farbton + dt * 0.04, 1.0)
 		_akzent(Color.from_hsv(_farbton, 0.92, 1.0))
+
+
+## Das Chef-OS, das der Spieler gerade ansieht
+func _os_im_blick() -> ChefOS:
+	var k := spieler.kamera
+	var bestes := os_
+	var wert := -2.0
+	for p: Array in [[monitor, os_]] + studio.paare():
+		var w := (-k.global_basis.z).dot(((p[0] as Schirm).global_position - k.global_position).normalized())
+		if w > wert:
+			wert = w
+			bestes = p[1]
+	return bestes

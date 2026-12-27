@@ -6,12 +6,12 @@ extends Node
 signal gemessen
 
 const STUFEN := [
-	# Auflösung, MSAA, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s
-	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 2, "stream": 90, "name": "Schön"},
-	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 1, "stream": 60, "name": "Hoch"},
-	{"aufl": 1.0, "msaa": Viewport.MSAA_2X, "spiegel": 1, "stream": 30, "name": "Ausgewogen"},
-	{"aufl": 0.9, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "name": "Schnell"},
-	{"aufl": 0.75, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "name": "Sparsam"},
+	# Auflösung, MSAA, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s, Bilder/s der Monitore
+	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 2, "stream": 90, "schirm": 60.0, "name": "Schön"},
+	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 1, "stream": 60, "schirm": 60.0, "name": "Hoch"},
+	{"aufl": 1.0, "msaa": Viewport.MSAA_2X, "spiegel": 1, "stream": 30, "schirm": 45.0, "name": "Ausgewogen"},
+	{"aufl": 0.9, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "schirm": 30.0, "name": "Schnell"},
+	{"aufl": 0.75, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "schirm": 30.0, "name": "Sparsam"},
 ]
 const START := 2
 const FENSTER := 2.0          # Sekunden je Messung
@@ -68,6 +68,7 @@ func _anwenden() -> void:
 	v.msaa_3d = s.msaa
 	_welt.spiegelung(s.spiegel if Einst.hole("spiegelung") else 0)
 	Fenster.hoechstens(s.stream)
+	Schirm.grenze = s.schirm
 	v.vrs_mode = Viewport.VRS_XR if _xr and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED
 	if _xr:
 		_xr.set("render_target_size_multiplier", s.aufl)

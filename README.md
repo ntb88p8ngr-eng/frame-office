@@ -36,6 +36,11 @@ Apps: Steam Link, Fenster, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner,
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
 
+## Studio-Schreibtisch
+
+Zweiter Schreibtisch mit 1 bis 6 Monitoren von 24 bis 50 Zoll. Jeder Monitor hat sein eigenes Chef-OS und merkt sich die zuletzt offene App.
+Anzahl und Größe stellst du am Bedienfeld auf dem Tisch oder unter Einstellungen → Studio-Schreibtisch ein.
+
 ## Leistung
 
 Licht und Spiegelbilder sind in Blender vorberechnet, zur Laufzeit gibt es keine Lichtquellen. Der Chef-PC zeichnet nur neu, wenn sich etwas ändert.

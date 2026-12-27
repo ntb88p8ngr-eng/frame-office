@@ -17,6 +17,7 @@ var rate := Callable()          ## liefert gewünschte Bilder/s, wenn niemand et
 var kamera := Callable()        ## liefert die Kamera, um Zeichnen außerhalb des Blicks zu sparen
 var geschwister: Array[Schirm] = []
 var gezeichnet := 0
+static var grenze := 60.0      ## Obergrenze aus der Leistungsregelung
 var _eigen := false
 var _seit := 0.0
 var _aktiv_bis := 0
@@ -62,8 +63,9 @@ func _process(dt: float) -> void:
 	var soll := 60.0
 	if Time.get_ticks_msec() > _aktiv_bis:
 		soll = rate.call() if rate.is_valid() else 10.0
+	soll = minf(soll, grenze)
 	if not _im_blick():
-		soll = minf(soll, 2.0)
+		soll = minf(soll, 1.0)
 	if _seit >= 1.0 / soll - 0.002:
 		zeichnen()
 

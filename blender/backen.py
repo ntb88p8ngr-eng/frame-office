@@ -1,7 +1,8 @@
 # Wird von buero.py ausgeführt: UVs, Lightmaps, Spiegelbild, Export.
 import time
 
-GROESSE = {"boden": 1024, "raum": 2048, "moebel": 2048, "tisch": 1024}
+GROESSE = {"boden": 1024, "raum": 2048, "moebel": 2048, "tisch": 1024, "studio": 1024}
+NUR = [x for x in os.environ.get("NUR", "").split(",") if x]          # leer = alles neu rechnen
 PROBEN = max(4, int(32 * TEMPO))
 t0 = time.time()
 
@@ -107,7 +108,8 @@ for k in ("A", "B"):
 for pass_, a, w in (("a", True, False), ("b", False, True)):
     schalten(a, w)
     for n in GROESSE:
-        lightmap(n, pass_)
+        if not NUR or n in NUR:
+            lightmap(n, pass_)
     pf.data.color_attributes.active_color = pf.data.color_attributes["Bake" + pass_.upper()]
     pf.data.color_attributes.render_color_index = pf.data.color_attributes.find("Bake" + pass_.upper())
     waehle(pf)
@@ -120,7 +122,7 @@ for pass_, a, w in (("a", True, False), ("b", False, True)):
 for m, (r, me) in ART.items():
     if m in mats and mats[m].node_tree.nodes.get("bsdf"):
         mats[m].node_tree.nodes["bsdf"].inputs["Metallic"].default_value = me
-ob["tisch"].hide_render = True
+ob["tisch"].hide_render = ob["studio"].hide_render = True
 sc.cycles.use_denoising = True
 sc.cycles.samples = int(48 * TEMPO) + 4
 k = kamera((.2, 0, 1.45), (.2, 5, 1.45), 90)
@@ -130,7 +132,7 @@ sc.render.resolution_x, sc.render.resolution_y = 2048, 1024
 sc.render.image_settings.file_format = "OPEN_EXR"
 sc.render.image_settings.color_depth = "16"
 for pass_, a, w in (("a", True, False), ("b", False, True)):
-    if os.environ.get("SPIEGEL_BEHALTEN"):
+    if NUR and "spiegel" not in NUR:
         continue
     schalten(a, w)
     sc.render.filepath = os.path.join(AUS, f"spiegel_{pass_}.exr")
@@ -141,7 +143,7 @@ for pass_, a, w in (("a", True, False), ("b", False, True)):
     im.pixels.foreach_get(q)
     np.clip(q.reshape(1024, 2048, 4)[::-1, :, :3], 0, 60).astype(np.float16).tofile(os.path.join(AUS, f"spiegel_{pass_}_2048x1024.raw"))
     sag("Spiegelbild", pass_)
-ob["tisch"].hide_render = ob["glas"].hide_render = False
+ob["tisch"].hide_render = ob["studio"].hide_render = ob["glas"].hide_render = False
 
 # ---- Export
 me = pf.data
@@ -162,7 +164,7 @@ for name in ("Col", "BakeA", "BakeB"):
 c = me.color_attributes.new("Farbe", "FLOAT_COLOR", "POINT")
 c.data.foreach_set("color", F.ravel())
 me.color_attributes.active_color_index = me.color_attributes.render_color_index = me.color_attributes.find("Farbe")
-for g in ("raum", "boden", "moebel", "tisch"):
+for g in GROESSE:
     d = ob[g].data
     k = d.color_attributes["Col"]
     q = np.empty(len(k.data) * 4, np.float32)

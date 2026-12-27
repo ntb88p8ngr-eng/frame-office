@@ -2,9 +2,10 @@ class_name ChefOS
 extends Control
 ## Das kleine Betriebssystem auf dem Chef-PC: Startbildschirm, Dock, Apps, Tastatur, Mitteilungen.
 
-signal hinsetzen
+signal hinsetzen(wo: String)
 signal beenden
 signal neustart
+signal app_gewechselt(id: String)
 
 const APPS := [
 	{"id": "steamlink", "name": "Steam Link", "icon": "steamlink", "farbe": Color(0.07, 0.24, 0.38)},
@@ -29,7 +30,9 @@ const PALETTEN := [
 	[Color(0.03, 0.03, 0.035), Color(0.16, 0.16, 0.18), Color(0.08, 0.085, 0.1)],
 ]
 
+var nebenan := false            ## Monitor am Studio-Schreibtisch
 var offen: AppBasis
+var fenster := Fensterspiegel.new()
 var _apps := {}
 var _icons := {}
 var _start: Control
@@ -65,6 +68,7 @@ func _ready() -> void:
 			_faerben(m)
 		elif n == "wetter_ort":
 			wetter_laden())
+	add_child(fenster)
 	_startseite()
 	_rueck = ColorRect.new()
 	_rueck.color = UI.GRUND.darkened(0.3)
@@ -134,7 +138,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.has_meta("schirm"):
 		if _tast_an and e.keycode != KEY_ESCAPE:
 			_tastatur_zeigen(false)          # echte Tastatur im Einsatz
-		if e.keycode == KEY_ESCAPE and offen and not (offen.info.id in ["steamlink", "fenster"] and Fenster.laeuft()):
+		if e.keycode == KEY_ESCAPE and offen and not (offen.info.id in ["steamlink", "fenster"] and fenster.laeuft()):
 			nach_hause()
 			accept_event()
 
@@ -148,7 +152,7 @@ func _process(_dt: float) -> void:
 func bildrate() -> float:
 	if Time.get_ticks_msec() < _bewegt_bis:
 		return 60.0
-	return offen.rate if offen else 8.0
+	return offen.rate if offen else 3.0 if nebenan else 8.0
 
 
 func _bewegt(ms := 450) -> void:
@@ -348,11 +352,13 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		_rueck.visible = offen != null)
 	_balken.visible = true
 	offen.gezeigt(ziel)
+	app_gewechselt.emit(id)
 
 
 func nach_hause() -> void:
 	if offen:
 		_schliessen(true)
+		app_gewechselt.emit("")
 
 
 func _schliessen(animiert: bool) -> void:

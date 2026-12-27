@@ -4,6 +4,9 @@ var _inhalt: VBoxContainer
 var _update: Label
 var _such: Button
 var _messung: Label
+var _zoll: Label
+var _zoll_regler: HSlider
+var _waehler: Array[Callable] = []
 
 
 func bauen() -> void:
@@ -16,11 +19,18 @@ func bauen() -> void:
 		["Helligkeit", UI.regler(0.3, 1.3, Einst.hole("helligkeit"), func(w: float) -> void: Einst.setze("helligkeit", w))],
 		["Bild auch an der Wand zeigen", UI.schalter(Einst.hole("wand_an"), func(w: bool) -> void: Einst.setze("wand_an", w))],
 	])
+	_zoll = UI.text("", 28, 520, UI.LEISE)
+	_zoll.custom_minimum_size.x = 120
+	_zoll_regler = UI.regler(Studio.MIN_ZOLL, Studio.MAX_ZOLL, Einst.hole("studio_zoll"), func(w: float) -> void: Einst.setze("studio_zoll", w), 1)
+	_gruppe("Studio-Schreibtisch", [
+		["Anzahl der Monitore", _wahl(["1", "2", "3", "4", "5", "6"], "studio_anzahl", [1, 2, 3, 4, 5, 6])],
+		["Größe", _zoll_regler, _zoll],
+	])
 	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
 	_gruppe("Bewegung", [
 		["Drehen in Schritten von", _wahl(["15°", "30°", "45°", "90°"], "drehschritt", [15.0, 30.0, 45.0, 90.0])],
 		["Lauftempo", UI.regler(0.8, 4, Einst.hole("tempo"), func(w: float) -> void: Einst.setze("tempo", w))],
-		["Platz am Schreibtisch", UI.knopf("Hinsetzen", func() -> void: os.hinsetzen.emit())],
+		["Platz nehmen", UI.knopf("Chef-PC", func() -> void: os.hinsetzen.emit("chef")), UI.knopf("Studio", func() -> void: os.hinsetzen.emit("studio"))],
 	])
 	_gruppe("Stream und Fenster", [
 		["Bilder pro Sekunde", _wahl(["30", "60", "90"], "bildrate", [30, 60, 90])],
@@ -44,7 +54,17 @@ func bauen() -> void:
 		["", UI.knopf("Frame Office beenden", func() -> void: os.beenden.emit())],
 	])
 	Aktuell.status.connect(_status)
+	Einst.geaendert.connect(_abgleichen)
+	_abgleichen("")
 	_status(Aktuell.text, Aktuell.bereit)
+
+
+## Übernimmt Werte, die anderswo geändert wurden (Bedienfeld, anderer Monitor)
+func _abgleichen(_n: String) -> void:
+	_zoll.text = "%d Zoll" % roundi(Einst.hole("studio_zoll"))
+	_zoll_regler.set_value_no_signal(Einst.hole("studio_zoll"))
+	for w: Callable in _waehler:
+		w.call()
 
 
 func _status(t: String, bereit: bool) -> void:
@@ -98,4 +118,5 @@ func _wahl(namen: Array, schluessel: String, werte: Array) -> HBoxContainer:
 		kn.append(b)
 		z.add_child(b)
 	malen.call()
+	_waehler.append(malen)
 	return z

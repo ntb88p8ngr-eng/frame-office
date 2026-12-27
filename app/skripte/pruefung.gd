@@ -41,6 +41,50 @@ func _klick(k: Control) -> void:
 	await get_tree().process_frame
 
 
+## Klick auf einen beliebigen Schirm, Strahl von schräg oben
+func _klick_auf(s: Schirm, k: Control) -> void:
+	var px := k.get_global_rect().get_center() / Vector2(s.ansicht.size)
+	var q: Transform3D = s._quad.global_transform
+	var ziel := q * Vector3((px.x - 0.5) * s.mass.x, (0.5 - px.y) * s.mass.y, 0)
+	var von := ziel + q.basis.z.normalized() * 0.5
+	var t := s.treffer(von, (ziel - von).normalized())
+	_soll("Strahl trifft", not t.is_empty())
+	s.zeigen(t.pixel)
+	s.druecken(true, t.pixel)
+	await get_tree().process_frame
+	s.druecken(false, t.pixel)
+	await get_tree().process_frame
+
+
+## Prüft: nichts überschneidet sich, alles steht über dem Tisch und schaut zum Platz
+func _anordnung(l: Array[Transform3D], zoll: float) -> String:
+	var b := zoll * 0.0254 * 0.8716
+	var h := b * 9 / 16
+	for i in l.size():
+		for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1)]:
+			if (l[i] * Vector3(e.x * b / 2, e.y * h / 2, 0)).y < 0.03:
+				return "zu tief"
+		var zum_auge := (Studio.AUGE - l[i].origin).normalized()
+		if l[i].basis.z.dot(zum_auge) < 0.85:
+			return "schaut weg: %.2f" % l[i].basis.z.dot(zum_auge)
+		for k in range(i + 1, l.size()):
+			# Eckpunkte des einen dürfen nicht im anderen liegen
+			for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2.ZERO]:
+				var p := l[k].affine_inverse() * (l[i] * Vector3(e.x * b / 2, e.y * h / 2, 0))
+				if absf(p.x) < b / 2 - 0.002 and absf(p.y) < h / 2 - 0.002 and absf(p.z) < 0.02:
+					return "überschneidet sich: %d und %d" % [i, k]
+			# Nachbarn dürfen sich auch aus Sicht des Platzes nicht verdecken
+			for e: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+				var t := l[k].affine_inverse()
+				var o := t * Studio.AUGE
+				var d := t * (l[i] * Vector3(e.x * b / 2 * 0.995, e.y * h / 2 * 0.98, 0)) - o
+				if absf(d.z) > 0.001:
+					var q := o + d * (-o.z / d.z)
+					if -o.z / d.z > 0 and absf(q.x) < b / 2 * 0.985 and absf(q.y) < h / 2 * 0.97:
+						return "verdeckt: %d und %d" % [i, k]
+	return ""
+
+
 func _knopf(wurzel: Node, text: String) -> Button:
 	for b: Button in wurzel.find_children("*", "Button", true, false):
 		if b.text == text and b.is_visible_in_tree():
@@ -119,13 +163,13 @@ func _lauf() -> void:
 		await _klick(_os._icons.steamlink)
 		for i in 40:
 			await _warte(0.25)
-			if Fenster.laeuft() and Fenster.textur.get_width() > 0:
+			if _os.fenster.laeuft() and _os.fenster.textur.get_width() > 0:
 				break
-		_soll("Steam Link findet den Stream", Fenster.laeuft() and Fenster.ist_stream(Fenster.eintrag))
-		_soll("Bild kommt an", Fenster.textur.get_size() == Vector2(800, 450), Fenster.textur.get_size())
+		_soll("Steam Link findet den Stream", _os.fenster.laeuft() and Fenster.ist_stream(_os.fenster.eintrag))
+		_soll("Bild kommt an", _os.fenster.textur.get_size() == Vector2(800, 450), _os.fenster.textur.get_size())
 		OS.kill(pid)
 		await _warte(1.0)
-		_soll("Ende wird erkannt", not Fenster.laeuft())
+		_soll("Ende wird erkannt", not _os.fenster.laeuft())
 		_soll("Speicher aufgeräumt", not Array(DirAccess.get_files_at("/dev/shm")).any(func(f: String) -> bool: return f.begins_with("frame-office-%d" % OS.get_process_id())))
 	else:
 		print("  –       Fensterspiegelung übersprungen (Helfer oder xclock fehlt)")
@@ -153,6 +197,41 @@ func _lauf() -> void:
 	_soll("Hand: Berühren öffnet App", _os.offen != null and _os.offen.info.id == "licht")
 	_os.nach_hause()
 	await _warte(0.4)
+
+	# Studio-Schreibtisch
+	var st: Studio = _haupt.studio
+	for n in range(1, 7):
+		for zoll in [24.0, 34.0, 50.0]:
+			var fehler := _anordnung(Studio.anordnen(n, zoll), zoll)
+			if fehler:
+				_soll("Anordnung %d × %d Zoll" % [n, zoll], false, fehler)
+	Einst.setze("studio_anzahl", 6)
+	await _warte(0.3)
+	_soll("Sechs Monitore", st.paare().size() == 6 and _haupt.spieler.schirme.size() == 9)
+	var dritter: ChefOS = st.paare()[2][1]
+	dritter.oeffnen("uhr")
+	_os.oeffnen("rechner")
+	_soll("Jeder Monitor hat seine App", dritter.offen.info.id == "uhr" and _os.offen.info.id == "rechner")
+	_os.nach_hause()
+	await _warte(1.0)
+	Einst.setze("studio_zoll", 50.0)
+	_soll("Größe folgt dem Regler", is_equal_approx(st.paare()[0][0]._quad.scale.x, 50 * 0.0254 * 0.8716))
+	var feldknopf := func(t: String) -> Button: return _knopf(st._feld.ansicht, t)
+	await _klick_auf(st._feld, feldknopf.call("−"))
+	await _warte(0.2)
+	_soll("Bedienfeld: ein Monitor weniger", st.paare().size() == 5, st.paare().size())
+	Einst.setze("studio_anzahl", 2)
+	await _warte(0.3)
+	Einst.setze("hintergrund", 1)
+	Einst.setze("hintergrund", 0)
+	Einst.setze("studio_anzahl", 3)
+	await _warte(1.0)
+	_soll("Monitor kommt mit seiner App zurück", st.paare()[2][1].offen != null and st.paare()[2][1].offen.info.id == "uhr")
+	await _klick_auf(st._feld, feldknopf.call("Hinsetzen"))
+	await _warte(0.2)
+	_soll("Platz am Studio", _haupt.spieler.kamera.global_position.distance_to(Vector3(2.25, 1.24, 1.70)) < 0.05, _haupt.spieler.kamera.global_position)
+	Einst.setze("studio_zoll", 34.0)
+	_haupt.spieler.setzen("chef")
 
 	# Leistungsregelung
 	var l := Leistung.new(_haupt.welt, false)

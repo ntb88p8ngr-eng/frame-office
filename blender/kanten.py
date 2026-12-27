@@ -105,7 +105,8 @@ def einruecken(netz, g, texel=1.6):
         roh[start:start + len(u) * 8] = neu[o:o + len(u)].tobytes()
 
 
-groessen = {"raum": 2048, "moebel": 2048, "tisch": 1024}
+groessen = {os.path.basename(q).split("_")[1]: int(q.rsplit("_", 1)[1].split("x")[0]) for q in glob.glob(os.path.join(ORDNER, "licht_*_a_*.raw"))}
+groessen.pop("boden", None)
 for name, g in groessen.items():
     einruecken(netze[name], g)
 open(ZIEL, "wb").write(roh)

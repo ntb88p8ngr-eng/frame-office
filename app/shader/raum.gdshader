@@ -13,6 +13,7 @@ uniform float rauheit = 0.5;
 uniform float metall = 0.0;
 uniform float glanz = 0.04;
 uniform float gespiegelt = 0.0;
+uniform vec3 toenung = vec3(1.0);
 
 const vec3 KASTEN_MIN = vec3(-5.0, 0.0, -6.0);
 const vec3 KASTEN_MAX = vec3(9.4, 3.4, 6.0);
@@ -25,7 +26,7 @@ varying vec3 grund;
 void vertex() {
 	ort = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	norm = normalize(mat3(MODEL_MATRIX) * NORMAL);
-	grund = pow(COLOR.rgb, vec3(2.2));
+	grund = pow(COLOR.rgb, vec3(2.2)) * toenung;
 }
 
 void fragment() {
