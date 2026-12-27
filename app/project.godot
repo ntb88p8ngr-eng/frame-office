@@ -15,6 +15,7 @@ config/custom_user_dir_name="frame-office"
 [audio]
 
 general/text_to_speech=false
+driver/enable_input=true
 
 [autoload]
 
@@ -24,6 +25,7 @@ Aktuell="*res://skripte/aktuell.gd"
 Ki="*res://skripte/ki.gd"
 Sprache="*res://skripte/sprache.gd"
 Programme="*res://skripte/programme.gd"
+Team="*res://skripte/team.gd"
 
 [display]
 

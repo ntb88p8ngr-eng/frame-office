@@ -14,6 +14,8 @@ const STANDARD := {
 	"claude_modell": "", "claude_zugriff": true,
 	"licht_raeume": {}, "wand_inhalt": "dashboard",
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
+	"frage_geduld": 180.0, "leiter_ohne_frage": 3, "leiter_takt": 15.0, "leiter_anbieter": "", "leiter_modell": "", "budget_auftrag": 3.0, "budget_ziel": 15.0, "tokens_auftrag": 600000,
+	"stimme_agents": true, "sprechen_sofort": true, "tafeln": {},
 }
 
 var _cfg := ConfigFile.new()

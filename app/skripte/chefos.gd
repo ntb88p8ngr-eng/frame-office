@@ -11,6 +11,7 @@ const APPS := [
 	{"id": "steamlink", "name": "Steam Link", "icon": "steamlink", "farbe": Color(0.07, 0.24, 0.38)},
 	{"id": "fenster", "name": "Fenster", "icon": "fenster", "farbe": Color(0.2, 0.23, 0.3)},
 	{"id": "claude", "name": "Claude", "icon": "claude", "farbe": Color(0.75, 0.35, 0.2)},
+	{"id": "ueberwachung", "name": "Überwachung", "icon": "ueberwachung", "farbe": Color(0.24, 0.28, 0.7)},
 	{"id": "programme", "name": "Programme", "icon": "programme", "farbe": Color(0.15, 0.16, 0.2)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
@@ -24,7 +25,7 @@ const APPS := [
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
-const DOCK := ["steamlink", "claude", "musik", "licht", "einstellungen"]
+const DOCK := ["steamlink", "claude", "ueberwachung", "musik", "licht", "einstellungen"]
 const JE_SEITE := 15
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
@@ -117,6 +118,7 @@ func _ready() -> void:
 	_hinweise.custom_minimum_size = Vector2(580, 0)
 	_hinweise.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hinweise)
+	add_child(TeamMeldungen.new(self))
 	get_viewport().gui_focus_changed.connect(_fokus)
 	_pfeil = Control.new()
 	_pfeil.mouse_filter = MOUSE_FILTER_IGNORE
