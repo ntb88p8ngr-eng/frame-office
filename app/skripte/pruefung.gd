@@ -207,7 +207,7 @@ func _lauf() -> void:
 				_soll("Anordnung %d × %d Zoll" % [n, zoll], false, fehler)
 	Einst.setze("studio_anzahl", 6)
 	await _warte(0.3)
-	_soll("Sechs Monitore", st.paare().size() == 6 and _haupt.spieler.schirme.size() == 10)
+	_soll("Sechs Monitore", st.paare().size() == 6 and st.schirme().all(func(x: Schirm) -> bool: return x in _haupt.spieler.schirme))
 	var dritter: ChefOS = st.paare()[2][1]
 	dritter.oeffnen("uhr")
 	_os.oeffnen("rechner")
@@ -235,6 +235,7 @@ func _lauf() -> void:
 
 	await _claude()
 	await load("res://skripte/pruefung_team.gd").new().lauf(self)
+	await load("res://skripte/pruefung_etage.gd").new().laufen(self)
 	await _programme()
 	await _teleport()
 

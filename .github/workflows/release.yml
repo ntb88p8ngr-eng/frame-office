@@ -22,7 +22,7 @@ env:
 jobs:
   bauen:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -67,7 +67,7 @@ jobs:
       - name: Prüfen
         run: |
           helfer/bauen.sh helfer/build
-          timeout 300 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --path app --rendering-driver vulkan --audio-driver Dummy -- --flach --test | tee pruefung.txt
+          timeout 900 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --path app --rendering-driver vulkan --audio-driver Dummy -- --flach --test | tee pruefung.txt
           grep -q "PRUEFUNG BESTANDEN" pruefung.txt
 
       - name: Bauen

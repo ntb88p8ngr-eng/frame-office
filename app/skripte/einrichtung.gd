@@ -73,11 +73,6 @@ func _bauen(r: String) -> void:
 			_setze(r, "praesentation", BREIT, vorfuehrung)
 			var a := ArchivSchirm.new()
 			_setze(r, "archiv_pc", KLEIN, a)
-			a.vorfuehren.connect(func(id: Variant) -> void: vorfuehrung.zeige(id))
-			Team.vorfuehrung_gewuenscht.connect(func(id: String, erklaeren: bool) -> void:
-				vorfuehrung.zeige(id)
-				if erklaeren:
-					vorfuehrung.erklaeren())
 			vorfuehrung.redner.connect(belegschaft.redner)
 			vorfuehrung.ende.connect(belegschaft.redner.bind(null))
 		"chef":
