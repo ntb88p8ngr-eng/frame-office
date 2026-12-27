@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, shadows_disabled, fog_disabled, blend_premul_alpha, depth_draw_never, cull_disabled;
+render_mode unshaded, shadows_disabled, fog_disabled, blend_premul_alpha, depth_draw_never, cull_back;
 #include "gemeinsam.gdshaderinc"
 // Glas beweglicher Dinge: Eckfarbe tönt, Ränder und Spiegelungen machen die Form
 
@@ -41,10 +41,11 @@ void fragment() {
 	vec3 bild = textureLod(spiegel_a, uv, 1.0).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.0).rgb * akzent;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
 	float rand = pow(1.0 - nv, 3.0);
-	float f = 0.05 + 0.7 * pow(1.0 - nv, 5.0);
+	float f = 0.035 + 0.65 * pow(1.0 - nv, 5.0);
 	vec3 licht = licht_a * warm + licht_b * akzent + licht_c * 1.5 + zusatz;
 	float dicht = 1.0 - min(farbe.r, min(farbe.g, farbe.b));
-	vec3 c = min(bild, vec3(9.0)) * f + farbe * licht * (0.025 + 0.42 * rand + 0.45 * dicht) + hervor * vec3(1.0, 0.72, 0.45) * rand * 0.7;
-	ALBEDO = tonwert(c);
+	vec3 c = min(bild, vec3(9.0)) * f + farbe * licht * (0.012 + 0.40 * rand + 0.40 * dicht) + hervor * vec3(1.0, 0.72, 0.45) * rand * 0.7;
+	// Der Hintergrund ist schon durch die Tonwertkurve: nur den Zuwachs draufgeben, sonst wird Glas milchig
+	ALBEDO = max(tonwert(c + vec3(0.09)) - tonwert(vec3(0.09)), vec3(0.0)) + tonwert(farbe * licht * 0.5) * dicht * 0.55;
 	ALPHA = clamp(0.02 + 0.20 * rand + dicht * 0.55, 0.0, 0.92);
 }

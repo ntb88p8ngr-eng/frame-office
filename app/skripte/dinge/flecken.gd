@@ -7,6 +7,7 @@ const NASS := 26
 const CODE := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, depth_draw_never, blend_premul_alpha, cull_disabled;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 varying flat vec4 w;
 void vertex() { w = INSTANCE_CUSTOM; }
 void fragment() {
@@ -20,7 +21,7 @@ void fragment() {
 		float zack = 0.05 * sin(atan(p.y, p.x) * 5.0 + w.z * 40.0) + 0.03 * sin(atan(p.y, p.x) * 11.0 + w.z * 17.0);
 		float a = w.x < 1.5 ? smoothstep(0.075, 0.0, abs(r - 0.82 + zack * 0.12)) * (0.65 + 0.35 * sin(atan(p.y, p.x) * 2.0 + w.z * 9.0)) + 0.10 * (1.0 - smoothstep(0.7, 0.82, r)) : 1.0 - smoothstep(0.62, 0.78, r + zack * 1.6);
 		float rand = w.x < 1.5 ? a : a * smoothstep(0.45, 0.75, r + zack);
-		vec3 licht = vec3(0.10, 0.09, 0.08) * warm_staerke + akzent_licht * 0.05 + vec3(0.01, 0.01, 0.02);
+		vec3 licht = vec3(0.10, 0.09, 0.08) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.05 + vec3(0.01, 0.01, 0.02);
 		ALBEDO = tonwert(licht * (rand * 1.6 + a * 0.25)) * w.y;
 		ALPHA = a * w.y * (w.x > 2.5 ? 0.55 : 0.22);
 	}
@@ -42,6 +43,7 @@ func _init() -> void:
 	m.shader = Shader.new()
 	m.shader.code = CODE
 	m.render_priority = -1
+	Lager.mitschalten(m, "hier")
 	q.material = m
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D

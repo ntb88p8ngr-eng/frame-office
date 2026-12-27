@@ -149,6 +149,7 @@ func aktiv(raum: String, an: bool) -> void:
 func sicht() -> void:
 	for r in RAEUME:
 		aktiv(r, haupt.welt.zeigt(r))
+	Lager.hier(Lager.raum_von(kopf().origin))
 
 
 func _huelle(raum: String) -> void:
@@ -214,6 +215,7 @@ func licht_neu(raum: String) -> void:
 		(schalter[raum] as Lichtschalter).setzen(w.x, w.y)
 	if Lager.raeume.has(raum):
 		Lager.schalten(raum, w)
+	Lager.hier(Lager.raum_von(kopf().origin))
 
 
 # ------------------------------------------------------------------ Bauen

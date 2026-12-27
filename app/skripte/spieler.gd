@@ -334,7 +334,7 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 		strahl.visible = false
 		return
 	if da:
-		fuehren(h, ziel.global_position, -ziel.global_basis.z, ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
+		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) else ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
 
 
 ## Wertet einen Zeigestrahl aus: Berührung, Abzug und Rollen

@@ -5,6 +5,7 @@ extends MeshInstance3D
 const CODE := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, blend_premul_alpha, cull_disabled, skip_vertex_transform;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 instance uniform vec3 von = vec3(0.0);
 instance uniform vec3 tempo = vec3(0.0);
 instance uniform vec4 farbe : source_color = vec4(0.6, 0.8, 1.0, 0.5);
@@ -23,9 +24,9 @@ void vertex() {
 }
 void fragment() {
 	float rand = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 2.0);
-	vec3 licht = vec3(0.34, 0.30, 0.25) * warm_staerke + akzent_licht * 0.16 + vec3(0.05, 0.05, 0.08);
+	vec3 licht = vec3(0.34, 0.30, 0.25) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.16 + vec3(0.05, 0.05, 0.08);
 	float a = clamp(farbe.a * 0.8 + rand * 0.3, 0.0, 1.0);
-	ALBEDO = tonwert(farbe.rgb * licht * (0.8 + 1.0 * rand)) * a + tonwert(vec3(0.30) * rand * licht);
+	ALBEDO = tonwert(farbe.rgb * licht * (0.8 + 1.0 * rand) + vec3(0.22) * rand * licht) * a;
 	ALPHA = a;
 }"
 static var _netz: ArrayMesh
@@ -53,6 +54,7 @@ func _init() -> void:
 		_stoff.shader = Shader.new()
 		_stoff.shader.code = CODE
 		_stoff.render_priority = 5
+		Lager.mitschalten(_stoff, "hier")
 	mesh = _netz
 	material_override = _stoff
 	custom_aabb = AABB(Vector3(-60, -2, -60), Vector3(120, 8, 120))

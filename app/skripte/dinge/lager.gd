@@ -20,6 +20,7 @@ static var raeume := {
 static var _netze := {}
 static var _scherben := {}
 static var _stoffe := {}
+static var _mit := {}
 static var daten := {}
 
 
@@ -88,6 +89,9 @@ static func raum_licht(raum: String, werte: Dictionary) -> void:
 	for k: String in _stoffe:
 		if k.begins_with(raum + "/"):
 			_raumwerte(raum, _stoffe[k])
+	for m: ShaderMaterial in _mit:
+		if _mit[m] == raum and raeume[raum].has("schalter"):
+			m.set_shader_parameter("schalter", raeume[raum].schalter)
 
 
 ## Übernimmt Spiegelbilder, Kästen und Helligkeit aller Räume aus der Welt
@@ -98,7 +102,19 @@ static func von_welt(w: Welt) -> void:
 		var s := w.schalter(r)
 		var l := w.raumlicht(r, false)
 		raum_licht(r, {"spiegel_a": Welt.karte(karte + "a"), "spiegel_b": Welt.karte(karte + "b"), "kasten_min": m[2], "kasten_max": m[3], "kasten_ort": m[4], "nach_lokal": Projection(Welt.lage_von(r).affine_inverse()), "schalter": s,
-			"a": (l[0] as Vector3) * 1.7, "b": (l[1] as Vector3) * 2.4, "c": (l[2] as Vector3) * 2.0})
+			"a": (l[0] as Vector3) * 1.7, "b": (l[1] as Vector3) * 1.1, "c": (l[2] as Vector3) * 3.0})
+
+
+## Eigenes Material, das den Lichtschalter eines Raums mitbekommt. raum "hier" = wo der Spieler gerade ist
+static func mitschalten(m: ShaderMaterial, raum: String) -> void:
+	_mit[m] = raum
+	m.set_shader_parameter("schalter", (raeume.get(raum, {}) as Dictionary).get("schalter", Vector2.ONE))
+
+
+static func hier(raum: String) -> void:
+	for m: ShaderMaterial in _mit:
+		if _mit[m] == "hier":
+			m.set_shader_parameter("schalter", (raeume.get(raum, {}) as Dictionary).get("schalter", Vector2.ONE))
 
 
 static func schalten(raum: String, s: Vector2) -> void:

@@ -303,6 +303,7 @@ class Aquarium:
 	const FISCH := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 uniform float schreck = 0.0;
 varying vec3 farbe;
 varying float oben;
@@ -327,12 +328,13 @@ void vertex() {
 	farbe = pow(COLOR.rgb, vec3(2.2));
 }
 void fragment() {
-	vec3 licht = vec3(0.42, 0.62, 0.70) * warm_staerke * mix(0.25, 1.2, oben) + akzent_licht * 0.12 + vec3(0.03, 0.05, 0.07);
+	vec3 licht = vec3(0.42, 0.62, 0.70) * warm_staerke * schalter.x * mix(0.25, 1.2, oben) + akzent_licht * schalter.y * 0.12 + vec3(0.03, 0.05, 0.07);
 	ALBEDO = tonwert(farbe * licht + farbe * 0.02);
 }"
 	const BLASEN := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, depth_draw_never, blend_add, skip_vertex_transform;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 varying float hell;
 void vertex() {
 	vec4 c = INSTANCE_CUSTOM;
@@ -347,19 +349,20 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float a = smoothstep(1.0, 0.86, r) * smoothstep(0.55, 0.92, r) * 0.7 + 0.8 * smoothstep(0.28, 0.0, length(p - vec2(-0.35, -0.35)));
-	ALBEDO = tonwert(vec3(0.40, 0.60, 0.70) * (warm_staerke + 0.12) + akzent_licht * 0.08) * a * hell;
+	ALBEDO = tonwert(vec3(0.40, 0.60, 0.70) * (warm_staerke * schalter.x + 0.12) + akzent_licht * schalter.y * 0.08) * a * hell;
 }"
 	const WASSER := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, depth_draw_never, blend_premul_alpha;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 varying vec3 q;
 varying vec3 n;
 void vertex() { q = VERTEX; n = NORMAL; }
 void fragment() {
 	float w = sin(q.x * 31.0 + sin(q.y * 23.0 + TIME * 1.3) * 1.4 + TIME * 0.9) * sin(q.y * 27.0 - TIME * 1.1 + sin(q.x * 19.0 - TIME) * 1.3);
-	float k = pow(max(w, 0.0), 5.0);
+	float k = pow(max(w, 0.0), 5.0) * 0.35;
 	float rand = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 4.0);
-	vec3 licht = vec3(0.35, 0.60, 0.72) * warm_staerke + akzent_licht * 0.05 + vec3(0.02, 0.04, 0.06);
+	vec3 licht = vec3(0.35, 0.60, 0.72) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.05 + vec3(0.02, 0.04, 0.06);
 	float tiefe = 0.10 + 0.10 * smoothstep(0.3, -0.3, q.y);
 	ALBEDO = tonwert(vec3(0.05, 0.42, 0.50) * licht * (0.35 + k * 1.2) + licht * rand * 0.5) * (0.35 + rand * 0.5 + step(0.5, n.y) * 0.4);
 	ALPHA = clamp(tiefe + rand * 0.25 + step(0.5, n.y) * 0.25, 0.0, 1.0);
@@ -376,7 +379,7 @@ void fragment() {
 		_stoff = fische.material_override
 		for i in 16:
 			fische.multimesh.set_instance_transform(i, Transform3D())
-			fische.multimesh.set_instance_custom_data(i, Color(saat.randf(), saat.randf_range(0.10, 0.95), saat.randf_range(0.5, 1.5), saat.randf_range(0.045, 0.085)))
+			fische.multimesh.set_instance_custom_data(i, Color(saat.randf(), saat.randf_range(0.10, 0.95), saat.randf_range(0.5, 1.5), saat.randf_range(0.060, 0.115)))
 			var f: Color = [Color(1, 1, 1), Color(0.45, 0.85, 1.2), Color(1.1, 1.0, 0.35), Color(1, 0.55, 0.75)][i % 4]
 			fische.multimesh.set_instance_color(i, f)
 		var q := QuadMesh.new()
@@ -392,6 +395,7 @@ void fragment() {
 		var m := ShaderMaterial.new()
 		m.shader = Shader.new()
 		m.shader.code = WASSER
+		Lager.mitschalten(m, "kantine")
 		m.render_priority = 3
 		w.material_override = m
 		w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -415,6 +419,7 @@ void fragment() {
 		var m := ShaderMaterial.new()
 		m.shader = Shader.new()
 		m.shader.code = code
+		Lager.mitschalten(m, "kantine")
 		m.render_priority = rang
 		k.material_override = m
 		k.custom_aabb = AABB(Vector3(-0.95, -0.35, -0.25), Vector3(1.9, 0.7, 0.5))

@@ -90,6 +90,7 @@ class Spuelung:
 	const CODE := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, depth_draw_never, blend_premul_alpha;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 instance uniform float kraft = 0.0;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -97,9 +98,9 @@ void fragment() {
 	float s = sin(a * 3.0 + 9.0 * r - TIME * 11.0) * 0.5 + 0.5;
 	float s2 = sin(a * 7.0 - 14.0 * r + TIME * 17.0) * 0.5 + 0.5;
 	float w = (s * 0.7 + s2 * 0.4) * smoothstep(1.0, 0.75, r) * kraft;
-	vec3 licht = vec3(0.45, 0.42, 0.38) * warm_staerke + akzent_licht * 0.1 + vec3(0.02);
-	ALBEDO = tonwert(vec3(0.75, 0.92, 1.0) * licht * w);
-	ALPHA = w * 0.8;
+	vec3 licht = vec3(0.45, 0.42, 0.38) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.1 + vec3(0.02);
+	ALBEDO = tonwert(vec3(0.42, 0.55, 0.60) * licht * w) * 0.7;
+	ALPHA = w * 0.55;
 }"
 	var schuessel := Vector3.ZERO
 	var spuelt := 0.0
@@ -119,6 +120,7 @@ void fragment() {
 		var m := ShaderMaterial.new()
 		m.shader = Shader.new()
 		m.shader.code = CODE
+		Lager.mitschalten(m, "wc")
 		_w.material_override = m
 		_w.top_level = true
 		_w.visible = false

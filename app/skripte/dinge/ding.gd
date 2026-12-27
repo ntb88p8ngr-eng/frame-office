@@ -378,6 +378,10 @@ func folgen(dt: float) -> void:
 
 ## Jedes Bild, solange eine Hand es hält: ohne Verzögerung an der Hand zeichnen
 func im_griff(_h: Hand, _dt: float) -> void:
+	if Engine.get_process_frames() % 40 == 0:       # Licht des Raums, durch den man es trägt
+		var r := Lager.raum_von(global_position)
+		if r and r != raum:
+			umziehen(r)
 	var z := ziel_lage()
 	if mass < 3.0 and z.origin.distance_to(global_position) < 0.05 + haende[0].tempo.length() * 0.03:
 		bild.top_level = true

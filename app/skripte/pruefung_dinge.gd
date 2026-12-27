@@ -24,7 +24,7 @@ func lauf(pruefung: Node, haupt: Node3D) -> void:
 	for i in 4:
 		await _bild()
 	for teil: Array in [["Ordnung", _ordnung], ["Greifen", _greifen_werfen.bind(r, li)], ["Bruch", _zerbrechen.bind(r)], ["Trinken", _trinken.bind(r, li)], ["Rauchen", _rauchen.bind(r, li)],
-		["Schalter", _schalter.bind(r)], ["Kleines", _kleines.bind(r)], ["Roboter", _roboter], ["Physik", _flipper_physik], ["Flipper", _flipper.bind(r, li)], ["Räume", _raeume.bind(r)]]:
+		["Schalter", _schalter.bind(r)], ["Maus", _maus], ["Kleines", _kleines.bind(r)], ["Roboter", _roboter], ["Physik", _flipper_physik], ["Flipper", _flipper.bind(r, li)], ["Räume", _raeume.bind(r)]]:
 		var t0 := Time.get_ticks_msec()
 		await (teil[1] as Callable).call()
 		print("        %s: %.1f s" % [teil[0], (Time.get_ticks_msec() - t0) / 1000.0])
@@ -393,6 +393,49 @@ func _schalter(r: Dictionary) -> void:
 	la.schalten()
 	p._soll("Tischlampe aus", not la.an and not la._schein.visible)
 	la.schalten()
+	h.spieler.setzen("chef")
+
+
+## Am Bildschirm: nehmen mit E, benutzen mit Klick, werfen mit F, trinken mit T
+func _maus() -> void:
+	h.spieler.setzen("chef")
+	await _bild()
+	var k: Camera3D = h.spieler.kamera
+	var d := _ding("ente")
+	d.zurueck()
+	k.look_at(d.global_position + Vector3(0, 0.04, 0))
+	await _bild()
+	var mitte := k.unproject_position(d.global_position + Vector3(0, 0.04, 0))
+	h.spieler._maus = mitte
+	await _bild()
+	var taste := func(c: Key) -> void:
+		var e := InputEventKey.new()
+		e.physical_keycode = c
+		e.pressed = true
+		g._unhandled_input(e)
+	taste.call(KEY_E)
+	p._soll("Maus: E holt das Ding", await _warte_auf(func() -> bool: return g.maus.haelt == d, 200), g.maus.haelt)
+	await _takt(20)
+	p._soll("Maus: Ding schwebt vor der Kamera", d.griffpunkt(Vector3.ZERO).distance_to(g.maus.lage.origin) < 0.06, d.global_position)
+	taste.call(KEY_F)
+	await _takt(6)
+	p._soll("Maus: F wirft", g.maus.haelt == null and d.linear_velocity.length() > 2.0, d.linear_velocity)
+	d.zurueck()
+	var gl := _ding("tumbler") as Gefaess
+	gl.zurueck()
+	await _takt(3)
+	g.maus.weite = 0.6
+	gl.nehmen(g.maus)
+	g.maus.zum_mund = 1.0
+	var war := gl.getrunken
+	for i in 160:
+		g.maus.zum_mund = 1.0
+		await _bild()
+		if gl.getrunken > war + 0.02:
+			break
+	p._soll("Maus: am Mund wird getrunken", gl.getrunken > war + 0.02, [gl.getrunken, gl.menge])
+	g.oeffnen(g.maus, false)
+	gl.zurueck()
 	h.spieler.setzen("chef")
 
 

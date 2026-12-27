@@ -299,6 +299,8 @@ func _process(dt: float) -> void:
 				h.haelt.reset_physics_interpolation()
 		if not h.da:
 			continue
+		if not h.maus:                         # der Abzug gehört dann nicht den Bildschirmen
+			h.quelle["voll"] = h.haelt != null or h.griff != null or h.belegt
 		if h.greift and not is_physics_processing():
 			set_physics_process(true)
 		if h.haelt:
@@ -450,7 +452,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-## Bewegt eine beliebige Hand etwas in der Nähe von p? Für Wasserhahn, Föhn und Boxsack
+## Ist eine Hand in der Nähe von p? (Maus nur, wenn sie etwas hält) Für Wasserhahn, Föhn und Boxsack
 func hand_bei(p: Vector3, r: float) -> Hand:
 	for h in haende:
 		if h.da and h.lage.origin.distance_to(p) < r and (not h.maus or h.haelt):

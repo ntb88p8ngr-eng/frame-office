@@ -7,8 +7,8 @@ const MASSE := {   # Innenmaß: Radius, unten, oben, Mund (Höhe, Radius), Liter
 	"flasche_a": [0.0350, 0.012, 0.150, 0.256, 0.004, 0.70, false], "flasche_b": [0.0315, 0.012, 0.185, 0.291, 0.004, 0.70, false], "flasche_c": [0.0295, 0.012, 0.190, 0.296, 0.004, 0.70, false],
 }
 const STOFFE := {
-	"whisky": {"farbe": Color(0.72, 0.30, 0.03, 0.72), "name": "Whisky"}, "kraeuter": {"farbe": Color(0.30, 0.48, 0.08, 0.62), "name": "Kräuter"},
-	"wasser": {"farbe": Color(0.72, 0.86, 0.95, 0.22), "name": "Wasser"}, "kaffee": {"farbe": Color(0.16, 0.065, 0.022, 0.96), "name": "Kaffee"}, "limo": {"farbe": Color(0.90, 0.55, 0.05, 0.60), "name": "Limo"},
+	"whisky": {"farbe": Color(0.56, 0.31, 0.03, 0.80), "name": "Whisky"}, "kraeuter": {"farbe": Color(0.30, 0.48, 0.08, 0.62), "name": "Kräuter"},
+	"wasser": {"farbe": Color(0.40, 0.55, 0.64, 0.18), "name": "Wasser"}, "kaffee": {"farbe": Color(0.16, 0.065, 0.022, 0.96), "name": "Kaffee"}, "limo": {"farbe": Color(0.90, 0.55, 0.05, 0.60), "name": "Limo"},
 }
 static var gefaesse: Array[Gefaess] = []
 static var _strahlen: Array[Strahl] = []

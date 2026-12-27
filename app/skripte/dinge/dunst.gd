@@ -7,6 +7,7 @@ enum { RAUCH, DAMPF, FUNKE, TROPFEN, STAUB }
 const CODE := "shader_type spatial;
 render_mode unshaded, shadows_disabled, fog_disabled, depth_draw_never, blend_premul_alpha, cull_disabled, skip_vertex_transform;
 #include \"res://shader/gemeinsam.gdshaderinc\"
+uniform vec2 schalter = vec2(1.0);
 varying flat vec4 w;
 varying flat vec4 c;
 void vertex() {
@@ -32,7 +33,7 @@ void fragment() {
 	float a = 1.0 - smoothstep(0.0, 1.0, r);
 	if (w.x < 1.5 || w.x > 3.5) {
 		a *= 0.72 + 0.28 * sin(p.x * 4.0 + w.w * 30.0) * sin(p.y * 4.5 + w.w * 17.0);
-		vec3 licht = vec3(0.30, 0.27, 0.24) * warm_staerke + akzent_licht * 0.12 + vec3(0.05, 0.05, 0.07);
+		vec3 licht = vec3(0.30, 0.27, 0.24) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.12 + vec3(0.05, 0.05, 0.07);
 		ALBEDO = tonwert(c.rgb * licht) * a * w.y;
 		ALPHA = a * w.y;
 	} else {
@@ -57,6 +58,7 @@ func _init() -> void:
 	m.shader = Shader.new()
 	m.shader.code = CODE
 	m.render_priority = 6
+	Lager.mitschalten(m, "hier")
 	q.material = m
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
