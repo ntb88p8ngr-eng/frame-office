@@ -17,7 +17,7 @@ func bauen() -> void:
 		["Größe", UI.regler(0.6, 1.5, Einst.hole("monitor_groesse"), func(w: float) -> void: Einst.setze("monitor_groesse", w))],
 		["Näher heran", UI.regler(0, 0.6, Einst.hole("monitor_abstand"), func(w: float) -> void: Einst.setze("monitor_abstand", w))],
 		["Helligkeit", UI.regler(0.3, 1.3, Einst.hole("helligkeit"), func(w: float) -> void: Einst.setze("helligkeit", w))],
-		["Bild auch an der Wand zeigen", UI.schalter(Einst.hole("wand_an"), func(w: bool) -> void: Einst.setze("wand_an", w))],
+		["Große Wand", _wahl(["Dashboard", "Chef-PC", "Aus"], "wand_inhalt", ["dashboard", "pc", "aus"])],
 	])
 	_zoll = UI.text("", 28, 520, UI.LEISE)
 	_zoll.custom_minimum_size.x = 120

@@ -579,9 +579,7 @@ func _geduld() -> void:
 		if not m.frage.get("gemeldet", false) and Time.get_ticks_msec() - int(m.frage.get("ab", 0)) > float(Einst.hole("frage_geduld")) * 1000.0:
 			m.frage["gemeldet"] = true
 			kommt_ins_buero.emit(m)
-			frage_gestellt.emit(m)
-			if Einst.hole("stimme_agents"):
-				Sprache.vorlesen("Chef, hast du kurz Zeit? " + String(m.frage.text), m.stimme, m)
+			frage_gestellt.emit(m)         # vorgelesen wird sie, wenn die Figur im Büro ankommt
 
 
 func mitteilen(m: Mitarbeiter, text: String) -> void:

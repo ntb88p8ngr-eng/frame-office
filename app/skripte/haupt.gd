@@ -13,6 +13,7 @@ var leistung: Leistung
 var studio: Studio
 var schwebende: Array[SchwebeSchirm] = []
 var _gehalten := {}
+var einrichtung: Einrichtung
 var _farbton := 0.0
 
 
@@ -45,12 +46,15 @@ func _ready() -> void:
 	studio.geaendert.connect(_schirme_sammeln)
 	studio.hinsetzen.connect(func() -> void: spieler.setzen("studio"))
 	add_child(studio)
+	einrichtung = Einrichtung.new(self)
+	einrichtung.schirme_geaendert.connect(_schirme_sammeln)
+	add_child(einrichtung)
 	Programme.schweben_gewuenscht.connect(schweben)
 	spieler.greifen.connect(_greifen)
 	_schirme_sammeln()
 	spieler.menue.connect(func() -> void: _os_im_blick().nach_hause())
 	Einst.geaendert.connect(_anwenden)
-	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_an", "drehschritt", "tempo"]:
+	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_inhalt", "drehschritt", "tempo"]:
 		_anwenden(n)
 	# Meldet dem Starter nach ein paar Sekunden, dass diese Version läuft
 	get_tree().create_timer(12).timeout.connect(func() -> void:
@@ -76,6 +80,8 @@ func _ready() -> void:
 func _schirme_sammeln() -> void:
 	var l: Array[Schirm] = [monitor, wand, spieler.menue_tafel]
 	l.append_array(studio.schirme())
+	if einrichtung:
+		l.append_array(einrichtung.schirme())
 	for s in schwebende:
 		l.append(s)
 		l.append(s.leiste)
@@ -169,8 +175,8 @@ func _anwenden(n: String) -> void:
 		"helligkeit":
 			monitor.helligkeit = Einst.hole(n)
 			wand.helligkeit = float(Einst.hole(n)) * 0.9
-		"wand_an":
-			wand.visible = Einst.hole(n)
+		"wand_inhalt":
+			wand.visible = Einst.hole(n) == "pc"
 		"spiegelung", "leistung", "randschaerfe":
 			leistung.neu_einstellen()
 		"drehschritt":
