@@ -15,20 +15,17 @@ instance uniform vec3 licht_a = vec3(0.30, 0.27, 0.23);
 instance uniform vec3 licht_b = vec3(0.10);
 instance uniform vec3 licht_c = vec3(0.035, 0.040, 0.060);
 instance uniform vec3 zusatz = vec3(0.0);
-varying vec3 ort;
 varying vec3 norm;
 varying vec4 teil;
 
 void vertex() {
 	teil = COLOR;
 	VERTEX -= NORMAL * 0.0016 * COLOR.g * handschuh;     // unter dem Handschuh verschwinden die Nägel
-	ort = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	norm = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
 void fragment() {
 	vec3 n = normalize(norm);
-	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	vec4 t = texture(haut, UV);
 	float warm = warm_staerke * schalter.x;
 	vec3 akzent = akzent_licht * schalter.y;
@@ -62,11 +59,8 @@ void fragment() {
 	vec3 d = clamp((vec3(auf) + streu) / (1.0 + streu), 0.0, 1.0);
 	float oben = n.y * 0.5 + 0.5;
 	vec3 licht = licht_a * warm * (0.30 + 1.05 * d) + licht_b * akzent * mix(1.05, 0.75, oben) + licht_c * (0.8 + 0.9 * oben) + zusatz;
-	float nv = clamp(dot(n, v), 0.0, 1.0);
-	vec3 h = normalize(v + lampe);
-	float gl = pow(max(dot(n, h), 0.0), mix(7.0, 34.0, glatt)) * glatt * 0.34;
-	float rand = pow(1.0 - nv, 3.0);
-	vec3 raum = licht_a * warm + licht_b * akzent + licht_c * 1.5;
-	vec3 c = f * licht * (1.0 - 0.10 * rand) + raum * (gl * 0.55 + rand * 0.050);
+	// Glanz hängt nur an der Hand, nicht am Kopf: nichts wandert beim Umsehen
+	float gl = pow(max(auf, 0.0), mix(3.0, 12.0, glatt)) * glatt * 0.11;
+	vec3 c = f * licht + (licht_a * warm + licht_b * akzent + licht_c * 1.5) * gl;
 	ALBEDO = tonwert(c);
 }

@@ -10,9 +10,11 @@ const DICKE: Array[float] = [0.0088, 0.0077, 0.0066]      ## Fingerradien je Gli
 const KLEIN := 0.036                                    ## darunter: Griff mit den Fingerspitzen
 const AUF: Array[float] = [-4, 3, 2]
 const ZU: Array[float] = [84, 100, 62]
-const DAUMEN_AUF: Array[float] = [-10, 0, 0, 14, -20]
+const DAUMEN_AUF: Array[Array] = [[-10, 0, 0, 14, -20], [-18, -2, 0, 6, -12], [-18, 0, 0, -6, -6], [-14, 0, 0, -18, 0], [-6, 0, 0, -28, 4]]      ## immer weiter abgespreizt
+const DAUMEN_DICKE: Array[float] = [0.0120, 0.0098, 0.0084]
 const DAUMEN_ZU: Array[float] = [33, 50, 46, -14, -32]
-const DAUMEN_FEUER: Array[float] = [6, 14, 26, 16, -30]
+const DAUMEN_STANGE: Array = [40, 15, 66, -27, -40]       ## um eine Hantelstange herum
+const DAUMEN_FEUER: Array[float] = [-22, 50, 62, -24, -22]      ## oben auf dem Rädchen
 
 var modell: HandModell
 var ding: Ding
@@ -22,6 +24,7 @@ var haltung: PackedFloat32Array
 var fertig := false
 var _um: Transform3D
 var _finger := 0
+var _daumen_von: Array
 
 
 ## Abstand eines Punkts (im Ding) zur Oberfläche, negativ = innen
@@ -59,9 +62,15 @@ static func anlegen(d: Ding, h: Hand, t: Transform3D, modell_: HandModell) -> Tr
 		var o := modell_.prise()
 		l.origin += Vector3(o.x * s, o.y, o.z) - l * m
 		return l
+	if not d.info.has("achse"):                      # Längliches nicht durch die Handfläche stecken, sondern quer in die Faust legen
+		var m := d.bild.get_aabb().size
+		var lang := m.max_axis_index()
+		var a: Vector3 = l.basis[lang]
+		if m[lang] > 1.8 * (m.x + m.y + m.z - m[lang] - m[m.min_axis_index()]) and absf(a.x) > 0.7:
+			l.basis = Basis(Quaternion(a.normalized(), Vector3(0, 0, -1 if a.z <= 0 else 1))) * l.basis
 	var g := l * (t.affine_inverse() * d.griffpunkt(h.lage.origin) if d.info.has("lang") else d.info.g as Vector3)
 	l.origin -= Vector3(g.x, g.y, g.z - clampf(g.z, -0.03, 0.03))
-	for i in 9:
+	for i in 20:
 		var um := l.affine_inverse()
 		var a := INF
 		for p in FLAECHE:
@@ -114,7 +123,24 @@ func _schliessen(f: int) -> void:
 	var fest: Array[bool] = [false, false, false]
 	var schritte := 14
 	haltung[f * 4 + 3] = [-2.0, 0.0, 0.0, 2.0][f]
-	for k in schritte:
+	var ab := 0
+	var best := -INF
+	for k0: int in [0, 4, 7, 10]:                     # steckt der gestreckte Finger im Ding, gekrümmt anfangen
+		var probe0: Array[float] = []
+		for g in 3:
+			probe0.append(lerpf(AUF[g], ZU[g], float(k0) / schritte))
+		_setzen(f, probe0)
+		var p0 := modell.finger(f, haltung)
+		var luft := INF
+		for g in 3:
+			luft = minf(luft, minf(abstand(ding, _um * p0[g + 1]), abstand(ding, _um * ((p0[g] + p0[g + 1]) * 0.5))) - DICKE[g])
+		if luft > best:
+			best = luft
+			ab = k0
+			w = probe0
+		if best > -0.0015:
+			break
+	for k in range(ab, schritte):
 		if fest[2]:
 			break
 		var neu: Array[float] = w.duplicate()
@@ -148,28 +174,50 @@ func _schliessen(f: int) -> void:
 	_setzen(f, w)
 
 
+## Abstand des Daumens zum Ding (Mittel- und Endglied)
+func _daumen_luft() -> float:
+	var p := modell.finger(4, haltung)
+	var a := INF
+	for g: int in [1, 2]:
+		for z: float in [0.5, 1.0]:
+			a = minf(a, abstand(ding, _um * p[g].lerp(p[g + 1], z)) - DAUMEN_DICKE[g])
+	return a
+
+
 func _daumen() -> void:
 	if ding is Feuerzeug:
 		for g in 5:
 			haltung[16 + g] = DAUMEN_FEUER[g]
 		return
+	var best := -INF
+	var von_wo: Array[Array] = DAUMEN_AUF.duplicate()
+	if ding.info.has("achse"):
+		von_wo.push_front(DAUMEN_STANGE)
+	for von: Array in von_wo:                    # Anfang suchen, bei dem der Daumen frei ist
+		var alt := _daumen_von
+		_daumen_von = von
+		_daumen_bei(0.0)
+		var l := _daumen_luft()
+		if l > best:
+			best = l
+		else:
+			_daumen_von = alt
+		if best > -0.002:
+			break
 	var u := 0.0
 	var o := -1.0
 	for k in 13:
-		var t := (k + 1.0) / 13
-		_daumen_bei(t)
-		var p := modell.finger(4, haltung)
-		if _frei(p, 2) and _frei(p, 1):
-			u = t
+		_daumen_bei((k + 1.0) / 13)
+		if _daumen_luft() > 0.0:
+			u = (k + 1.0) / 13
 		else:
-			o = t
+			o = (k + 1.0) / 13
 			break
 	if o >= 0:
 		for n in 3:
 			var m := (u + o) / 2
 			_daumen_bei(m)
-			var p := modell.finger(4, haltung)
-			if _frei(p, 2) and _frei(p, 1):
+			if _daumen_luft() > 0.0:
 				u = m
 			else:
 				o = m
@@ -178,4 +226,4 @@ func _daumen() -> void:
 
 func _daumen_bei(t: float) -> void:
 	for g in 5:
-		haltung[16 + g] = lerpf(DAUMEN_AUF[g], DAUMEN_ZU[g], t)
+		haltung[16 + g] = lerpf(_daumen_von[g], DAUMEN_ZU[g], t)

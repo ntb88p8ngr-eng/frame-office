@@ -10,7 +10,7 @@ const RUHE: PackedFloat32Array = [16, 25, 14, -6.5, 18, 28, 15, -1, 20, 30, 16, 
 ## Hauttöne (linear): Farbe, Durchblutung; dazu der Handschuh
 const TOENE := {
 	"hell": [Color(0.70, 0.455, 0.335), Color(0.68, 0.27, 0.20)], "mittel": [Color(0.52, 0.29, 0.18), Color(0.48, 0.16, 0.11)],
-	"braun": [Color(0.27, 0.13, 0.070), Color(0.25, 0.080, 0.048)], "dunkel": [Color(0.105, 0.052, 0.032), Color(0.115, 0.042, 0.028)],
+	"braun": [Color(0.245, 0.135, 0.085), Color(0.235, 0.085, 0.055)], "dunkel": [Color(0.105, 0.052, 0.032), Color(0.115, 0.042, 0.028)],
 }
 static var _netz: PackedScene
 static var _stoffe := {}

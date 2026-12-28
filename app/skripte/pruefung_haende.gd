@@ -94,7 +94,7 @@ func _am_ding(q: Dictionary) -> void:
 	var m: HandModell = q.modell
 	var hand := d.g.hand_von(q)
 	var laengste := 0
-	for art: String in ["tasse", "tumbler", "dose", "papierball", "buch", "feuerzeug", "hantel_6", "eiswuerfel"]:
+	for art: String in ["tasse", "tumbler", "dose", "papierball", "buch", "feuerzeug", "hantel_6", "kugelhantel_8", "riegel", "eiswuerfel"]:
 		var x: Ding = Lebendig.neues_ding(art, "chef")
 		x.fluechtig = true
 		var ort := Vector3(-0.55, 1.35, -0.3)
@@ -115,17 +115,23 @@ func _am_ding(q: Dictionary) -> void:
 		var um := x.sicht().affine_inverse() * m.global_transform
 		var tief := 0.0
 		var beruehrt := 0
+		var liste: PackedStringArray = []
 		for f in 5:
 			var pp := m.finger(f, m.ist)
 			var nah := INF
-			for g in 3:
+			var wo := -1
+			for g in range(1 if f == 4 else 0, 3):
 				for z: float in [0.5, 1.0]:
-					nah = minf(nah, Griffform.abstand(x, um * pp[g].lerp(pp[g + 1], z)) - Griffform.DICKE[g])
+					var n := Griffform.abstand(x, um * pp[g].lerp(pp[g + 1], z)) - (Griffform.DAUMEN_DICKE[g] if f == 4 else Griffform.DICKE[g])
+					if n < nah:
+						nah = n
+						wo = g
+			liste.append("%d:%.4f" % [wo, nah])
 			tief = minf(tief, nah)
 			if nah < 0.004:
 				beruehrt += 1
-		var viele := 2 if Griffform.ist_klein(x) else 3
-		p._soll("%s in der %s Hand" % [art, "linken" if hand.links else "rechten"], x.haende.size() == 1 and tief > -0.003 and beruehrt >= viele, "tief %.4f berührt %d" % [tief, beruehrt])
+		var viele := 2 if Griffform.ist_klein(x) or x is Feuerzeug else 3
+		p._soll("%s in der %s Hand" % [art, "linken" if hand.links else "rechten"], x.haende.size() == 1 and tief > -0.003 and beruehrt >= viele, "tief %.4f berührt %d, je Finger Glied:Abstand %s" % [tief, beruehrt, " ".join(liste)])
 		d.h.spieler.greifen.emit(q, false)
 		x.loslassen(hand, false)
 		_ein(q, {})

@@ -76,4 +76,7 @@ openxr/enabled=true
 openxr/reference_space=2
 openxr/startup_alert=false
 openxr/form_factor=0
+openxr/extensions/hand_tracking=true
+openxr/extensions/hand_tracking_unobstructed_data_source=true
+openxr/extensions/hand_tracking_controller_data_source=true
 shaders/enabled=true
