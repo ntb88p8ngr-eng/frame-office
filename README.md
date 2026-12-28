@@ -158,6 +158,15 @@ Ohne Zugang dazu und bei allen anderen Anbietern gibt es nur Werkzeuge für Date
 
 Projekte liegen in `~/FrameOffice/Projekte/<projekt>/` (`dateien/`, `bilder/`, `projekt.json`). Gehört zum Projekt ein in der App GitHub freigegebenes Repo, arbeiten alle im Zweig `frame-office/<projekt>`.
 
+## Durchsicht (Versuch)
+
+Handmenü → Durchsicht blendet das Büro aus und zeigt deine echte Umgebung. Schwebende Fenster mit Chef-OS, Handmenü, Tastatur und ChefAI bleiben. Die Quelle wählst du unter Einstellungen → Durchsicht:
+
+- **SteamVR:** das gewohnte Kamerabild der Brille hinter der App.
+- **Klarbild:** ein eigenes Bild aus den Rohbildern der beiden unteren Kameras. Es misst Abstände aus beiden Kameras, legt viele Aufnahmen genau übereinander und wird dadurch schärfer und ruhiger. Schärfe, Kontrast, Helligkeit, Farbton und Zeitversatz sind einstellbar. Die Kameras sehen nur Graustufen.
+
+Das Klarbild braucht [Frame Camera Access](https://github.com/ZzzDevXR/Steam-Frame-Camera-Access) (MIT-Lizenz), einen Dienst eines Dritten mit Systemrechten. Er fragt in der Brille um Erlaubnis. Frame Office installiert ihn nicht selbst, den Befehl findest du in den Einstellungen. Die Aufnahmen bleiben im Arbeitsspeicher, werden nicht gespeichert und gehen weder an ChefAI noch an Mitarbeiter. Auf einer echten Steam Frame ist das Klarbild noch nicht erprobt.
+
 ## Studio-Schreibtisch
 
 Zweiter Schreibtisch mit 1 bis 6 Monitoren von 24 bis 50 Zoll. Jeder Monitor hat sein eigenes Chef-OS und merkt sich die zuletzt offene App.
@@ -180,7 +189,7 @@ Den Stand siehst du unter Einstellungen → Allgemein. Hängt ein Update fest, h
 
 - `app/` Godot-Projekt (4.7.2)
 - `blender/` Büro und Skyline als Python-Skripte für Blender, dazu `buero.blend`
-- `helfer/` kleines C-Programm, das Linux-Fenster spiegelt
+- `helfer/` kleine C-Programme: spiegeln Linux-Fenster, holen Kamerabilder für das Klarbild (mit der Client-Bibliothek von Frame Camera Access, siehe `helfer/fremd/fca/`)
 - `starter/` Installer und Updater
 
 Büro neu berechnen (braucht `pip install bpy oidn numpy pillow scipy opencv-python-headless`):

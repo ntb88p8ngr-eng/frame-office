@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled, depth_draw_always;
+render_mode unshaded, shadows_disabled, fog_disabled, cull_disabled, depth_draw_always, skip_vertex_transform;
 // Zeichnet das Klarbild auf ein Netz, das der echten Umgebung folgt: jeder Punkt liegt in der gemessenen Entfernung,
 // darum stimmt der Blick für jedes Auge, obwohl die Kameras etwas neben den Augen sitzen.
 
@@ -21,6 +21,7 @@ uniform int auge = -1;           // Prüfung ohne Brille: 0 links, 1 rechts
 
 const vec2 FELD = vec2(1.20, 1.05);
 const float KIPP = -0.14;
+const float WEIT = 180.0;           // dahinter endet das Blickfeld der App
 
 varying vec3 eigen;              // Bildpunkt und Winkel in der Kamera vor diesem Auge
 varying vec3 andere;
@@ -44,8 +45,12 @@ void vertex() {
 	eigen = seite == 0 ? l : r;
 	andere = seite == 0 ? r : l;
 	vec4 o = (seite == 0 ? welt_l : welt_r) * vec4(p, 1.0);
-	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * o);
-	POSITION.z = POSITION.w * iw * 2e-5;      // hinter allem Virtuellen, untereinander aber richtig sortiert
+	// Vom Auge aus weggestreckt: im Bild bleibt jeder Punkt, wo er ist, liegt aber hinter allem Virtuellen.
+	// (POSITION selbst zu setzen bringt manche Treiber beim Zeichnen für beide Augen zum Absturz.)
+	vec3 s = (VIEW_MATRIX * o).xyz;
+	s -= EYE_OFFSET;
+	VERTEX = EYE_OFFSET + s * (WEIT / (length(s) + 1.5));
+	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 float weich(sampler2D s, vec2 uv) {        // Catmull-Rom: schärfer als einfaches Mischen

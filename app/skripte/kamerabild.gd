@@ -69,7 +69,8 @@ func starten() -> void:
 		klar.fehler = klar.aufbauen()
 		if klar.fehler:
 			(func() -> void: _melden("grafik", klar.fehler)).call_deferred())
-	if ClassDB.class_exists("OpenXRAPIExtension") and ClassDB.can_instantiate("OpenXRAPIExtension"):
+	var x := XRServer.find_interface("OpenXR")
+	if x != null and x.is_initialized() and ClassDB.class_exists("OpenXRAPIExtension") and ClassDB.can_instantiate("OpenXRAPIExtension"):
 		_api = ClassDB.instantiate("OpenXRAPIExtension")
 	_verbinden()
 
