@@ -93,6 +93,14 @@ func _hin(q: Dictionary, ort: Vector3, blick := Vector3(-1, -0.4, 0)) -> void:
 	_lage(q, Transform3D(Basis.looking_at(blick), ort))
 
 
+## Mit der Kuppe des gestreckten Zeigefingers auf einen Punkt
+func _tipp(q: Dictionary, punkt: Vector3, blick: Vector3) -> void:
+	var m: HandModell = q.modell
+	var f := m.finger(0, PackedFloat32Array(HandHaltung.HALTUNGEN.zeigen))
+	var b := Basis.looking_at(blick)
+	_lage(q, Transform3D(b, punkt - b * (GRIFF * (m.transform * (f[3] + (f[3] - f[2]).normalized() * 0.0045)))))
+
+
 func _abzug(q: Dictionary, w: float) -> void:
 	(_t[q.ziel.tracker] as XRControllerTracker).set_input(&"trigger", w)
 
@@ -126,12 +134,12 @@ func _ding(art: String, raum := "chef", nr := 0) -> Ding:
 	return null
 
 
-func _nimm(q: Dictionary, d: Ding) -> void:
-	_hin(q, d.griffpunkt(d.global_position + Vector3(0, 0.03, 0)) + Vector3(0.01, 0.01, 0), Vector3(-1, -0.2, 0))
+func _nimm(q: Dictionary, d: Ding, blick := Vector3(-1, -0.2, 0)) -> void:
+	_hin(q, d.griffpunkt(d.global_position + Vector3(0, 0.03, 0)) + Vector3(0.01, 0.01, 0), blick)
 	await _bild()
 	await _bild()
 	h.spieler.greifen.emit(q, true)
-	await _takt(3)
+	await _takt(14)
 
 
 func _los(q: Dictionary) -> void:
@@ -249,7 +257,7 @@ func _trinken(r: Dictionary, li: Dictionary) -> void:
 	await _nimm(r, gl)
 	p._soll("Glas in der Hand", gl.haende.size() == 1)
 	var ziel := _wo(r)
-	await _fahren(r, ziel.translated(Vector3(0.035, 0.05, 0.03)), 0.2)
+	await _fahren(r, ziel.translated(u.global_position + Vector3(0.035, 0.05, 0.03) - gl.global_position), 0.2)
 	await _takt(8)
 	await _los(r)
 	await _takt(40)
@@ -360,8 +368,10 @@ func _schalter(r: Dictionary) -> void:
 	var vor := s.global_transform
 	for i in 2:
 		var x := -0.027 if i == 0 else 0.027
+		_tipp(r, vor * Vector3(x, 0, 0.10), -vor.basis.z)
+		await p.get_tree().create_timer(0.3).timeout
 		for t: float in [0.10, 0.05, 0.0, 0.0, 0.06, 0.12]:
-			_hin(r, vor * Vector3(x, 0, t + 0.03), -vor.basis.z)
+			_tipp(r, vor * Vector3(x, 0, t), -vor.basis.z)
 			await _bild()
 			await _bild()
 	p._soll("Schalter: Lampen wirklich aus", is_zero_approx(h.welt.schalter("chef").x), h.welt.schalter("chef"))
@@ -381,11 +391,13 @@ func _schalter(r: Dictionary) -> void:
 		await _bild()
 	p._soll("Zeigen und Abzug schaltet wieder ein", h.welt.schalter("chef").is_equal_approx(Vector2.ONE), h.welt.schalter("chef"))
 	# Dimmen durch Ziehen
-	_hin(r, vor * Vector3(-0.027, 0.03, 0.03), -vor.basis.z)
+	_tipp(r, vor * Vector3(-0.027, 0.03, 0.05), -vor.basis.z)
+	await p.get_tree().create_timer(0.3).timeout
+	_tipp(r, vor * Vector3(-0.027, 0.03, 0.0), -vor.basis.z)
 	await _bild()
 	await _bild()
 	for y: float in [0.02, 0.0, -0.02, -0.04, -0.045]:
-		_hin(r, vor * Vector3(-0.027, y, 0.03), -vor.basis.z)
+		_tipp(r, vor * Vector3(-0.027, y, 0.0), -vor.basis.z)
 		await _bild()
 		await _bild()
 	var gedimmt: float = h.welt.schalter("chef").x
@@ -483,7 +495,7 @@ func _kleines(r: Dictionary) -> void:
 	lh.fluechtig = true
 	lh.hinstellen(Transform3D(Basis(), Vector3(-2.7, 0.21, 2.2)), false)
 	await _takt(30)
-	await _nimm(r, lh)
+	await _nimm(r, lh, Vector3(-1, -1.19, 0))
 	_lage(r, _wo(r).translated(Vector3(0, 0.5, 0)))
 	await _takt(40)
 	p._soll("Langhantel ist einer Hand zu schwer", lh.global_position.y < 0.45, lh.global_position.y)
@@ -518,8 +530,13 @@ func _roboter() -> void:
 	var n := l.scherben.liegende().size()
 	for s in l.scherben.liegende():
 		s.alter = 3.0
-	r._pause = 0
 	h.spieler.versetzen(Vector3(-3.4, 0, 2.2), 0)
+	for i in 900:                         # noch auf dem Heimweg von vorhin?
+		if r.zustand != Putzroboter.HEIM:
+			break
+		r._process(0.05)
+		await _takt(1)
+	r._pause = 0
 	p._soll("Putzroboter fährt los", await _warte_auf(func() -> bool: return r.zustand == Putzroboter.FAEHRT, 600), r.zustand)
 	var eng := []
 	var fertig := false
@@ -635,8 +652,10 @@ func _flipper(r: Dictionary, li: Dictionary) -> void:
 	await _bild()
 	p._soll("Flipper ist aus: dunkel und still", not f.an and f._stoff.get_shader_parameter("an") == 0.0 and not f.anzeige.an)
 	var knopf := f.global_transform * Vector3(-0.215, 0.755, Flipper.FRONT + 0.014)
+	_tipp(r, knopf + f.global_basis.z * 0.1, -f.global_basis.z)
+	await p.get_tree().create_timer(0.3).timeout
 	for t: float in [0.10, 0.04, 0.0, 0.0, 0.1]:
-		_hin(r, knopf + f.global_basis.z * (t + 0.03), -f.global_basis.z)
+		_tipp(r, knopf + f.global_basis.z * t, -f.global_basis.z)
 		await _bild()
 		await _bild()
 	p._soll("Knopf schaltet ein", f.an)
