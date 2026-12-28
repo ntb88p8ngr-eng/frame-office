@@ -292,6 +292,10 @@ func _process(dt: float) -> void:
 		if h.maus:
 			_maus_lage(dt)
 		h.lesen(dt)
+		if h.quelle.has("modell"):
+			if (_bild + (1 if h.links else 0)) % 3 == 0:
+				h.tippt = h.da and not h.greift and not h.druck and _nah_am_finger(h.quelle.modell.spitze(true))
+			(h.quelle.modell as HandModell).aktualisieren(h, dt)
 		if sprung:
 			h.vergessen()
 			if h.haelt:                    # beim Teleport kommt mit, was man hält
@@ -316,6 +320,17 @@ func _process(dt: float) -> void:
 			_taster(h)
 			if (_bild + (1 if h.links else 0)) % 3 == 0 and not h.greift and h.fuer == null:
 				_vorschau(h)
+
+
+## Ist etwas zum Antippen in Reichweite? Dann streckt sich der Zeigefinger.
+func _nah_am_finger(p: Vector3) -> bool:
+	for t in Taster.alle:
+		if t.global_position.distance_squared_to(p) < 0.0225 and t.bereit():
+			return true
+	for s in spieler.schirme:
+		if s.is_visible_in_tree() and s.global_position.distance_squared_to(p) < 6.0 and s.finger(p):
+			return true
+	return false
 
 
 func _vorschau(h: Hand) -> void:

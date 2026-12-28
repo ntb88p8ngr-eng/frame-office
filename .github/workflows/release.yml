@@ -67,7 +67,11 @@ jobs:
       - name: Prüfen
         run: |
           helfer/bauen.sh helfer/build
-          timeout 900 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --path app --rendering-driver vulkan --audio-driver Dummy -- --flach --test | tee pruefung.txt
+          # Hier laufen die schnellen Teile, die langen (KI-Team, Dinge) laufen vor dem Hochladen. Ausgabe in eine Datei: eine Pipe hielte den Lauf nach dem Zeitlimit fest.
+          export FO_NUR=aufgaben,eingaben,teleport
+          timeout -k 10 600 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --path app --rendering-driver vulkan --audio-driver Dummy --resolution 640x360 -- --flach --test > pruefung.txt 2>&1 || true
+          pkill godot || true
+          grep -E "FEHLER|ERROR|PRUEFUNG" pruefung.txt | head -40
           grep -q "PRUEFUNG BESTANDEN" pruefung.txt
 
       - name: Bauen

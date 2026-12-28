@@ -26,6 +26,7 @@ var dreh := Vector3.ZERO
 var weite := 0.6                   ## Maus: Abstand vor der Kamera
 var neigung := 0.0                 ## Maus: Kippen des gehaltenen Dings
 var zum_mund := 0.0                ## Maus: 0 vor der Kamera, 1 am Mund
+var tippt := false                 ## Finger ist nah an etwas zum Antippen: Hand zeigt
 var belegt := false                ## Abzug gehört gerade dem Flipper oder Automaten
 var _spur: Array[Array] = []
 
@@ -37,7 +38,8 @@ func lesen(dt: float) -> void:
 		da = z.get_is_active() and z.get_has_tracking_data()
 		von = z.global_position
 		richtung = -z.global_basis.z.normalized()
-		spitze = von + richtung * 0.03
+		var m: HandModell = quelle.get("modell")
+		spitze = m.spitze() if m else von + richtung * 0.03
 		lage = g.global_transform.orthonormalized()
 		stick = z.get_vector2("primary")
 		_druck(z.get_float("trigger"))

@@ -82,7 +82,8 @@ func _hand(tracker: StringName) -> Dictionary:
 	griff.tracker = tracker
 	griff.pose = &"grip"
 	_wurzel.add_child(griff)
-	griff.add_child(_handform(tracker == &"left_hand"))
+	var modell := HandModell.new(tracker == &"left_hand")
+	griff.add_child(modell)
 	var strahl := MeshInstance3D.new()
 	var z := CylinderMesh.new()
 	z.top_radius = 0.0012
@@ -111,7 +112,7 @@ func _hand(tracker: StringName) -> Dictionary:
 			menue.emit()
 		elif n == "ax_button":
 			menue_tafel.umschalten(ziel))
-	return {"ziel": ziel, "griff": griff, "strahl": strahl, "punkt": punkt, "gedrueckt": false, "beruehrt": false, "schirm": null, "abstand": INF,
+	return {"ziel": ziel, "griff": griff, "modell": modell, "strahl": strahl, "punkt": punkt, "gedrueckt": false, "beruehrt": false, "schirm": null, "abstand": INF,
 		"roll": 0.0, "greift": false, "gedreht": false, "spur": [], "halt": null, "halt_seit": 0}
 
 
@@ -149,36 +150,6 @@ func _vorhang(loch: float) -> MeshInstance3D:
 static func _dichte(n: MeshInstance3D, a: float) -> void:
 	n.visible = a > 0.01
 	(n.material_override as StandardMaterial3D).albedo_color.a = a
-
-
-func _handform(links: bool) -> Node3D:
-	# Schlichter Handschuh aus Kapseln
-	var n := Node3D.new()
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.09, 0.095, 0.11)
-	m.roughness = 0.6
-	var kapsel := func(von: Vector3, bis: Vector3, r: float) -> void:
-		var k := MeshInstance3D.new()
-		var c := CapsuleMesh.new()
-		c.radius = r
-		c.height = von.distance_to(bis) + r * 2
-		c.radial_segments = 14
-		c.rings = 4
-		k.mesh = c
-		k.material_override = m
-		k.position = (von + bis) / 2
-		var y := (bis - von).normalized()
-		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-		k.basis = Basis(x, y, x.cross(y))
-		n.add_child(k)
-	var s := -1.0 if links else 1.0
-	kapsel.call(Vector3(0.012 * s, 0, 0.03), Vector3(0.010 * s, 0, -0.03), 0.032)
-	kapsel.call(Vector3(-0.012 * s, 0.018, -0.045), Vector3(-0.014 * s, 0.014, -0.105), 0.0105)
-	for i in 3:
-		var y := -0.004 - i * 0.019
-		kapsel.call(Vector3(-0.004 * s, y, -0.055), Vector3(-0.034 * s, y, -0.062), 0.0105)
-	kapsel.call(Vector3(-0.022 * s, 0.03, -0.01), Vector3(-0.036 * s, 0.026, -0.052), 0.011)
-	return n
 
 
 func _leuchtend(f: Color) -> Material:
@@ -406,9 +377,10 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 	var strahl: MeshInstance3D = h.strahl
 	var punkt: MeshInstance3D = h.punkt
 	punkt.visible = false
-	# Berühren mit der Spitze
+	# Berühren mit der Fingerkuppe
+	var kuppe: Vector3 = h.modell.spitze() if h.has("modell") else von + richtung * 0.03
 	for s in schirme:
-		var f := s.finger(von + richtung * 0.03)
+		var f := s.finger(kuppe)
 		if f and s.is_visible_in_tree():
 			strahl.visible = false
 			punkt.visible = true

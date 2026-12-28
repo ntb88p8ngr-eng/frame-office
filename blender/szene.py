@@ -244,7 +244,7 @@ def schalter(r, name, p, normal):
 ART = {
     "matt": (.9, 0), "satin": (.45, 0), "gloss": (.06, 0), "leder": (.38, 0), "stoff": (.95, 0), "holz": (.36, 0), "beton": (.75, 0),
     "stahl": (.42, .4), "metall": (.32, 1), "chrom": (.07, 1), "blatt": (.5, 0), "stamm": (.8, 0), "estrich": (.15, 0), "fliese": (.12, 0),
-    "parkett": (.25, 0), "gummi": (.8, 0), "bild": (.6, 0), "spiegel": (.02, 1), "wasser": (.05, 0), "boden": (.10, 0),
+    "parkett": (.25, 0), "tischholz": (.4, 0), "gummi": (.8, 0), "bild": (.6, 0), "muster": (.95, 0), "spiegel": (.02, 1), "wasser": (.05, 0), "boden": (.10, 0),
 }
 mats = {}
 
@@ -270,9 +270,10 @@ def material(name):
     c = t.nodes.new("ShaderNodeAttribute")
     c.attribute_name = "Col"
     farbe = c.outputs[0]
-    if name == "bild":
+    if name in ("bild", "muster"):
         i = t.nodes.new("ShaderNodeTexImage")
-        i.image = bpy.data.images.load(os.environ.get("BILDER", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../app/assets/bilder.png")), check_existing=True)
+        datei = "../app/assets/bilder.png" if name == "bild" else "../app/assets/muster.png"
+        i.image = bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), datei), check_existing=True)
         i.name = "atlas"
         uv = t.nodes.new("ShaderNodeUVMap")
         uv.uv_map = "UVMap"
@@ -334,7 +335,7 @@ def schalten(bg, a, b, c, farbe=(1, 1, 1)):
         x.hide_render = not b
         x.data.color = farbe
     bg.inputs[1].default_value = 1.0 if c else 0.0
-    for n, k, an, f in (("licht_warm", 9.0, a, WW), ("licht_akzent", 9.0, b, farbe), ("kern", 2.6, b, farbe)):
+    for n, k, an, f in (("licht_warm", 9.0, a, WW), ("licht_akzent", 9.0, b, farbe), ("kern", 2.6, b, farbe), ("licht_salz", 2.2, a, (1.0, .36, .12))):
         if n in mats:
             e = mats[n].node_tree.nodes["leucht"]
             e.inputs[0].default_value, e.inputs[1].default_value = (*f, 1), k if an else 0
