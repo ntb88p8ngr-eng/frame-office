@@ -6,12 +6,13 @@ extends Node
 signal gemessen
 
 const STUFEN := [
-	# Auflösung, MSAA, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s, Bilder/s der Monitore
-	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 2, "stream": 90, "schirm": 60.0, "name": "Schön"},
-	{"aufl": 1.0, "msaa": Viewport.MSAA_4X, "spiegel": 1, "stream": 60, "schirm": 60.0, "name": "Hoch"},
-	{"aufl": 1.0, "msaa": Viewport.MSAA_2X, "spiegel": 1, "stream": 30, "schirm": 45.0, "name": "Ausgewogen"},
-	{"aufl": 0.9, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "schirm": 30.0, "name": "Schnell"},
-	{"aufl": 0.75, "msaa": Viewport.MSAA_2X, "spiegel": 0, "stream": 30, "schirm": 30.0, "name": "Sparsam"},
+	# Auflösung, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s, Bilder/s der Monitore.
+	# Die Kantenglättung bleibt immer an: ohne sie flimmern feine Kanten, und auf dieser Grafik kostet sie wenig.
+	{"aufl": 1.25, "spiegel": 2, "stream": 90, "schirm": 60.0, "name": "Schön"},
+	{"aufl": 1.12, "spiegel": 1, "stream": 60, "schirm": 60.0, "name": "Hoch"},
+	{"aufl": 1.0, "spiegel": 1, "stream": 60, "schirm": 60.0, "name": "Ausgewogen"},
+	{"aufl": 0.92, "spiegel": 0, "stream": 30, "schirm": 45.0, "name": "Schnell"},
+	{"aufl": 0.82, "spiegel": 0, "stream": 30, "schirm": 30.0, "name": "Sparsam"},
 ]
 const START := 2
 const FENSTER := 2.0          # Sekunden je Messung
@@ -65,7 +66,7 @@ func neu_einstellen() -> void:
 func _anwenden() -> void:
 	var s: Dictionary = STUFEN[stufe]
 	var v := get_viewport()
-	v.msaa_3d = s.msaa
+	v.msaa_3d = Viewport.MSAA_4X
 	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
 	Fenster.hoechstens(s.stream)
 	Schirm.grenze = s.schirm

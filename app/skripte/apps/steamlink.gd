@@ -127,9 +127,9 @@ static func _link_pfad() -> String:
 	return OS.get_environment("HOME").path_join(".local/share/SteamLink/steamlink.sh")
 
 
-static func _holer() -> String:
-	var p := OS.get_executable_path().get_base_dir().path_join("steamlink-holen.sh")
-	return p if FileAccess.file_exists(p) else ProjectSettings.globalize_path("res://").path_join("../starter/steamlink-holen.sh").simplify_path()
+static func _skript(name_: String) -> String:
+	var p := OS.get_executable_path().get_base_dir().path_join(name_)
+	return p if FileAccess.file_exists(p) else ProjectSettings.globalize_path("res://").path_join("../starter/" + name_).simplify_path()
 
 
 ## Steam Link als normales Programm: läuft in seiner eigenen Umgebung und erscheint auf dem Monitor
@@ -142,7 +142,7 @@ func _link_los() -> void:
 		var aus := []
 		var code := [1]
 		var id := WorkerThreadPool.add_task(func() -> void:
-			code[0] = OS.execute("sh", ["-c", "unset LD_PRELOAD LD_LIBRARY_PATH; bash " + Programme._q(_holer())], aus, true))
+			code[0] = OS.execute("sh", ["-c", "unset LD_PRELOAD LD_LIBRARY_PATH; bash " + Programme._q(_skript("steamlink-holen.sh"))], aus, true))
 		while not WorkerThreadPool.is_task_completed(id):
 			await get_tree().create_timer(0.5).timeout
 		WorkerThreadPool.wait_for_task_completion(id)
@@ -151,7 +151,7 @@ func _link_los() -> void:
 			_link_text.text = "Das hat nicht geklappt: " + "".join(aus).strip_edges().right(300)
 			return
 	_link_text.text = "Steam Link startet …"
-	var f: Dictionary = await Programme.starten({"name": "Steam Link", "befehl": Programme._q(_link_pfad()) + " --size 1600x900", "symbol": "", "terminal": false})
+	var f: Dictionary = await Programme.starten({"name": "Steam Link", "befehl": "bash " + Programme._q(_skript("steamlink-start.sh")) + " --size 1600x900", "symbol": "", "terminal": false})
 	_mond_laeuft = false
 	if f.is_empty():
 		_link_text.text = "Steam Link zeigt kein Fenster. " + Programme.fehler.right(400)

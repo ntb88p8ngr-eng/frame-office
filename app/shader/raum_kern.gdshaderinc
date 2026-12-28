@@ -36,8 +36,6 @@ void vertex() {
 void fragment() {
 	float s = mix(1.0, -1.0, gespiegelt);
 	vec3 sp = vec3(1.0, s, 1.0);
-	vec3 p = ort * sp;
-	vec3 v = normalize((nach_lokal * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - ort) * sp;
 	vec3 n = normalize(norm * sp);
 	vec3 farbe = grund;
 	float st = 0.5;
@@ -55,26 +53,21 @@ void fragment() {
 	}
 	vec3 warm = vec3(warm_staerke * schalter.x);
 	vec3 akzent = akzent_licht * schalter.y;
-	vec3 licht = texture(licht_a, UV2, -1.5).rgb * warm + texture(licht_b, UV2, -1.5).rgb * akzent + texture(licht_c, UV2, -1.0).rgb;
+	vec3 licht = texture(licht_a, UV2, -0.5).rgb * warm + texture(licht_b, UV2, -0.5).rgb * akzent + texture(licht_c, UV2, -0.5).rgb;
 	warm = max(warm, vec3(0.10));         // Spiegelungen der Stadt bleiben auch ohne Lampen
 
-	vec3 r = reflect(-v, n);
-	vec3 rr = r + vec3(1e-5);
-	vec3 t = max((kasten_max - p) / rr, (kasten_min - p) / rr);
-	float weg = min(min(t.x, t.y), t.z);
-	vec3 d = normalize(p + r * max(weg, 0.0) - kasten_ort);
-	// Wo die Fläche innerhalb eines Pixels umknickt (Fasen), rauer rechnen: verhindert Glitzern in VR
-	float knick = min(length(fwidth(norm)) * 0.9, 0.7);
-	float rau = clamp(rauheit + knick + (st - 0.5) * struktur_kraft * 0.3, 0.02, 1.0);
-	float lod = rau * 6.5;
-	vec2 uv = richtung_uv(d);
+	// Glanz ohne Spiegelbild: Die Umgebung wird stark verwischt in Richtung der Flächennormale gelesen.
+	// Das formt Metall und Leder, hängt aber nicht vom Kopf ab und kann deshalb weder wandern noch flimmern.
+	float rau = clamp(rauheit, 0.02, 1.0);
+	vec2 uv = richtung_uv(normalize(n + vec3(1e-4)));
+	float lod = 4.6 + 1.2 * rau;
 	vec3 bild = textureLod(spiegel_a, uv, lod).rgb * warm + textureLod(spiegel_b, uv, lod).rgb * akzent;
-	// Auf rauen Flächen dürfen einzelne Lampen nicht als helle Punkte aufblitzen
-	bild *= min(1.0, mix(12.0, 0.6, smoothstep(0.08, 0.36, rau)) / max(max(bild.r, bild.g), max(bild.b, 0.001)));
-	float nv = clamp(dot(n, v), 0.0, 1.0);
-	float f = glanz + (max(1.0 - rau, glanz) - glanz) * pow(1.0 - nv, 5.0) * (1.0 - knick);
+	bild *= min(1.0, 0.9 / max(max(bild.r, bild.g), max(bild.b, 0.001)));
 	float nah = clamp(dot(licht, vec3(0.6)) * 4.0 + 0.25, 0.0, 1.0);
-	vec3 matt = farbe * licht + bild * f * nah;
-	vec3 blank = bild * farbe * mix(0.75, 1.0, nah);
+	vec3 matt = farbe * licht + bild * glanz * 0.5 * nah;
+	// Metall: gebürsteter Stahl, nach unten dunkler, kaum gefärbt vom warmen Licht
+	vec3 schein = bild * 0.42 + licht * 0.30;
+	schein = mix(vec3(dot(schein, vec3(0.30, 0.59, 0.11))), schein, 0.45) * (0.72 + 0.28 * n.y);
+	vec3 blank = schein * farbe;
 	ALBEDO = tonwert(mix(matt, blank, metall));
 }

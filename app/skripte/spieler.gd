@@ -28,13 +28,19 @@ var _schleier: MeshInstance3D    ## kurzes Abdunkeln beim Versetzen
 var _tunnel: MeshInstance3D      ## engeres Sichtfeld beim Laufen
 var _tunnel_soll := 0.0
 var _unterwegs := false
+var _war_schon_da := false
+var _fuehrt := {}               ## Schirm -> Controller, der dort den Zeiger führt
 var menue_tafel: HandMenue
+var ursprung: Node3D             ## Nullpunkt der Brille im Raum
+var griffe_belegt := false       ## Greifen und Abzug gehören gerade dem Gamepad
+var tasten_belegt := false       ## ein Programm bekommt gerade alle Tasten der Controller
 var stick_belegt: Array[bool] = [false, false]   ## Flipper oder Spielautomat benutzt gerade diesen Stick
 
 
 func _ready() -> void:
 	_wurzel = XROrigin3D.new()
 	add_child(_wurzel)
+	ursprung = _wurzel
 	var xr := XRServer.find_interface("OpenXR")
 	if xr and not OS.get_cmdline_user_args().has("--flach") and (xr.is_initialized() or xr.initialize()):
 		vr = true
@@ -60,7 +66,7 @@ func _ready() -> void:
 		for h: StringName in [&"left_hand", &"right_hand"]:
 			_haende.append(_hand(h))
 	else:
-		zum_schreibtisch()
+		zum_start()
 	Einst.geaendert.connect(func(n: String) -> void:
 		if n in ["kopfhoehe", "stehhoehe"]:
 			_hoehe_anwenden())
@@ -100,12 +106,14 @@ func _hand(tracker: StringName) -> Dictionary:
 	punkt.top_level = true
 	ziel.add_child(punkt)
 	ziel.button_pressed.connect(func(n: String) -> void:
+		if tasten_belegt:
+			return
 		if n == "by_button" or n == "menu_button":
 			menue.emit()
 		elif n == "ax_button":
 			menue_tafel.umschalten(ziel))
 	return {"ziel": ziel, "griff": griff, "modell": modell, "strahl": strahl, "punkt": punkt, "gedrueckt": false, "beruehrt": false, "schirm": null, "abstand": INF,
-		"roll": 0.0, "greift": false, "gedreht": false}
+		"roll": 0.0, "greift": false, "gedreht": false, "spur": [], "halt": null, "halt_seit": 0}
 
 
 ## Schwarze Fläche vor den Augen; loch > 0 lässt die Mitte frei
@@ -151,6 +159,28 @@ func _leuchtend(f: Color) -> Material:
 	if f.a < 1:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
+
+
+## Startpunkt aus den Einstellungen
+func zum_start() -> void:
+	var s: String = Einst.hole("startpunkt")
+	if s == "letzter" and Einst.hole("letzter_ort"):
+		var l: Dictionary = Einst.hole("letzter_ort")
+		versetzen(Vector3(l.x, 0, l.z), l.gier, false)
+		return
+	if s.begins_with("eigen:"):
+		for e: Dictionary in Einst.hole("eigene_orte"):
+			if e.name == s.substr(6):
+				versetzen(Vector3(e.x, 0, e.z), e.gier, false)
+				return
+	setzen(s if Grundriss.orte.has(s) else "chef")
+
+
+## Für den Startpunkt „Zuletzt gewesen“
+func ort_merken() -> void:
+	var p := kamera.global_position
+	if Grundriss.innen(Vector2(p.x, p.z)):
+		Einst.setze("letzter_ort", {"x": p.x, "z": p.z, "gier": kamera.global_rotation.y})
 
 
 func zum_schreibtisch() -> void:
@@ -251,7 +281,11 @@ func _process(dt: float) -> void:
 func _vr(dt: float) -> void:
 	if not _platziert and kamera.transform.origin.length() > 0.05:
 		_platziert = true
-		zum_schreibtisch()
+		if _war_schon_da:
+			zum_schreibtisch()
+		else:
+			_war_schon_da = true
+			zum_start()
 	_tunnel_soll = 0.0
 	for i in 2:
 		_stick(i, dt)
@@ -326,7 +360,7 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 	var da := ziel.get_is_active() and ziel.get_has_tracking_data()
 	strahl.visible = da
 	punkt.visible = false
-	var fest := ziel.get_float("grip") > (0.35 if h.greift else 0.6)
+	var fest := ziel.get_float("grip") > (0.35 if h.greift else 0.6) and not griffe_belegt
 	if fest != h.greift:
 		h.greift = fest
 		greifen.emit(h, fest)
@@ -334,7 +368,7 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 		strahl.visible = false
 		return
 	if da:
-		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) else ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
+		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) or griffe_belegt and h.schirm != null and h.schirm.nimmt_tasten else ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
 
 
 ## Wertet einen Zeigestrahl aus: Berührung, Abzug und Rollen
@@ -351,7 +385,8 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 			strahl.visible = false
 			punkt.visible = true
 			punkt.global_position = f.punkt
-			aktiv = s
+			if s.nimmt_tasten:
+				aktiv = s
 			s.zeigen(f.pixel)
 			if f.tiefe < 0.004 and not h.beruehrt:
 				h.beruehrt = true
@@ -386,12 +421,18 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 		punkt.visible = true
 		punkt.global_position = bester.punkt
 		var druck := abzug > (0.35 if h.gedrueckt else 0.55)
-		if druck or aktiv == schirm or not _anderer_drueckt(h):
-			schirm.zeigen(bester.pixel)
+		var pixel := _ruhig(h, schirm, bester.pixel, abzug, druck)
+		# Zeigen beide Hände auf denselben Schirm, führt nur eine den Zeiger. Sonst springt er hin und her und Klicks landen daneben.
+		if druck and not h.gedrueckt or not is_instance_valid(_fuehrt.get(schirm)) or (_fuehrt[schirm] as XRController3D).get_meta("schirm", null) != schirm:
+			_fuehrt[schirm] = ziel
+		ziel.set_meta("schirm", schirm)
+		var fuehrend: bool = _fuehrt[schirm] == ziel or schirm.mehrere_zeiger
+		if fuehrend and (druck or not _anderer_drueckt(h) or schirm.mehrere_zeiger):
+			schirm.zeigen(pixel)
 		if druck != h.gedrueckt:
 			h.gedrueckt = druck
-			aktiv = schirm
-			schirm.druecken(druck, bester.pixel)
+			aktiv = schirm if schirm.nimmt_tasten else aktiv
+			schirm.druecken(druck, pixel)
 			if druck:
 				ziel.trigger_haptic_pulse("haptic", 0, 0.25, 0.015, 0)
 		h.roll = h.roll + dt * absf(stick) * 14.0 if absf(stick) > 0.25 else 0.0
@@ -400,8 +441,46 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 			schirm.rollen(signf(stick))
 	else:
 		h.gedrueckt = false
+		h.halt = null
+		h.spur.clear()
+		ziel.set_meta("schirm", null)
 	strahl.scale.y = lang
 	strahl.position.z = -lang / 2
+
+
+## Zeiger ohne Zittern. Beim Drücken des Abzugs kippt die Hand ein wenig: Der Klick zählt dort, wohin sie kurz vorher zeigte,
+## und bleibt dort, bis die Hand deutlich weiterwandert. Erst dann wird daraus ein Ziehen.
+func _ruhig(h: Dictionary, s: Schirm, roh: Vector2, abzug: float, druck: bool) -> Vector2:
+	var jetzt := Time.get_ticks_msec()
+	var spur: Array = h.spur
+	if spur and spur[-1][2] != s:
+		spur.clear()
+		h.halt = null
+	var glatt := roh
+	if spur:
+		var alt: Vector2 = spur[-1][1]
+		var weg := (roh - alt).length() / maxf(s.spanne(), 0.001)
+		glatt = alt.lerp(roh, clampf(0.25 + weg * 45.0, 0.25, 1.0))      # langsam: stark geglättet, schnell: direkt
+	spur.append([jetzt, glatt, s])
+	while spur.size() > 24 or (spur.size() > 2 and jetzt - int(spur[0][0]) > 300):
+		spur.pop_front()
+	if abzug > 0.12 and h.halt == null:
+		h.halt = glatt
+		for p: Array in spur:                  # Stand von vor rund 60 ms
+			if jetzt - int(p[0]) >= 60:
+				h.halt = p[1]
+		h.halt_seit = jetzt
+	elif abzug <= 0.08 and not druck:
+		h.halt = null
+	if h.halt != null:
+		if (glatt - (h.halt as Vector2)).length() > s.spanne() * 0.022:
+			if druck:
+				h.halt = Vector2.INF           # ab jetzt wird gezogen
+			else:
+				h.halt = glatt
+		if h.halt != Vector2.INF:
+			return h.halt
+	return glatt
 
 
 func _anderer_drueckt(h: Dictionary) -> bool:

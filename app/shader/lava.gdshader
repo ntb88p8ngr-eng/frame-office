@@ -48,8 +48,9 @@ void fragment() {
 	vec3 aus = mix(vec3(0.10, 0.035, 0.03), vec3(0.45, 0.10, 0.05), k) * licht;
 	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	vec3 n = normalize(norm);
-	float f = 0.05 + 0.6 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-	vec2 uv = richtung_uv(reflect(-v, n));
-	vec3 bild = textureLod(spiegel_a, uv, 1.0).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.0).rgb * akzent;
-	ALBEDO = tonwert(mix(aus, mix(fluid, wachs, k), an) + min(bild, vec3(6.0)) * f + hervor * f);
+	float f = 0.05 + 0.15 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+	vec2 uv = richtung_uv(normalize(n + vec3(1e-4)));
+	float stufe = 4.0;
+	vec3 bild = textureLod(spiegel_a, uv, stufe).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, stufe).rgb * akzent;
+	ALBEDO = tonwert(mix(aus, mix(fluid, wachs, k), an) + min(bild, vec3(1.5)) * f + hervor * f);
 }

@@ -294,6 +294,9 @@ func _zentrale() -> void:
 	_soll("Neues Projekt, neue Maschine", await _bis(func() -> bool: return m.zustand == "bereit") and m.cloud.sitzung != alt and "/zweites-spiel/" in m.bilder[-1], m.bilder)
 	Team.projekt_waehlen("pruef-spiel")
 	for r: String in ["ziel", "einstellen", "projekte", "grenzen"]:
+		for n: Node in app.os._hinweise.get_children():      # Mitteilungen liegen sonst über den Reitern
+			n.queue_free()
+		await p._warte(0.05)
 		await p._klick(app._knoepfe[r])
 		await p._warte(0.2)
 		_soll("Reiter " + r, app._reiter == r and app._inhalt.get_child_count() > 0)

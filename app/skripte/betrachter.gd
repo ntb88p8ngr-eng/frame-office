@@ -38,12 +38,21 @@ func _ready() -> void:
 	var z := UI.zeile(14)
 	_leiste.add_child(z)
 	_info = UI.text("", 25, 560)
-	_info.custom_minimum_size.x = 420
+	_info.custom_minimum_size.x = 330
 	z.add_child(_info)
 	_eingabe = UI.knopf("", func() -> void:
 		Einst.setze("eingaben", not Einst.hole("eingaben"))
 		_beschriften(), false, 24)
 	z.add_child(_eingabe)
+	z.add_child(UI.knopf("Tastatur", func() -> void: SchwebeTastatur.jetzt.umschalten(), false, 24))
+	var st := UI.knopf("Controller", func() -> void: Steuerung.jetzt.weiter(os.fenster), false, 24)
+	st.custom_minimum_size.x = 190
+	z.add_child(st)
+	Steuerung.jetzt.geaendert.connect(func() -> void:
+		st.text = "Controller" if Steuerung.jetzt.an(os.fenster) == "" else Steuerung.jetzt.text()
+		_ruhe = 0
+		if Steuerung.jetzt.meldung:
+			os.hinweis("Controller", Steuerung.jetzt.meldung))
 	z.add_child(UI.knopf("Trennen", func() -> void: os.fenster.trennen("Stream getrennt. Er läuft in seinem Tab weiter."), false, 24))
 	z.add_child(UI.knopf("Startseite", os.nach_hause, true, 24))
 	_beschriften()

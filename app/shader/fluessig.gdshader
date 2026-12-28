@@ -27,17 +27,16 @@ void fragment() {
 	if (h > 0.0) {
 		discard;
 	}
-	vec3 v = normalize(CAMERA_POSITION_WORLD - ort);
 	bool flaeche = !FRONT_FACING;
 	vec3 n = flaeche ? spiegel.xyz : normalize(norm);
 	vec3 licht = licht_a * warm * 1.2 + licht_b * akzent + licht_c * 1.6;
-	vec2 uv = richtung_uv(reflect(-v, n));
-	vec3 bild = textureLod(spiegel_a, uv, 1.5).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, 1.5).rgb * akzent;
-	float nv = clamp(dot(n, v), 0.0, 1.0);
-	float f = 0.03 + 0.25 * pow(1.0 - nv, 5.0);
+	vec2 uv = richtung_uv(normalize(n + vec3(1e-4)));
+	float stufe = 4.0;
+	vec3 bild = textureLod(spiegel_a, uv, stufe).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, stufe).rgb * akzent;
+	float f = 0.05;
 	float rand = smoothstep(-0.0030, 0.0, h);
 	float a = clamp(farbe.a + 0.12 * float(flaeche) + 0.15 * rand, 0.0, 1.0);
-	vec3 c = farbe.rgb * licht * (flaeche ? 1.1 : 0.80) * (1.0 + 0.6 * rand) + min(bild, vec3(4.0)) * f * (flaeche ? 1.0 : 0.25);
+	vec3 c = farbe.rgb * licht * (flaeche ? 1.1 : 0.80) * (1.0 + 0.6 * rand) + min(bild, vec3(1.5)) * f * (flaeche ? 1.0 : 0.25);
 	ALBEDO = tonwert(c) * a;
 	ALPHA = a;
 }

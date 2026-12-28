@@ -21,6 +21,12 @@ vec2 richtung_uv(vec3 d) {
 	return vec2(0.5 + atan(d.x, -d.z) * 0.15915494, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
 }
 
+// Kleinste Mip-Stufe eines Rundbilds, bei der ein Bildpunkt keine Lichter überspringt: sonst flimmern Spiegelungen in VR.
+// dx, dy: Änderung der Blick- oder Spiegelrichtung zum Nachbarpunkt
+float ruhige_stufe(vec3 dx, vec3 dy, int breite) {
+	return 0.5 * log2(max(dot(dx, dx), dot(dy, dy)) + 1e-12) + log2(float(breite) * 0.15915494);
+}
+
 vec3 dekodieren(vec3 e) {
 	vec3 y = pow(e, vec3(2.2));
 	return 0.6 * y / max(vec3(1.0) - y, vec3(0.012));
