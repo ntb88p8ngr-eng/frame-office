@@ -1,6 +1,7 @@
 class_name Pflanzen
 extends Node3D
 ## Alle Pflanzen und Bonsais. Die Orte stehen in pflanzen.json (blender/pflanzen_setzen.py), die Modelle teilen sich ein Material je Raum.
+## Wie weit die Blätter reichen dürfen, ohne durch Wand, Glas oder Möbel zu ragen, steht auch dort (blender/pflanzen_platz.py).
 
 const ZWILLING := {"team": ["team_west", "team_ost"], "chef": ["chef", "chef2"]}
 const ZIMMER := {"gang": ["lobby", "gang_sued", "gang_nord"], "lobby": ["lobby", "gang_sued", "gang_nord", "chef"]}
@@ -51,6 +52,18 @@ func _setzen(p: Dictionary, raum: String, welt: Welt, nr: int) -> void:
 	for k in 3:
 		m.set_instance_shader_parameter(["licht_a", "licht_b", "licht_c"][k], (l[k] as Vector3) * float(p.licht[k]) * [1.75, 1.1, 2.4][k])
 	m.set_instance_shader_parameter("eigen", fmod(nr * 0.618, 1.0))
+	m.set_meta("nr", nr)
+	if p.has("grenze") or p.has("topf"):
+		var b := Welt.lage_von(raum).basis
+		var g: Array = p.get("grenze", [99.0, 99.0, 99.0, 99.0, 99.0, 99.0])
+		var a := b * Vector3(-g[0], 0, -g[4])          # der Zwilling eines Raums ist gedreht, seine Grenzen auch
+		var z := b * Vector3(g[1], 0, g[5])
+		m.set_instance_shader_parameter("grenze_seite", Vector4(-minf(a.x, z.x), maxf(a.x, z.x), -minf(a.z, z.z), maxf(a.z, z.z)))
+		m.set_instance_shader_parameter("grenze_hoch", Vector3(g[2], g[3], 0.35 if gross else 0.0 if String(p.art).begins_with("ranke") else 0.15))
+		var t: Array = p.get("topf", [0.0, 0.0, 0.0, 0.0])
+		var k := b * Vector3(t[0], 0, t[1])
+		m.set_instance_shader_parameter("topf", Vector4(k.x, k.z, t[2], t[3]))
+		m.extra_cull_margin = 0.3
 	(_gruppen[raum] as Node3D).add_child(m)
 
 

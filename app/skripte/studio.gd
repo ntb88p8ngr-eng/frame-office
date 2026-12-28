@@ -15,6 +15,8 @@ const AUGE := Vector3(0, 0.47, 0.78)      ## Augenpunkt, gemessen von der Tischm
 var ort := Vector3.ZERO                    ## Mitte der Tischplatte
 var _monitore: Array[Dictionary] = []
 var _gestell: MeshInstance3D
+var _auftrag := []                         ## nächste Halterung: [Lagen, Breite]
+var _baut := false
 var _feld: Schirm
 var _feld_zahl: Label
 var _feld_zoll: Label
@@ -49,11 +51,15 @@ func schliessen() -> void:
 		m.os.fenster.trennen("")
 
 
+static func reihen_von(anzahl: int) -> Array:
+	return [[1], [2], [3], [2, 2], [3, 2], [3, 3]][clampi(anzahl, 1, 6) - 1]
+
+
 ## Lage und Größe der Monitore, von der Tischmitte aus. Reihen von unten nach oben, je von links nach rechts.
 static func anordnen(anzahl: int, zoll: float) -> Array[Transform3D]:
 	var b := zoll * 0.0254 * 0.8716
 	var h := b * 9.0 / 16.0
-	var reihen: Array = [[1], [2], [3], [2, 2], [3, 2], [3, 3]][clampi(anzahl, 1, 6) - 1]
+	var reihen := reihen_von(anzahl)
 	var spalten: int = reihen[0]
 	# Im Bogen um den Sitzplatz, höchstens 150 Grad breit
 	var radius := maxf(0.92, (b + FUGE) / 2 / tan(1.3 / spalten)) if spalten > 1 else 0.92
@@ -140,54 +146,34 @@ static func _stoff(art: String, farbe: Color, rau: float, metall: float) -> Shad
 	return m
 
 
-## Alle Rahmen, Stangen und Lichtkanten in einem Netz: drei Zeichenaufrufe, egal wie viele Monitore
+## Alle Rahmen und die ganze Halterung in einem Netz: vier Zeichenaufrufe, egal wie viele Monitore
 func _gestell_bauen(lagen: Array[Transform3D], b: float) -> void:
-	var h := b * 9.0 / 16.0
-	var lack := SurfaceTool.new()
-	var chrom := SurfaceTool.new()
-	var licht := SurfaceTool.new()
-	for st: SurfaceTool in [lack, chrom, licht]:
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var kiste := func(st: SurfaceTool, mass: Vector3, wo: Transform3D) -> void:
-		var q := BoxMesh.new()
-		q.size = mass
-		st.append_from(q, 0, wo)
-	var stange := func(von: Vector3, bis: Vector3, r: float) -> void:
-		if von.distance_to(bis) < 0.004:
+	_auftrag = [lagen, b]
+	if _baut:                                  # der Regler läuft noch: gleich danach mit dem neuesten Stand
+		return
+	_baut = true
+	while _auftrag:
+		var a := _auftrag
+		_auftrag = []
+		var l: Array[Transform3D] = a[0]
+		var felder: Array = await Shell.im_hintergrund(func() -> Array: return Monitorarm.bauen(Monitorarm.planen(l, reihen_von(l.size()), a[1]), l, a[1]))
+		if not is_inside_tree():
 			return
-		var c := CylinderMesh.new()
-		c.top_radius = r
-		c.bottom_radius = r
-		c.height = von.distance_to(bis)
-		c.radial_segments = 14
-		c.rings = 1
-		var y := (bis - von).normalized()
-		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-		chrom.append_from(c, 0, Transform3D(Basis(x, y, x.cross(y)), (von + bis) / 2))
-	var gesehen := {}
-	for l in lagen:
-		kiste.call(lack, Vector3(b + 0.018, h + 0.018, 0.022), l * Transform3D(Basis(), Vector3(0, 0, -0.0125)))
-		kiste.call(lack, Vector3(b * 0.55, h * 0.5, 0.022), l * Transform3D(Basis(), Vector3(0, 0, -0.032)))
-		kiste.call(licht, Vector3(b * 0.5, 0.008, 0.004), l * Transform3D(Basis(), Vector3(0, 0, -0.045)))
-		# Stange je Spalte, Fuß immer auf der Tischplatte
-		var hinten := l * Vector3(0, 0, -0.10)
-		var fuss := Vector3(clampf(hinten.x, -TISCH.x / 2 + 0.10, TISCH.x / 2 - 0.10), 0, clampf(hinten.z, -TISCH.y / 2 + 0.09, TISCH.y / 2 - 0.09))
-		stange.call(Vector3(fuss.x, hinten.y, fuss.z), l * Vector3(0, 0, -0.04), 0.012)
-		var key := "%d" % roundi(fuss.x * 50)
-		gesehen[key] = [fuss, maxf(hinten.y, gesehen[key][1] if gesehen.has(key) else 0.0)]
-	for k: Array in gesehen.values():
-		stange.call(k[0], k[0] + Vector3(0, k[1] + 0.03, 0), 0.017)
-		kiste.call(chrom, Vector3(0.17, 0.012, 0.14), Transform3D(Basis(), k[0] + Vector3(0, 0.007, 0)))
-	var netz := lack.commit()
-	chrom.commit(netz)
-	licht.commit(netz)
+		_gestell_zeigen(felder)
+	_baut = false
+
+
+func _gestell_zeigen(felder: Array) -> void:
+	var netz := ArrayMesh.new()
+	for f: Array in felder:
+		netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, f)
 	_gestell.mesh = netz
 	if not has_meta("stoffe"):
 		var led := ShaderMaterial.new()
 		led.shader = load("res://shader/leuchte.gdshader")
 		led.set_shader_parameter("art", 1.0)
-		set_meta("stoffe", [_stoff("lack", Color(0.012, 0.012, 0.014), 0.07, 0.0), _stoff("chrom", Color(0.72, 0.72, 0.75), 0.10, 1.0), led])
-	for i in 3:
+		set_meta("stoffe", [_stoff("lack", Color(0.016, 0.016, 0.019), 0.10, 0.0), _stoff("alu", Color(0.74, 0.74, 0.77), 0.34, 1.0), _stoff("kunststoff", Color(0.045, 0.046, 0.052), 0.45, 0.0), led])
+	for i in 4:
 		netz.surface_set_material(i, get_meta("stoffe")[i])
 
 

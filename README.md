@@ -178,6 +178,7 @@ Das Klarbild braucht [Frame Camera Access](https://github.com/ZzzDevXR/Steam-Fra
 ## Studio-Schreibtisch
 
 Zweiter Schreibtisch mit 1 bis 6 Monitoren von 24 bis 50 Zoll. Jeder Monitor hat sein eigenes Chef-OS und merkt sich die zuletzt offene App.
+Sie hängen an einer VESA-Halterung mit Tischklemme, Säule und Gelenkarmen; ab sechs großen Bildschirmen sind es zwei Säulen mit Traverse. Die Halterung wird für jede Anzahl und Größe berechnet und bleibt immer hinter den Monitoren (`app/skripte/monitorarm.gd`).
 Anzahl und Größe stellst du am Bedienfeld auf dem Tisch oder unter Einstellungen → Studio-Schreibtisch ein.
 
 ## Leistung

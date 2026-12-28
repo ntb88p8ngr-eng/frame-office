@@ -220,6 +220,15 @@ func _lauf() -> void:
 			var fehler := _anordnung(Studio.anordnen(n, zoll), zoll)
 			if fehler:
 				_soll("Anordnung %d × %d Zoll" % [n, zoll], false, fehler)
+	var stoesst := []
+	for n in range(1, 7):                    # Halterung bei jeder Anzahl und Größe hinter den Monitoren
+		for zoll in range(24, 51, 2):
+			var b := zoll * 0.0254 * 0.8716
+			var lagen := Studio.anordnen(n, zoll)
+			var grund := Monitorarm.fehler(Monitorarm.planen(lagen, Studio.reihen_von(n), b), lagen, b)
+			if grund:
+				stoesst.append("%d × %d Zoll: %s" % [n, zoll, grund])
+	_soll("Halterung stößt nirgends durch einen Monitor", stoesst.is_empty(), stoesst)
 	Einst.setze("studio_anzahl", 6)
 	await _warte(0.3)
 	_soll("Sechs Monitore", st.paare().size() == 6 and st.schirme().all(func(x: Schirm) -> bool: return x in _haupt.spieler.schirme))
