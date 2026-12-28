@@ -104,6 +104,8 @@ func _gui_input(e: InputEvent) -> void:
 		match e.button_index:
 			MOUSE_BUTTON_LEFT:
 				os.fenster.klick(1, e.pressed)
+			MOUSE_BUTTON_RIGHT:
+				os.fenster.klick(3, e.pressed)
 			MOUSE_BUTTON_WHEEL_UP when e.pressed:
 				os.fenster.rad(true)
 			MOUSE_BUTTON_WHEEL_DOWN when e.pressed:

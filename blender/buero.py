@@ -306,16 +306,9 @@ rohr(tisch, [(SX - .10, TY, .76), (SX - .10, TY, 1.25)], .026, "chrom", CHROM, 1
 kiste(tisch, (SX - .075, TY, 1.25), (.05, .16, .16), "stahl", DUNKEL, .006)
 kiste(tisch, (SX - .08, TY, .756), (.24, .50, .012), "chrom", CHROM, .004)
 anker["pc_schirm"] = (SX, TY, SZ)
-# Unterlage, Tastatur, Maus, Tasse, Pflanze, Lampe, Controller-Ständer
+# Unterlage, Tasse, Pflanze, Lampe, Controller-Ständer
 kiste(tisch, (TX + .22, TY, .752), (.36, 1.0, .004), "leder", (.035, .022, .018), .001)
-T = Matrix.Translation((TX + .20, TY - .06, .757))
-kiste(tisch, (0, 0, .008), (.135, .44, .014), "metall", (.42, .42, .44), .004, T)
-for r in range(5):
-    m = [14, 14, 13, 12, 7][r]
-    for i in range(m):
-        w = .42 / m
-        kiste(tisch, (-.052 + r * .026, -.21 + (i + .5) * w, .0185), (.022, w * .88, .007), "satin", (.03, .03, .034), .002, T)
-kugel(tisch, (TX + .20, TY + .33, .765), .032, "gloss", (.03, .03, .034), 18, 10, None, .55)
+# (Tastatur und Maus sind beweglich, siehe tastatur.py)
 M = Matrix.Translation((TX + .24, TY - .62, .75))
 dreh(tisch, [(0, 0), (.036, 0), (.040, .006), (.040, .092), (.036, .092), (.034, .012), (0, .012)], "gloss", (.50, .17, .05), 24, M)
 dreh(tisch, [(.034, .08), (0, .08)], "gloss", (.03, .014, .006), 24, M)
@@ -506,14 +499,7 @@ for a in (-1, 1):
     for b in (-1, 1):
         rohr(studio, [(SXM - 1.10 + a * .17 - .012, SYM + .02 + b * .22, .115), (SXM - 1.10 + a * .17 + .012, SYM + .02 + b * .22, .115)], .028, "satin", (.02, .02, .022), 12)
         zyl(studio, (SXM - 1.10 + a * .17, SYM + .02 + b * .22, .115), .008, .13, "chrom", CHROM, 8)
-T = Matrix.Translation((SXM - .06, SYM - .27, .756)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")        # Tastatur, Maus, Kopfhörer
-kiste(studio, (0, 0, .008), (.135, .44, .014), "metall", (.05, .05, .056), .004, T)
-for q in range(5):
-    m = [14, 14, 13, 12, 7][q]
-    for i in range(m):
-        w = .42 / m
-        kiste(studio, (-.052 + q * .026, -.21 + (i + .5) * w, .0185), (.022, w * .88, .007), "satin", (.42, .15, .05) if (q, i) in ((0, 0), (2, 12), (4, 3)) else (.30, .30, .32), .002, T)
-kugel(studio, (SXM + .33, SYM - .27, .765), .032, "gloss", (.30, .30, .32), 18, 10, None, .55)
+# (Tastatur und Maus sind beweglich, siehe tastatur.py)
 q = topf(studio, (SXM + 1.32, SYM + .25, .75), .075, .12, (.40, .13, .05), "gloss")
 busch(pflanze, q, .17, 26, .065)
 zyl(studio, (SXM - 1.30, SYM + .22, .75), .055, .012, "chrom", MESSING, 24, None, .003)             # Kopfhörerständer

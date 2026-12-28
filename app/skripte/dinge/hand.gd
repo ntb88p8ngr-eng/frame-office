@@ -27,6 +27,7 @@ var weite := 0.6                   ## Maus: Abstand vor der Kamera
 var neigung := 0.0                 ## Maus: Kippen des gehaltenen Dings
 var zum_mund := 0.0                ## Maus: 0 vor der Kamera, 1 am Mund
 var tippt := false                 ## Finger ist nah an etwas zum Antippen: Hand zeigt
+var auf_maus := false              ## liegt auf der Maus am Schreibtisch
 var belegt := false                ## Abzug gehört gerade dem Flipper oder Automaten
 var _spur: Array[Array] = []
 

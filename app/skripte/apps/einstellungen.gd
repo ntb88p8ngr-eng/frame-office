@@ -270,6 +270,8 @@ func _tastatur() -> void:
 	_gruppe("Tastatur", [
 		["Bei Textfeldern", _wahl(["Schwebend", "Im Bildschirm"], "tastatur_art", ["schwebend", "schirm"])],
 		["Belegung", _wahl(Tastenlayout.NAMEN.values(), "tastatur_layout", Tastenlayout.NAMEN.keys(), 110)],
+		["Tasten auf dem Tisch beleuchten", _an_aus("tastatur_licht")],
+		["Tempo der Maus auf dem Tisch", _regler("maus_tempo", 0.3, 3)],
 		["", UI.knopf("Schwebende Tastatur zeigen", func() -> void: SchwebeTastatur.jetzt.auf())],
 	])
 

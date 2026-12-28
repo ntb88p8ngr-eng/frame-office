@@ -40,7 +40,8 @@
 	FN(XOpenDisplay) FN(XCloseDisplay) FN(XDefaultRootWindow) FN(XQueryTree) FN(XFree) FN(XGetWindowAttributes) \
 	FN(XFetchName) FN(XGetClassHint) FN(XSetErrorHandler) FN(XSync) FN(XFlush) FN(XPending) FN(XNextEvent) \
 	FN(XSelectInput) FN(XFreePixmap) FN(XInternAtom) FN(XGetWindowProperty) FN(XTranslateCoordinates) \
-	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow)
+	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow) FN(XDisplayKeycodes) FN(XGetKeyboardMapping) \
+	FN(XChangeKeyboardMapping) FN(XQueryKeymap)
 X11_LISTE
 FN(XShmQueryExtension) FN(XShmCreateImage) FN(XShmAttach) FN(XShmDetach) FN(XShmGetImage)
 FN(XCompositeQueryExtension) FN(XCompositeNameWindowPixmap) FN(XCompositeRedirectWindow)
@@ -67,6 +68,7 @@ static int laden(void)
 	HOL(x, XGetWindowAttributes); HOL(x, XFetchName); HOL(x, XGetClassHint); HOL(x, XSetErrorHandler); HOL(x, XSync);
 	HOL(x, XFlush); HOL(x, XPending); HOL(x, XNextEvent); HOL(x, XSelectInput); HOL(x, XFreePixmap); HOL(x, XInternAtom);
 	HOL(x, XGetWindowProperty); HOL(x, XTranslateCoordinates); HOL(x, XKeysymToKeycode); HOL(x, XGetImage); HOL(x, XRaiseWindow);
+	HOL(x, XDisplayKeycodes); HOL(x, XGetKeyboardMapping); HOL(x, XChangeKeyboardMapping); HOL(x, XQueryKeymap);
 	HOL(e, XShmQueryExtension); HOL(e, XShmCreateImage); HOL(e, XShmAttach); HOL(e, XShmDetach); HOL(e, XShmGetImage);
 	HOL(c, XCompositeQueryExtension); HOL(c, XCompositeNameWindowPixmap); HOL(c, XCompositeRedirectWindow);
 	HOL(d, XDamageQueryExtension); HOL(d, XDamageCreate); HOL(d, XDamageSubtract);
@@ -233,6 +235,88 @@ static uint8_t *platz(int i, size_t n)
 
 static double takt;
 
+/* ---- Tasten: ein Zeichen kommt als Keysym. Liegt es auf der Umschalt- oder AltGr-Ebene, wird die passende Taste kurz
+ * mitgedrückt; fehlt es in der Belegung ganz, bekommt es eine freie Taste. So kommen @, € und ß auch bei US-Belegung an. */
+#define UMSCHALT 0xffe1UL
+#define EBENE3 0xfe03UL
+
+static struct { unsigned long sym; KeyCode code; } gedrueckt[256];
+static int n_gedrueckt;
+static KeyCode frei[8];
+static int n_frei = -1, naechste;
+
+static int unten(const char *stand, KeyCode c)
+{
+	return c && (stand[c >> 3] >> (c & 7) & 1);
+}
+
+/* Taste und Ebene (0, 1 Umschalt, 2 AltGr, 3 beides) zu einem Keysym */
+static KeyCode finden(Display *d, unsigned long k, int *ebene)
+{
+	int von, bis, je;
+	p_XDisplayKeycodes(d, &von, &bis);
+	KeySym *t = p_XGetKeyboardMapping(d, (KeyCode)von, bis - von + 1, &je);
+	KeyCode c = 0;
+	static const int spalte[4] = { 0, 1, 4, 5 };
+	if (!t) return p_XKeysymToKeycode(d, k);
+	for (int e = 0; e < 4 && !c; e++)
+		for (int i = 0; spalte[e] < je && i <= bis - von; i++)
+			if (t[i * je + spalte[e]] == k) { c = (KeyCode)(von + i); *ebene = e; break; }
+	/* Kleinbuchstabe steht allein: X versteht den Großbuchstaben als Umschalt-Ebene */
+	if (!c && k < 0x100 && k >= 'A' && k <= 'Z') {
+		c = p_XKeysymToKeycode(d, k + 32);
+		*ebene = 1;
+	}
+	if (n_frei < 0) {
+		n_frei = 0;
+		for (int i = bis - von; i >= 0 && n_frei < 8; i--) {
+			int leer = 1;
+			for (int j = 0; j < je; j++) if (t[i * je + j]) leer = 0;
+			if (leer) frei[n_frei++] = (KeyCode)(von + i);
+		}
+	}
+	p_XFree(t);
+	if (!c && n_frei > 0) {
+		KeySym neu[2] = { k, k };
+		c = frei[naechste];
+		naechste = (naechste + 1) % n_frei;
+		p_XChangeKeyboardMapping(d, c, 2, neu, 1);
+		p_XSync(d, False);
+		usleep(12000);              /* Programme lesen die neue Belegung erst nach */
+		*ebene = 0;
+	}
+	return c;
+}
+
+static void taste(Display *d, unsigned long k, int an)
+{
+	int i;
+	for (i = 0; i < n_gedrueckt && gedrueckt[i].sym != k; i++) ;
+	if (!an) {
+		KeyCode c = i < n_gedrueckt ? gedrueckt[i].code : p_XKeysymToKeycode(d, k);
+		if (c) p_key(d, c, False, 0);
+		if (i < n_gedrueckt) gedrueckt[i] = gedrueckt[--n_gedrueckt];
+		return;
+	}
+	if (i < n_gedrueckt) return;        /* gehalten: der X-Server wiederholt selbst */
+	int ebene = 0;
+	KeyCode c = finden(d, k, &ebene), um = p_XKeysymToKeycode(d, UMSCHALT), um2 = p_XKeysymToKeycode(d, UMSCHALT + 1), drei = p_XKeysymToKeycode(d, EBENE3);
+	if (!c) return;
+	char stand[32];
+	p_XQueryKeymap(d, stand);
+	int war_um = unten(stand, um), war_um2 = unten(stand, um2), war_3 = unten(stand, drei), sonder = k >= 0xfe00 && k < 0x10000;
+	int will_um = ebene & 1, will_3 = ebene >> 1;
+	int weg_um = !sonder && !will_um && (war_um || war_um2), dazu_um = !sonder && will_um && !war_um && !war_um2, dazu_3 = !sonder && will_3 && !war_3 && drei;
+	if (weg_um) { if (war_um) p_key(d, um, False, 0); if (war_um2) p_key(d, um2, False, 0); }
+	if (dazu_3) p_key(d, drei, True, 0);
+	if (dazu_um) p_key(d, um, True, 0);
+	p_key(d, c, True, 0);
+	if (dazu_um) p_key(d, um, False, 0);
+	if (dazu_3) p_key(d, drei, False, 0);
+	if (weg_um) { if (war_um) p_key(d, um, True, 0); if (war_um2) p_key(d, um2, True, 0); }
+	if (n_gedrueckt < 256) { gedrueckt[n_gedrueckt].sym = k; gedrueckt[n_gedrueckt++].code = c; }
+}
+
 static void eingabe(Display *d, Window w, char *z)
 {
 	int a, b;
@@ -246,8 +330,7 @@ static void eingabe(Display *d, Window w, char *z)
 	} else if (sscanf(z, "u %d", &a) == 1 && p_button) {
 		p_button(d, (unsigned)a, False, 0);
 	} else if (sscanf(z, "k %lu %d", &k, &b) == 2 && p_key) {
-		KeyCode c = p_XKeysymToKeycode(d, k);
-		if (c) p_key(d, c, b != 0, 0);
+		taste(d, k, b != 0);
 	} else if (sscanf(z, "r %d", &a) == 1) {
 		if (a >= 1 && a <= 120) takt = 1.0 / a;
 	} else if (z[0] == 'v') {

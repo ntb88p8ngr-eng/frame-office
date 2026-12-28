@@ -107,7 +107,7 @@ func _hand(tracker: StringName) -> Dictionary:
 	punkt.top_level = true
 	ziel.add_child(punkt)
 	ziel.button_pressed.connect(func(n: String) -> void:
-		if tasten_belegt:
+		if tasten_belegt or ziel.has_meta("maus"):
 			return
 		if n == "by_button" or n == "menu_button":
 			menue.emit()
@@ -384,11 +384,13 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 	if fest != h.greift:
 		h.greift = fest
 		greifen.emit(h, fest)
-	if _zielt >= 0 and _haende[_zielt] == h:
+	if _zielt >= 0 and _haende[_zielt] == h or h.has("ruht"):          # zielt für den Teleport oder liegt auf der Maus
 		strahl.visible = false
 		return
 	if da:
 		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) or griffe_belegt and h.schirm != null and h.schirm.nimmt_tasten else ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
+		if h.get("nah", false):              # Finger tippt gleich: kein Strahl im Weg
+			strahl.visible = false
 
 
 ## Wertet einen Zeigestrahl aus: Berührung, Abzug und Rollen

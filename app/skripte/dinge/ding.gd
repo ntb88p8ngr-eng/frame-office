@@ -46,6 +46,8 @@ static var KATALOG := {
 	"dose": {"m": 0.36, "f": [["z", 0.033, 0.120, 0.060]], "t": "metall", "g": Vector3(0, 0.06, 0)},
 	"riegel": {"m": 0.05, "f": [["k", 0.130, 0.020, 0.034, 0, 0.010, 0]], "t": "papier", "g": Vector3(0, 0.01, 0)},
 	"tuete": {"m": 0.06, "f": [["k", 0.120, 0.165, 0.050, 0, 0.084, 0]], "t": "papier", "g": Vector3(0, 0.08, 0)},
+	"tastatur": {"m": 0.75, "f": [["k", 0.317, 0.014, 0.129, 0, 0.0075, 0]], "t": "plastik", "g": Vector3(0, 0.008, 0.045)},
+	"maus": {"m": 0.09, "f": [["k", 0.056, 0.030, 0.104, 0, 0.0155, 0]], "t": "plastik", "g": Vector3(0, 0.018, 0.010)},
 	"schwamm": {"m": 0.03, "f": [["k", 0.1, 0.03, 0.06, 0, 0.015, 0]], "t": "stoff", "g": Vector3(0, 0.015, 0)},
 }
 const KLOPF := {"glas": "glas_klopf", "keramik": "keramik_klopf", "holz": "holz_klopf", "plastik": "plastik_klopf", "metall": "metall_klopf", "schwer": "metall_schwer", "gummi": "gummi_klopf",
@@ -429,6 +431,11 @@ func sicht() -> Transform3D:
 
 func im_griff_neu(_h: Hand) -> void:
 	pass
+
+
+## Darf diese Hand es gerade nehmen?
+func greifbar(_h: Hand) -> bool:
+	return true
 
 
 func benutzen(_h: Hand, _an: bool) -> void:
