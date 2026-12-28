@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://fmfaywkwbe4y"
+path="res://.godot/imported/abgleich.glsl-11f9a12bcbe505897c7edf4ff3ff1d52.res"
+
+[deps]
+
+source_file="res://shader/klar/abgleich.glsl"
+dest_files=["res://.godot/imported/abgleich.glsl-11f9a12bcbe505897c7edf4ff3ff1d52.res"]
+
+[params]
+

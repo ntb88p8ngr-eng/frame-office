@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dtaus158r4lo5"
+path="res://.godot/imported/wahl.glsl-dd02d645592fd6b62739cb94255f912e.res"
+
+[deps]
+
+source_file="res://shader/klar/wahl.glsl"
+dest_files=["res://.godot/imported/wahl.glsl-dd02d645592fd6b62739cb94255f912e.res"]
+
+[params]
+

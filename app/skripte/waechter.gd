@@ -24,13 +24,18 @@ func laden() -> void:
 	_cfg.load(datei)
 	ebenen_frei = false
 	meldung = ""
-	if _cfg.get_value("probe", "was", "") == "ebenen":
-		_probe("")
+	var war := _proben()
+	for was in war:
+		_probe(was, false)
+	if "klarbild" in war:
+		Einst.setze("durchsicht_bild", "system")
+		meldung = "Das Klarbild der Durchsicht hat Frame Office abstürzen lassen. Ich habe auf das Bild von SteamVR umgestellt. Unter Einstellungen → Durchsicht kannst du es wieder einschalten."
+	elif "ebenen" in war:
 		Einst.setze("schirm_ebenen", false)
 		meldung = "Die Bildschirme direkt auf den Linsen haben Frame Office abstürzen lassen. Ich habe sie ausgeschaltet. Unter Einstellungen → Bildschirme kannst du sie wieder einschalten."
 	elif sicher:
 		meldung = "Der normale Start ist abgestürzt. Handverfolgung ohne Controller, Mikrofon und die Ebenen auf den Linsen sind aus."
-	elif _cfg.get_value("gut", "ebenen", "") == _kennung():
+	if not sicher and _cfg.get_value("gut", "ebenen", "") == _kennung():
 		ebenen_frei = true
 
 
@@ -49,26 +54,39 @@ func _kennung() -> String:
 
 
 func _probe_ebenen() -> void:
-	if _cfg.get_value("gut", "ebenen", "") == _kennung():
+	probieren("ebenen", func() -> bool: return Einst.hole("schirm_ebenen"))
+
+
+## Etwas Heikles geht jetzt los. Läuft es eine Weile, gilt es für diese Version als sicher; stürzt die App vorher ab, bleibt es aus.
+func probieren(was: String, noch_an := Callable()) -> void:
+	if _cfg.get_value("gut", was, "") == _kennung():
 		return
-	print("Wächter: Ebenen auf den Linsen an, Probe läuft")
-	_probe("ebenen")
+	print("Wächter: Probe für ", was)
+	_probe(was, true)
 	await get_tree().create_timer(RUHE).timeout
-	if _cfg.get_value("probe", "was", "") == "ebenen":
-		if Einst.hole("schirm_ebenen"):
-			_cfg.set_value("gut", "ebenen", _kennung())
-			print("Wächter: Ebenen laufen")
-		_probe("")
+	if was in _proben():
+		if not noch_an.is_valid() or noch_an.call():
+			_cfg.set_value("gut", was, _kennung())
+			print("Wächter: ", was, " läuft")
+		_probe(was, false)
 
 
-func _probe(was: String) -> void:
-	_cfg.set_value("probe", "was", was)
+func _proben() -> Array:
+	return Array(String(_cfg.get_value("probe", "was", "")).split(",", false))
+
+
+func _probe(was: String, an: bool) -> void:
+	var l := _proben()
+	l.erase(was)
+	if an:
+		l.append(was)
+	_cfg.set_value("probe", "was", ",".join(l))
 	_cfg.save(datei)
 
 
 func _exit_tree() -> void:             # ordentlich beendet
-	if _cfg.get_value("probe", "was", ""):
-		_probe("")
+	for was in _proben():
+		_probe(was, false)
 
 
 ## Bericht des Starters über den letzten Absturz

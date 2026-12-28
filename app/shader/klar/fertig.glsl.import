@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dcr5w8hwdku3v"
+path="res://.godot/imported/fertig.glsl-812f3f06fad49a3d5d58b47b4a31264e.res"
+
+[deps]
+
+source_file="res://shader/klar/fertig.glsl"
+dest_files=["res://.godot/imported/fertig.glsl-812f3f06fad49a3d5d58b47b4a31264e.res"]
+
+[params]
+

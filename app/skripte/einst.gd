@@ -24,6 +24,7 @@ const STANDARD := {
 	"fenster_neu": [1.4, 0.0, 1.5], "poster": [],
 	"menue": {}, "menue_eigen": {}, "os_farbe": "ff8533", "handmenue_aus": ["app:claude", "app:spotify", "app:ueberwachung", "app:insight", "app:fenster", "app:einstellungen", "ort:statistik", "ort:medi", "ort:kammer"], "handmenue_reihe": [],
 	"figur_team": "robo", "figur_helfer": "funke",
+	"durchsicht_bild": "system", "durchsicht_haende": false, "klar_schaerfe": 1.0, "klar_kontrast": 1.25, "klar_helligkeit": 1.0, "klar_ruhe": 16.0, "klar_fein": 1.5, "klar_versatz": 0.0, "klar_tiefe": true, "klar_ton": "neutral",
 	"helfer": "tisch", "helfer_ohne_nachfrage": false, "helfer_modell": "", "helfer_stimme": true, "wald_gefunden": false,
 	"start_apps": {}, "insight": {}, "github_repos": {},
 	"weltuhr": ["America/New_York", "Asia/Tokyo", "Europe/London", "America/Los_Angeles", "Asia/Dubai", "Australia/Sydney"],

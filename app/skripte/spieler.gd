@@ -35,6 +35,9 @@ var menue_tafel: HandMenue
 var ursprung: Node3D             ## Nullpunkt der Brille im Raum
 var griffe_belegt := false       ## Greifen und Abzug gehören gerade dem Gamepad
 var tasten_belegt := false       ## ein Programm bekommt gerade alle Tasten der Controller
+signal versetzt                              ## an einen anderen Ort gesetzt, nicht gelaufen
+
+var fest := false                            ## Durchsicht: Laufen, Springen und Drehen ruhen, die Welt ist ja echt
 var stick_belegt: Array[bool] = [false, false]   ## Flipper oder Spielautomat benutzt gerade diesen Stick
 
 
@@ -229,7 +232,13 @@ func verschieben(um: Vector3) -> void:
 		_flach_kamera()
 
 
+func haende_zeigen(an: bool) -> void:
+	for h in _haende:
+		(h.modell as Node3D).visible = an
+
+
 func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
+	versetzt.emit()
 	_unterwegs = not sitzend
 	if vr:
 		var kopf := kamera.transform
@@ -301,13 +310,15 @@ func _process(dt: float) -> void:
 func _vr(dt: float) -> void:
 	if not _platziert and kamera.transform.origin.length() > 0.05:
 		_platziert = true
-		if _war_schon_da:
+		if fest:
+			pass                                   # nur neu ausgerichtet, die echte Umgebung bleibt
+		elif _war_schon_da:
 			zum_schreibtisch()
 		else:
 			_war_schon_da = true
 			zum_start()
 	_tunnel_soll = 0.0
-	for i in 2:
+	for i in (0 if fest else 2):
 		_stick(i, dt)
 	_wurzel.position.y = move_toward(_wurzel.position.y, _anheben() if absf(_wurzel.position.y - _anheben()) > 0.12 else _wurzel.position.y, dt * 1.6)
 	var a: float = (_tunnel.material_override as StandardMaterial3D).albedo_color.a if _tunnel.visible else 0.0

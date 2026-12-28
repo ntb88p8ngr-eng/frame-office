@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dariniter16ce"
+path="res://.godot/imported/wege.glsl-f042c1223043f03af7e4591746a4838b.res"
+
+[deps]
+
+source_file="res://shader/klar/wege.glsl"
+dest_files=["res://.godot/imported/wege.glsl-f042c1223043f03af7e4591746a4838b.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://da0xicq6jknox"
+path="res://.godot/imported/klein.glsl-7ce0747e11a435d0b6d70b9c905e6bf5.res"
+
+[deps]
+
+source_file="res://shader/klar/klein.glsl"
+dest_files=["res://.godot/imported/klein.glsl-7ce0747e11a435d0b6d70b9c905e6bf5.res"]
+
+[params]
+

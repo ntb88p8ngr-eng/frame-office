@@ -15,6 +15,7 @@ const BEREICHE := [
 	["allgemein", "Allgemein", "Start, Updates, Version", "#8a93a5"],
 	["menue", "Hauptmenü", "Symbole, Leiste, Widgets, Farbe", "#e0608a"],
 	["schirme", "Bildschirme", "Größe, Schärfe, App beim Start", "#3f8cff"],
+	["durchsicht", "Durchsicht", "Echte Umgebung, Klarbild, Schärfe", "#2aa6c9"],
 	["bewegung", "Bewegung und Körper", "Höhe, Laufen, Teleport, Drehen", "#35c26b"],
 	["controller", "Controller", "Was welche Taste macht", "#7c6bff"],
 	["tastatur", "Tastatur", "Belegung und Art", "#5b6474"],
@@ -96,7 +97,7 @@ func _eintrag(a: Array, an: bool) -> Button:
 	f.custom_minimum_size = Vector2(56, 56)
 	f.size_flags_vertical = SIZE_SHRINK_CENTER
 	f.mouse_filter = MOUSE_FILTER_IGNORE
-	var i := UI.bildflaeche(load("res://icons/z_%s.svg" % {"allgemein": "neu", "schirme": "voll", "bewegung": "hand", "controller": "griff", "tastatur": "tastatur", "ton": "lautsprecher", "leistung": "play", "programme": "plus", "zugaenge": "senden", "helfer": "mikro", "menue": "groesse"}[a[0]]))
+	var i := UI.bildflaeche(load("res://icons/z_%s.svg" % {"allgemein": "neu", "schirme": "voll", "bewegung": "hand", "controller": "griff", "tastatur": "tastatur", "ton": "lautsprecher", "leistung": "play", "programme": "plus", "zugaenge": "senden", "helfer": "mikro", "menue": "groesse", "durchsicht": "auge"}[a[0]]))
 	i.custom_minimum_size = Vector2(38, 38)
 	i.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var m := CenterContainer.new()
@@ -179,6 +180,56 @@ func _allgemein() -> void:
 		_gruppe("Letzter Absturz", [["", kurz], ["", UI.knopf("Bericht kopieren", func() -> void:
 			DisplayServer.clipboard_set(bericht)
 			os.hinweis("Bericht", "Der ganze Bericht liegt in der Zwischenablage."))]])
+
+
+func _durchsicht() -> void:
+	var h := get_tree().current_scene
+	var d: Durchsicht = h.get("durchsicht")
+	var lang := func(t: String) -> Label:
+		var l := UI.text(t, 25, 440, UI.LEISE)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		return l
+	_inhalt.add_child(lang.call("Das Büro verschwindet und du siehst deine echte Umgebung. Schwebende Fenster, Chef-OS, Handmenü, Tastatur und ChefAI bleiben. Laufen und Springen ruhen so lange."))
+	_inhalt.add_child(UI.knopf("Zurück ins Büro" if d.an else "Durchsicht einschalten", func() -> void:
+		d.umschalten(), true, 30))
+	_gruppe("Kamerabild", [
+		["Quelle", _wahl(["SteamVR", "Klarbild"], "durchsicht_bild", ["system", "klar"], 190)],
+		["", lang.call("SteamVR: das gewohnte Bild, sofort da, kleinste Verzögerung. Klarbild (Versuch): Frame Office rechnet aus den Rohbildern der beiden unteren Kameras ein eigenes, schärferes Bild. Es legt viele Aufnahmen genau übereinander, nimmt das Rauschen heraus und schärft nach. Das braucht mehr Akku.")],
+		["Virtuelle Hände zeigen", _an_aus("durchsicht_haende")],
+	])
+	var stand: Label = lang.call("")
+	var zeigen_ := func() -> void:
+		if is_instance_valid(stand):
+			stand.text = d.kamera.text() if d.kamera.stand != "aus" else "Startet mit der Durchsicht."
+			if d.kamera.stand == "laeuft":
+				stand.text += " %.0f Aufnahmen je Sekunde%s" % [d.kamera.bilder_pro_s, "" if d.kamera.klar and d.kamera.klar.mass.werk else ", ohne Werksmessung der Linsen: Das Bild kann etwas verzogen sein"]
+	zeigen_.call()
+	var uhr := Timer.new()
+	uhr.wait_time = 1.0
+	uhr.autostart = true
+	uhr.timeout.connect(zeigen_)
+	stand.add_child(uhr)
+	_gruppe("Klarbild", [
+		["Stand", stand],
+		["Schärfe", _regler("klar_schaerfe", 0.0, 2.0)],
+		["Kontrast", _regler("klar_kontrast", 0.8, 2.0)],
+		["Helligkeit", _regler("klar_helligkeit", 0.6, 1.5)],
+		["Ruhe (weniger Rauschen)", _regler("klar_ruhe", 2.0, 32.0)],
+		["Feinheit", _wahl(["Sparsam", "Fein", "Sehr fein"], "klar_fein", [1.0, 1.5, 2.0], 170)],
+		["Farbton", _wahl(["Neutral", "Warm", "Grün"], "klar_ton", ["neutral", "warm", "gruen"], 150)],
+		["Abstände messen", _an_aus("klar_tiefe")],
+		["Zeitversatz (−30 bis 30 ms)", _regler("klar_versatz", -30.0, 30.0)],
+		["", lang.call("Schwimmt das Bild beim Kopfdrehen, stell den Zeitversatz nach, bis es ruhig steht. Verziehen sich nahe Dinge, schalte „Abstände messen“ aus.")],
+	])
+	var befehl := "curl -fsSL https://raw.githubusercontent.com/ZzzDevXR/Steam-Frame-Camera-Access/main/install.sh | sudo bash"
+	_gruppe("Einmal einrichten", [
+		["", lang.call("SteamVR gibt Apps keine Rohbilder. Das Klarbild braucht darum Frame Camera Access, ein freies Projekt von ZzzDevXR, nicht von Valve und nicht von mir. Es läuft als Dienst mit Systemrechten, fragt in der Brille um Erlaubnis und kann nach einem SteamOS-Update ausfallen. Lies es dir vorher an: github.com/ZzzDevXR/Steam-Frame-Camera-Access")],
+		["", lang.call("Wenn du das möchtest, führ im Desktop-Modus im Terminal aus:\n" + befehl)],
+		["", UI.knopf("Befehl kopieren", func() -> void:
+			DisplayServer.clipboard_set(befehl)
+			os.hinweis("Durchsicht", "Der Befehl liegt in der Zwischenablage."))],
+		["", lang.call("Die Kamerabilder bleiben im Arbeitsspeicher der Brille. Frame Office speichert sie nicht, außer du machst selbst ein Foto, und gibt sie weder ChefAI noch den Mitarbeitern.")],
+	])
 
 
 func _schirme() -> void:

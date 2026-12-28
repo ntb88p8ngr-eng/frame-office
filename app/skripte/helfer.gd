@@ -12,6 +12,7 @@ var tafel: Schirm
 var ziel: HelferZiel
 var inhalt: HelferTafel
 var art := "funke"
+var begleiten := false                ## Durchsicht: der Schreibtisch ist nicht zu sehen
 var zustand := ""                   ## "", hoert, denkt, fragt, redet
 var _haupt: Node3D
 var _koerper: Node3D
@@ -282,7 +283,7 @@ func _wunsch(k: Transform3D) -> Vector3:
 	var gier := Basis(Vector3.UP, k.basis.get_euler().y)
 	if _nah:
 		return _erlaubt(k.origin + gier * Vector3(-0.34, -0.05, -0.72), k.origin)
-	if Einst.hole("helfer") == "folgt":
+	if begleiten or Einst.hole("helfer") == "folgt":
 		_platz_naechst -= get_process_delta_time()
 		if _platz_naechst <= 0.0:             # sucht sich ab und zu einen anderen Platz im Blickfeldrand
 			_platz_naechst = randf_range(6.0, 14.0)
@@ -309,7 +310,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
 	var k: Transform3D = _haupt.spieler.kamera.global_transform
-	var am_tisch: bool = not _nah and Einst.hole("helfer") == "tisch"
+	var am_tisch: bool = not _nah and not begleiten and Einst.hole("helfer") == "tisch"
 	if am_tisch and global_position.distance_to(_an_schreibtisch) > 9.0:
 		global_position = _an_schreibtisch      # weit weg: kein Flug durch die Wände
 		_tempo = Vector3.ZERO

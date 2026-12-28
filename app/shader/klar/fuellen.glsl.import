@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bn2v5jmiy2g0f"
+path="res://.godot/imported/fuellen.glsl-5947998827414db49ad2d824eddcd4ca.res"
+
+[deps]
+
+source_file="res://shader/klar/fuellen.glsl"
+dest_files=["res://.godot/imported/fuellen.glsl-5947998827414db49ad2d824eddcd4ca.res"]
+
+[params]
+

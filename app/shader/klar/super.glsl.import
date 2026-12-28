@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d356qa5uu6igj"
+path="res://.godot/imported/super.glsl-8525d949ee06923e8a5542f34f47c11d.res"
+
+[deps]
+
+source_file="res://shader/klar/super.glsl"
+dest_files=["res://.godot/imported/super.glsl-8525d949ee06923e8a5542f34f47c11d.res"]
+
+[params]
+

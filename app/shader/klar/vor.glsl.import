@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b7e6hb0hrmkbp"
+path="res://.godot/imported/vor.glsl-8d3e4578a0483f7e8633c831d25d1ffa.res"
+
+[deps]
+
+source_file="res://shader/klar/vor.glsl"
+dest_files=["res://.godot/imported/vor.glsl-8d3e4578a0483f7e8633c831d25d1ffa.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cgpdejkjhqei6"
+path="res://.godot/imported/loesen.glsl-4d3b78a62974f3460f975783bce48bbc.res"
+
+[deps]
+
+source_file="res://shader/klar/loesen.glsl"
+dest_files=["res://.godot/imported/loesen.glsl-4d3b78a62974f3460f975783bce48bbc.res"]
+
+[params]
+

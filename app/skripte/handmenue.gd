@@ -138,7 +138,7 @@ func _dann(tun: Callable) -> Callable:
 
 
 ## Alle Schnellzugriffe. Welche erscheinen und in welcher Reihenfolge, steht in den Einstellungen; Apps sind auch möglich.
-const SCHNELL := {"os": "Chef-OS schwebend", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "bild": "Bild schwebend", "poster": "Poster aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
+const SCHNELL := {"os": "Chef-OS schwebend", "durchsicht": "Durchsicht", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "bild": "Bild schwebend", "poster": "Poster aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
 	"app:claude": "Claude", "app:spotify": "Spotify", "app:ueberwachung": "Überwachung", "app:insight": "Insight", "app:fenster": "Fenster", "app:einstellungen": "Einstellungen", "ort:statistik": "Zum Statistikraum", "ort:medi": "Zum Meditationsraum", "ort:kammer": "Zur Gaming-Kammer"}
 
 
@@ -161,12 +161,12 @@ func _schnelltaste(id: String) -> Callable:
 		return _dann(func() -> void: reisen.emit(id.trim_prefix("ort:")))
 	return {"os": _dann(func() -> void: haupt.os_fenster()), "tastatur": func() -> void: SchwebeTastatur.jetzt.umschalten(), "desktop": _dann(func() -> void: haupt.desktop()),
 		"platz": _dann(func() -> void: _spieler.setzen("chef")), "licht": func() -> void: haupt.licht_umschalten(), "foto": _dann(func() -> void: haupt.foto()),
-		"bild": func() -> void: _zeigen("bilder"), "poster": _dann(func() -> void: haupt.poster_app()), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
+		"durchsicht": _dann(func() -> void: haupt.durchsicht.umschalten()), "bild": func() -> void: _zeigen("bilder"), "poster": _dann(func() -> void: haupt.poster_app()), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
 
 
 func _schnell() -> void:
 	var aus: Array = Einst.hole("handmenue_aus")
-	_kacheln(reihe().filter(func(id: String) -> bool: return id not in aus).map(func(id: String) -> Array: return [name_von(id), _schnelltaste(id), id == "os"]))
+	_kacheln(reihe().filter(func(id: String) -> bool: return id not in aus).map(func(id: String) -> Array: return ["Zurück ins Büro" if id == "durchsicht" and haupt.durchsicht.an else name_von(id), _schnelltaste(id), id == "os" or id == "durchsicht" and haupt.durchsicht.an]))
 	_inhalt.add_child(UI.trenner())
 	var z := UI.zeile(16)
 	var l := UI.text("Lautstärke", 28, 500)

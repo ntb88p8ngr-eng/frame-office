@@ -1,0 +1,62 @@
+// Gemeinsames für das Klarbild. Kopfraum: x rechts, y oben, -z vorn, Ursprung zwischen den Augen.
+struct Kamera {
+	mat4 kopf_aus_kamera;
+	mat4 kamera_aus_kopf;
+	vec4 fc;                  // Brennweiten, Mitte (Pixel)
+	vec4 k;                   // Kannala-Brandt
+	vec4 mass;                // Breite, Höhe, größter Winkel, -
+};
+
+layout(set = 0, binding = 0, std140) uniform Werte {
+	Kamera kam[2];
+	mat4 alt_aus_neu[2];      // Kopf beim vorigen Bild dieser Kamera, aus Kopf beim jetzigen
+	mat4 tiefe_alt_aus_neu;
+	vec4 boden;               // Ebene im Kopfraum: Normale, Abstand (>0: Kopf über dem Boden)
+	vec4 regler;              // Schärfe, Kontrast, Helligkeit, größtes Gedächtnis
+	vec4 stand;               // Überabtastung, neu anfangen, feste Tiefe (1/m, <0 aus), -
+} w;
+
+layout(set = 0, binding = 1, std430) restrict buffer Lage {
+	vec4 dreh[2];             // kleine Drehung und Helligkeitsverhältnis zum vorigen Bild
+	vec4 licht[2];            // mittlere Helligkeit, Rauschen (Varianz), -, -
+} lage;
+
+const vec2 FELD = vec2(1.20, 1.05);      // halbe Öffnung der Tiefenkarte: Gier, Neigung
+const float KIPP = -0.14;
+
+vec3 richtung(vec2 uv) {
+	vec2 a = (uv * 2.0 - 1.0) * FELD;
+	float n = KIPP - a.y;
+	return vec3(sin(a.x) * cos(n), sin(n), -cos(a.x) * cos(n));
+}
+
+vec2 karte(vec3 p) {
+	float g = atan(p.x, -p.z), n = atan(p.y, length(p.xz));
+	return vec2(g / FELD.x, (KIPP - n) / FELD.y) * 0.5 + 0.5;
+}
+
+// Punkt im Kopfraum auf den Sensor; z: Winkel zur Achse
+vec3 abbilden(int i, vec3 p) {
+	vec3 c = (w.kam[i].kamera_aus_kopf * vec4(p, 1.0)).xyz;
+	float r = length(c.xy), t = atan(r, c.z), q = t * t;
+	vec4 k = w.kam[i].k;
+	float d = t * (1.0 + q * (k.x + q * (k.y + q * (k.z + q * k.w))));
+	return vec3(w.kam[i].fc.xy * c.xy * (r > 1e-6 ? d / r : 1.0) + w.kam[i].fc.zw, t);
+}
+
+// Blickrichtung eines Sensorpunkts im Kopfraum; w: Winkel zur Achse
+vec4 strahl(int i, vec2 px) {
+	vec2 m = (px - w.kam[i].fc.zw) / w.kam[i].fc.xy;
+	float r = length(m), t = r;
+	vec4 k = w.kam[i].k;
+	for (int n = 0; n < 4; n++) {
+		float q = t * t;
+		t -= (t * (1.0 + q * (k.x + q * (k.y + q * (k.z + q * k.w)))) - r) / (1.0 + q * (3.0 * k.x + q * (5.0 * k.y + q * (7.0 * k.z + q * 9.0 * k.w))));
+	}
+	vec3 c = vec3(r > 1e-6 ? m * sin(t) / r : m, cos(t));
+	return vec4(mat3(w.kam[i].kopf_aus_kamera) * c, t);
+}
+
+vec3 dreh_klein(vec3 o, vec3 p) {
+	return p + cross(o, p) + 0.5 * cross(o, cross(o, p));
+}

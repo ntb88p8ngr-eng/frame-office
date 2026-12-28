@@ -18,6 +18,7 @@ var _farbton := 0.0
 var helfer: Helfer
 var poster: PosterWand
 var wald: Wald
+var durchsicht: Durchsicht
 var fahrstuhl: Fahrstuhl
 var lebendig: Lebendig
 var scharf: Scharf
@@ -85,6 +86,8 @@ func _ready() -> void:
 	helfer = Helfer.new(self)
 	add_child(helfer)
 	print("Start: Etage steht")
+	durchsicht = Durchsicht.new(self)
+	add_child(durchsicht)
 	scharf = Scharf.new(spieler)
 	add_child(scharf)
 	_schirme_sammeln()
@@ -451,11 +454,18 @@ func _process(dt: float) -> void:
 
 
 ## Das Chef-OS, das der Spieler gerade ansieht
+func os_im_blick() -> ChefOS:
+	return _os_im_blick()
+
+
 func _os_im_blick() -> ChefOS:
 	var k := spieler.kamera
 	var bestes := os_
 	var wert := -2.0
-	for p: Array in [[monitor, os_]] + studio.paare():
+	var alle: Array = [[monitor, os_]] + studio.paare()
+	if durchsicht and durchsicht.an:
+		alle = schwebende.filter(func(s: SchwebeSchirm) -> bool: return s.inhalt is ChefOS).map(func(s: SchwebeSchirm) -> Array: return [s, s.inhalt])
+	for p: Array in alle:
 		var w := (-k.global_basis.z).dot(((p[0] as Schirm).global_position - k.global_position).normalized())
 		if w > wert:
 			wert = w

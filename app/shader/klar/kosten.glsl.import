@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://vhw4l0drhcr1"
+path="res://.godot/imported/kosten.glsl-8083b56e528afcefbb0563b0df4655cc.res"
+
+[deps]
+
+source_file="res://shader/klar/kosten.glsl"
+dest_files=["res://.godot/imported/kosten.glsl-8083b56e528afcefbb0563b0df4655cc.res"]
+
+[params]
+
