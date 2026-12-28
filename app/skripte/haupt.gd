@@ -250,6 +250,20 @@ func desktop() -> void:
 	os_.programm(Programme.desktop(), true)
 
 
+## Eine Webseite im Standardbrowser, als schwebendes Fenster vor dem Chef
+func web_fenster(adresse: String) -> void:
+	os_.hinweis("Browser", "Der Browser geht auf. Sein Fenster kommt gleich vor dich.")
+	var e: Dictionary = await Programme.web(adresse)
+	if e.is_empty():
+		os_.hinweis("Browser", "Ich finde kein Browserfenster. Ist auf der Brille ein Browser installiert?", "", Callable(), 9)
+		return
+	for s in schwebende:
+		if s.programm.get("id", "") == "webseite":
+			s.vor_blick()
+			return
+	schweben(e, {"id": "webseite", "name": "Browser", "befehl": ""})
+
+
 func bild_aufhaengen(pfad: String) -> void:
 	_bild_hin({"pfad": pfad})
 	_bilder_merken()

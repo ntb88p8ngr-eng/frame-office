@@ -13,7 +13,9 @@ var _frage: VBoxContainer
 var _mikro: Button
 var _mikrotext: Label
 var _folgen: Button
-var _neu := []
+var _liste: Control                          ## früherer Gespräche, liegt über dem Chat
+var _unten: Control
+var _verlauf: Button
 
 
 func _init(k: HelferKopf = null) -> void:
@@ -29,10 +31,11 @@ func aufbauen() -> void:
 	o.add_child(UI.dehnen(_titel))
 	_folgen = UI.knopf("", func() -> void: wohin.emit("setzen" if Einst.hole("helfer") == "folgt" else "folgen"), false, 23)
 	o.add_child(_folgen)
+	_verlauf = UI.knopf("Verlauf", func() -> void: verlauf(_liste == null), false, 23)
+	o.add_child(_verlauf)
 	o.add_child(UI.knopf("Neu", func() -> void:
 		kopf.vergessen()
-		_chat.leeren()
-		_begruessen(), false, 23))
+		verlauf(false), false, 23))
 	o.add_child(UI.symbol("zu", func() -> void: schliessen.emit(), 60))
 	_frage = UI.spalte(12)
 	v.add_child(_frage)
@@ -43,6 +46,7 @@ func aufbauen() -> void:
 	_chat._mikro.visible = false
 	var u := UI.zeile(14)
 	v.add_child(u)
+	_unten = u
 	_mikro = UI.symbol("mikro", func() -> void: gesprochen.emit("?"), 80, UI.AKZENT)
 	u.add_child(_mikro)
 	_mikrotext = TeamUI.absatz("", 23, 500, UI.LEISE, 2)
@@ -63,16 +67,50 @@ func aufbauen() -> void:
 	Einst.geaendert.connect(func(n: String) -> void:
 		if n == "helfer":
 			_sprachzustand())
-	_begruessen()
+	kopf.gewechselt.connect(_aufschlagen)
+	Abo.geaendert.connect(func() -> void:
+		if kopf.zeilen.is_empty():
+			_aufschlagen())
+	_aufschlagen()
 	_sprachzustand()
 	_frage_zeigen()
 
 
+## Zeigt das offene Gespräch
+func _aufschlagen() -> void:
+	_chat.leeren()
+	_chat.laeuft(false)
+	if kopf.zeilen.is_empty():
+		_begruessen()
+	for z: Dictionary in kopf.zeilen.slice(-60):
+		_chat.blase(z.art, z.text)
+	_chat.abschliessen()
+	bewegt()
+
+
+## Liste der früheren Gespräche auf oder zu
+func verlauf(auf: bool) -> void:
+	if _liste:
+		_liste.queue_free()
+		_liste = null
+	_verlauf.text = "Zurück" if auf else "Verlauf"
+	_chat.visible = not auf
+	_unten.visible = not auf
+	if auf:
+		_liste = kopf.archiv.ansicht(func(id: String) -> void:
+			kopf.oeffnen(id)
+			verlauf(false), func() -> String: return kopf.kennung, 23)
+		_chat.add_sibling(_liste)
+	bewegt()
+
+
 func _begruessen() -> void:
-	_chat.blase("schritt", "Frag mich etwas oder gib mir einen Auftrag: Apps, Linux, Licht oder deine Agents." if HelferKopf.anbieter() else "Mir fehlt noch ein API-Key: Einstellungen, KI-Zugänge.")
+	_chat.blase("schritt", "Frag mich etwas oder gib mir einen Auftrag: Apps, Linux, Licht oder deine Agents." if HelferKopf.bereit() else "Mir fehlt noch dein Claude-Abo oder ein API-Key: Einstellungen, KI-Zugänge.")
 
 
 func sagen(t: String) -> void:
+	if _liste:
+		verlauf(false)
 	_chat.blase("ich", t)
 	_chat.laeuft(true, "Denkt nach …")
 	kopf.senden(t)

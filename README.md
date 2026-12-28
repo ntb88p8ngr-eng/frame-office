@@ -61,7 +61,11 @@ Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
 
 ### ChefAI
 
-Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Zuhören braucht er den Spracherkenner oder einen OpenAI-Key, zum Vorlesen einen OpenAI-Key, zum Denken einen Anthropic-Key (oder einen anderen eingetragenen Anbieter).
+Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Zuhören braucht er den Spracherkenner oder einen OpenAI-Key, zum Vorlesen einen OpenAI-Key, zum Denken dein Claude-Abo oder einen API-Key.
+
+**Verlauf:** Jedes Gespräch mit ChefAI bleibt auf der Brille gespeichert. „Verlauf“ in seiner Sprechblase zeigt alle, mit Suche, Weiterführen und Löschen. Auf dem großen Bildschirm stehen sie in der Claude-App unter „ChefAI“. Er kann auch selbst nachsehen: „Was haben wir gestern besprochen?“
+
+**Claude über dein Abo:** Unter Einstellungen → KI-Zugänge installierst du auf Wunsch das offizielle [Claude Code](https://code.claude.com/docs/en/setup) und meldest dich dort mit deinem Claude-Konto an (Pro, Max oder höher). Claude-App und ChefAI laufen dann darüber und zählen zu den Limits deines Abos. Die Anmeldung läuft auf der Seite von Anthropic in deinem Browser, Frame Office sieht keine Zugangsdaten. Claude Code bekommt keine eigenen Werkzeuge für Dateien oder Befehle, nur die von Frame Office mit denselben Rückfragen. Das ist für dich auf deiner eigenen Brille gedacht: Wer die App an andere weitergibt, muss die [Regeln von Anthropic](https://code.claude.com/docs/en/legal-and-compliance) beachten. Die Agents im Büro arbeiten in der Cloud und brauchen weiter einen API-Key.
 
 Unter Einstellungen → ChefAI und Figuren wählst du das Aussehen: ChefAI als Funke, Kugeldrohne oder Lichtgeist, die Mitarbeiter als Büroroboter, Menschen, Astronauten oder gemischt.
 

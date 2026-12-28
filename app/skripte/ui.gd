@@ -148,7 +148,8 @@ static func knopf(inhalt: String, tun: Callable, haupt := false, groesse := 28) 
 		b.add_theme_color_override("font_color", Color(0.09, 0.04, 0.0))
 		b.add_theme_color_override("font_hover_color", Color(0.09, 0.04, 0.0))
 		b.add_theme_color_override("font_pressed_color", Color(0.09, 0.04, 0.0))
-	b.pressed.connect(tun)
+	if tun.is_valid():
+		b.pressed.connect(tun)
 	return b
 
 

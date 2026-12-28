@@ -258,7 +258,7 @@ func _lauf() -> void:
 	_haupt.spieler.setzen("chef")
 
 	# FO_NUR=team,dinge prüft nur diese Teile
-	var teile := {"claude": _claude, "team": func() -> void: await load("res://skripte/pruefung_team.gd").new().lauf(self),
+	var teile := {"claude": _claude, "abo": func() -> void: await load("res://skripte/pruefung_abo.gd").new().lauf(self, Ki.url("anthropic")), "team": func() -> void: await load("res://skripte/pruefung_team.gd").new().lauf(self),
 		"etage": func() -> void: await load("res://skripte/pruefung_etage.gd").new().laufen(self), "oben": func() -> void: await load("res://skripte/pruefung_oben.gd").new().lauf(self), "menue": func() -> void: await load("res://skripte/pruefung_menue.gd").new().lauf(self), "sitze": func() -> void: await load("res://skripte/pruefung_sitze.gd").new().lauf(self), "durchsicht": func() -> void: await load("res://skripte/pruefung_durchsicht.gd").new().lauf(self), "poster": func() -> void: await load("res://skripte/pruefung_poster.gd").new().lauf(self), "programme": _programme, "aufgaben": _aufgaben, "apps": func() -> void: await apps.lauf(self),
 		"text": func() -> void: await load("res://skripte/pruefung_text.gd").new().lauf(self),
 		"steuern": func() -> void: await load("res://skripte/pruefung_programme.gd").new().lauf(self),

@@ -17,6 +17,7 @@ var _live_text := ""
 var _live_faellig := false
 var _denkt: Label
 var _laeuft := false
+var _eingabe: Control
 
 
 func _init(platzhalter_ := "Nachricht", schrift_ := 28) -> void:
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_denkt.visible = false
 	add_child(_denkt)
 	var z := UI.zeile(14)
+	_eingabe = z
 	add_child(z)
 	_feld = LineEdit.new()
 	_feld.placeholder_text = platzhalter
@@ -80,6 +82,11 @@ func _abschicken() -> void:
 		return
 	_feld.clear()
 	abgeschickt.emit(t)
+
+
+## Ohne Eingabe ist es nur zum Lesen
+func eingabe(an: bool) -> void:
+	_eingabe.visible = an
 
 
 func leeren() -> void:

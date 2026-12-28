@@ -26,9 +26,19 @@ const SYSTEM := """Du bist der ChefAI, ein kleiner fliegender Helfer in Frame Of
 const LESEND := ["ls", "cat", "head", "tail", "grep", "wc", "df", "du", "free", "ps", "uptime", "uname", "whoami", "id", "date", "which", "file", "stat", "lsblk", "lsusb", "lscpu", "pgrep", "pwd", "echo", "sort", "uniq", "cut", "sensors", "nproc", "hostname", "arch"]
 const LESEND_MIT := {"flatpak": ["list", "info"], "systemctl": ["status", "is-active", "list-units"], "nmcli": ["device", "general"], "ip": ["addr", "route", "a", "r"], "wpctl": ["status", "get-volume"], "git": ["status", "log", "diff"], "pacman": ["-Q", "-Qi", "-Qe"]}
 ## Diese Stellen gehen niemanden etwas an
-const GEHEIM := ["schluessel", "frame-office", ".ssh", "token", "passw", "shadow", ".gnupg", "secret", "credential", ".netrc", "cookie", "keyring", "wallet", ".env", "environ", "history"]
+const GEHEIM := ["schluessel", "frame-office", ".claude", ".ssh", "token", "passw", "shadow", ".gnupg", "secret", "credential", ".netrc", "cookie", "keyring", "wallet", ".env", "environ", "history"]
+
+const ORDNER := "user://chefai"
+const NOCH_FRISCH := 8 * 3600                ## so alt darf das letzte Gespräch sein, damit es beim Start weitergeht
+
+signal gewechselt                           ## ein anderes Gespräch ist offen
 
 var g: KiGespraech
+var archiv: Gespraeche
+var kennung := ""                           ## das offene Gespräch
+var zeilen: Array = []                      ## was in der Sprechblase steht: {"art", "text"}
+var _api: KiGespraech
+var _abo: KiAbo
 var werkzeuge: ChefWerkzeuge
 var haupt: Node3D
 var offen := {}                             ## Frage, die auf den Chef wartet: {"titel", "inhalt"}
@@ -40,23 +50,39 @@ func _init(h: Node3D = null) -> void:
 
 
 func _ready() -> void:
-	g = KiGespraech.new()
-	g.max_runden = 14
-	g.max_tokens_auftrag = 250000
-	add_child(g)
+	archiv = Gespraeche.von(ORDNER)
+	_api = KiGespraech.new()
+	_api.max_runden = 14
+	_api.max_tokens_auftrag = 250000
+	_abo = KiAbo.new()
+	_abo.aufwand = "low"                     # er soll schnell antworten
+	g = _api
 	werkzeuge = ChefWerkzeuge.new()
 	werkzeuge.os = haupt.os_
 	werkzeuge.fragen = _fragen
 	add_child(werkzeuge)
-	g.ausfuehren = _ausfuehren
-	g.text_stueck.connect(func(t: String) -> void: stueck.emit(t))
-	g.werkzeug.connect(func(n: String, a: Dictionary) -> void: schritt.emit(_beschreiben(n, a)))
-	g.fertig.connect(func(t: String) -> void:
-		stand.emit("")
-		antwort.emit(t))
-	g.fehler.connect(func(t: String) -> void:
-		stand.emit("")
-		fehler.emit(t))
+	for q: KiGespraech in [_api, _abo]:
+		add_child(q)
+		q.ausfuehren = _ausfuehren
+		q.text_stueck.connect(func(t: String) -> void: stueck.emit(t))
+		q.werkzeug.connect(func(n: String, a: Dictionary) -> void:
+			var t := _beschreiben(n, a)
+			zeilen.append({"art": "schritt", "text": t})
+			schritt.emit(t))
+		q.fertig.connect(func(t: String) -> void:
+			if t.strip_edges():
+				zeilen.append({"art": "ki", "text": t})
+			_sichern()
+			stand.emit("")
+			antwort.emit(t))
+		q.fehler.connect(func(t: String) -> void:
+			zeilen.append({"art": "fehler", "text": t})
+			_sichern()
+			stand.emit("")
+			fehler.emit(t))
+	var letztes := archiv.liste()
+	if letztes and Time.get_unix_time_from_system() - int(letztes[0].zeit) < NOCH_FRISCH:
+		oeffnen(letztes[0].id)
 
 
 static func anbieter() -> String:
@@ -66,25 +92,96 @@ static func anbieter() -> String:
 	return v[0] if v else ""
 
 
+## Kann er denken, über das Abo oder einen Key?
+static func bereit() -> bool:
+	return Abo.an() or anbieter() != ""
+
+
 func laeuft() -> bool:
 	return g.laeuft
+
+
+# ------------------------------------------------------------------ Verlauf
+func _sichern() -> void:
+	if zeilen.any(func(z: Dictionary) -> bool: return z.art == "ich"):
+		archiv.sichern(kennung, {"zeilen": zeilen, "verlauf": g.verlauf, "weg": "abo" if g == _abo else g.anbieter, "sitzung": _abo.sitzung if g == _abo else ""})
+
+
+## Ein früheres Gespräch weiterführen
+func oeffnen(id: String) -> void:
+	if id == kennung:
+		return
+	var d := archiv.laden(id)
+	if d.is_empty():
+		return
+	abbrechen()
+	kennung = id
+	zeilen = d.zeilen
+	_abo.neu()
+	_api.verlauf = []
+	if d.get("weg", "") == "abo":
+		g = _abo
+		_abo.sitzung = String(d.get("sitzung", ""))
+	else:
+		g = _api
+		_api.anbieter = String(d.get("weg", "anthropic"))
+	g.fortsetzen(d.get("verlauf", []))
+	gewechselt.emit()
+
+
+## Wechselt der Weg (Abo oder Key) mitten im Gespräch, nimmt er den Text mit
+func _weg(abo: bool, a: String) -> void:
+	var neu: KiGespraech = _abo if abo else _api
+	if neu == g and (abo or a == g.anbieter):
+		return
+	var bisher: Array = []
+	for z: Dictionary in zeilen.slice(0, -1):
+		if z.art in ["ich", "ki"]:
+			var rolle := "user" if z.art == "ich" else "assistant"
+			if bisher and bisher[-1].role == rolle:
+				bisher[-1].content += "\n" + String(z.text)
+			elif bisher or rolle == "user":
+				bisher.append({"role": rolle, "content": String(z.text)})
+	if bisher and bisher[-1].role == "user":
+		bisher.pop_back()
+	if g == _abo:
+		_abo.neu()
+	g = neu
+	if abo:
+		_abo.sitzung = ""
+	else:
+		g.anbieter = a
+	g.fortsetzen(bisher if abo or KiGespraech.neutral(a) else [])
 
 
 func senden(text: String) -> void:
 	if g.laeuft or text.strip_edges().is_empty():
 		return
+	if kennung.is_empty():
+		kennung = Gespraeche.kennung()
+	zeilen.append({"art": "ich", "text": text.strip_edges()})
+	if Abo.an():
+		stand.emit("denkt")
+		_weg(true, "")
+		var w: String = Einst.hole("helfer_modell")
+		g.modell = w if w.begins_with("claude-") else "haiku"
+		_fragen_stellen(text)
+		return
 	var a := anbieter()
 	if a.is_empty():
-		fehler.emit("Ich brauche einen API-Key, um zu denken. Du findest ihn in den Einstellungen unter KI-Zugänge.")
+		zeilen.pop_back()
+		fehler.emit("Zum Denken brauche ich dein Claude-Abo oder einen API-Key. Beides richtest du in den Einstellungen unter KI-Zugänge ein.")
 		return
 	stand.emit("denkt")
 	if not Ki.modelle.has(a):
 		await Ki.modelle_laden(a)
-	if g.anbieter != a:
-		g.verlauf = []
-	g.anbieter = a
+	_weg(false, a)
 	var m: String = Einst.hole("helfer_modell")
 	g.modell = m if m and (Ki.modelle.get(a, []) as Array).any(func(x: Dictionary) -> bool: return x.id == m) else Ki.schnelles(a)
+	_fragen_stellen(text)
+
+
+func _fragen_stellen(text: String) -> void:
 	g.werkzeuge.assign(liste())
 	var k: Vector3 = haupt.spieler.kamera.global_position
 	g.system = SYSTEM                       # bleibt gleich: Ändert sich der Anfang, passen die Denkblöcke des Gesprächs nicht mehr
@@ -96,9 +193,14 @@ func abbrechen() -> void:
 	entscheiden(false)
 
 
+## Fängt ein neues Gespräch an. Das bisherige bleibt im Verlauf.
 func vergessen() -> void:
 	abbrechen()
-	g.verlauf = []
+	kennung = ""
+	zeilen = []
+	_abo.neu()
+	_api.verlauf = []
+	gewechselt.emit()
 
 
 # ------------------------------------------------------------------ Erlaubnis
@@ -175,6 +277,7 @@ func liste() -> Array[Dictionary]:
 		Werk.werkzeug("chef_bringen", "Bringt den Chef an einen Ort im Büro. Nur auf seine Bitte. Orte: " + ", ".join(Grundriss.orte.keys()), {"ort": Werk.feld("Kennung des Orts")}, ["ort"]),
 		Werk.werkzeug("fenster_schweben", "Öffnet ein schwebendes Chef-OS vor dem Chef, auf Wunsch mit einer App.", {"app": Werk.feld("Kennung der App, optional")}, []),
 		Werk.werkzeug("raumlicht", "Schaltet das Licht in dem Raum, in dem der Chef steht.", {"an": {"type": "boolean"}}, ["an"]),
+		Werk.werkzeug("fruehere_gespraeche", "Sucht in deinen früheren Gesprächen mit dem Chef, zum Beispiel wenn er fragt, was ihr neulich besprochen habt. Ohne Suchwort kommen die neuesten.", {"suche": Werk.feld("Ein oder zwei Suchwörter, optional")}, []),
 		Werk.werkzeug("selbst", "Dein eigener Platz: dem Chef folgen, dich auf den Schreibtisch setzen oder zu ihm kommen.", {"aktion": {"type": "string", "enum": ["folgen", "setzen", "herkommen"]}}, ["aktion"]),
 	])
 	return l
@@ -228,7 +331,7 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 			var r := String(a.get("rolle", ""))
 			if not await _fragen("%s einstellen" % r, String(a.get("aufgabe", "Noch ohne Aufgabe")) + "\nDas kostet Geld, sobald gearbeitet wird."):
 				return "Der Chef hat das abgelehnt."
-			var d := {"rolle": r, "anbieter": g.anbieter, "aufgabe": String(a.get("aufgabe", ""))}
+			var d := {"rolle": r, "anbieter": anbieter() if anbieter() else "anthropic", "aufgabe": String(a.get("aufgabe", ""))}
 			if String(a.get("name", "")):
 				d["name"] = String(a.name)
 			var m := Team.einstellen(d)
@@ -261,6 +364,11 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 			var w := 1.0 if a.get("an", true) else 0.0
 			haupt.welt.licht(Welt.raum_bei(k), w, w)
 			return "Erledigt."
+		"fruehere_gespraeche":
+			var l := PackedStringArray()
+			for e: Dictionary in (await archiv.suchen(String(a.get("suche", "")))).filter(func(x: Dictionary) -> bool: return x.id != kennung).slice(0, 4):
+				l.append("%s, „%s“:\n%s" % [Gespraeche.wann(int(e.zeit)), e.titel, "\n".join((archiv.laden(e.id).get("zeilen", []) as Array).filter(func(z: Dictionary) -> bool: return z.art in ["ich", "ki"]).slice(-12).map(func(z: Dictionary) -> String: return ("Chef: " if z.art == "ich" else "Du: ") + String(z.text).left(400)))])
+			return "\n\n".join(l) if l else "Dazu gibt es kein früheres Gespräch."
 		"selbst":
 			bewegen.emit(String(a.get("aktion", "")))
 			return "Mache ich."
@@ -283,6 +391,10 @@ static func _beschreiben(n: String, a: Dictionary) -> String:
 			return "Öffnet ein Fenster"
 		"raumlicht":
 			return "Schaltet das Licht"
+		"fruehere_gespraeche":
+			return "Sieht in früheren Gesprächen nach"
+		"cloud:web_search":
+			return "Sucht im Netz: %s" % a.get("query", "")
 		"selbst":
 			return "Fliegt"
 	var t := {"programme_auflisten": "Schaut nach Programmen", "programm_starten": "Startet", "app_oeffnen": "Öffnet", "bildschirm_ansehen": "Sieht auf den Monitor", "licht": "Stellt das Licht ein", "monitore": "Stellt die Monitore ein", "datei_lesen": "Liest", "datei_schreiben": "Schreibt", "team_stand": "Sieht nach dem Team", "ziel_an_buero": "Neues Ziel:", "auftrag_an_agent": "Auftrag für"}

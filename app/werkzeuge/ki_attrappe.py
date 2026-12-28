@@ -31,6 +31,14 @@ def denkfehler(d):
     return ""
 
 
+def glatt(d):
+    """Claude Code schickt Anweisung und Texte in Blöcken und eigene Hinweise dazwischen: für die Antworten hier vereinfacht"""
+    if not isinstance(d.get("system"), list):
+        return d
+    nur = lambda c: "\n".join(b["text"] for b in c) if isinstance(c, list) and c and all(b["type"] == "text" for b in c) else c
+    return {**d, "system": d["system"][-1]["text"], "messages": [{**m, "content": nur(m["content"]) if m["role"] == "user" else m["content"]} for m in d["messages"] if m["role"] != "system"]}
+
+
 def mit_denken(d, ereignisse):
     """Stellt jeder Antwort einen Denkblock mit Signatur voran"""
     ereignisse = list(ereignisse)
@@ -120,19 +128,19 @@ class H(BaseHTTPRequestHandler):
             return self.roh(200, "audio/mpeg", STILLE)
         if self.path == "/v1/audio/transcriptions":
             return self.antwort(200, {"text": "Mach den Himmel bitte blau"})
-        if self.path == "/v1/messages":
-            f = denkfehler(d)
+        if self.path.split("?")[0] == "/v1/messages":
+            f = "" if isinstance(d.get("system"), list) else denkfehler(d)      # Claude Code führt sein Gespräch selbst
             if f:
                 gebrochen.append({"system": str(d.get("system"))[:60], "fehler": f})
                 return self.antwort(400, {"type": "error", "error": {"type": "invalid_request_error", "message": f}})
-            return self.strom(mit_denken(d, self.claude(d)))
+            return self.strom(mit_denken(d, self.claude(glatt(d))))
         if self.path == "/v1/responses":
             return self.strom(self.openai(d))
         self.antwort(404, {"error": {"message": "unbekannt"}})
 
     def claude(self, d):
         letzte = d["messages"][-1]["content"]
-        kopf = [{"type": "message_start", "message": {"id": "m", "usage": {"input_tokens": 100}}}]
+        kopf = [{"type": "message_start", "message": {"id": f"msg_{time.time_ns()}", "usage": {"input_tokens": 100}}}]
 
         def text(t, i=0):
             yield {"type": "content_block_start", "index": i, "content_block": {"type": "text", "text": ""}}
@@ -178,7 +186,7 @@ class H(BaseHTTPRequestHandler):
             if "Testfall Stillstand" in str(d["messages"][-7:]) or "Testfall Stillstand" in str(letzte):
                 # Erst bricht er mitten im Denken ab, dann kündigt er nur an, statt zu handeln
                 if "Neues Ziel vom Chef" in str(letzte):
-                    return [{"type": "message_start", "message": {"id": "m", "usage": {"input_tokens": 100}}}, {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": "", "signature": ""}},
+                    return [{"type": "message_start", "message": {"id": f"msg_{time.time_ns()}", "usage": {"input_tokens": 100}}}, {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": "", "signature": ""}},
                             {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "Ich überlege noch"}}, {"type": "content_block_stop", "index": 0},
                             {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}, "usage": {"output_tokens": 20}}, {"type": "message_stop"}]
                 if "abgeschnitten" in str(letzte):
@@ -205,6 +213,12 @@ class H(BaseHTTPRequestHandler):
             if fertig >= 2:
                 return rufe(("ziel_abschliessen", {"zusammenfassung": "Ein kleines Sprungspiel mit drei Levels. Es startet und ist getestet."}))
             return sagt("Danke, ich warte noch auf die anderen.")
+        if s.startswith("Du bist der ChefAI") and not zuletzt and "raumlicht" in str(letzte):
+            n = next(t["name"] for t in d["tools"] if t["name"].endswith("raumlicht"))
+            return rufe((n, {"an": True}), vorher="Ich mache Licht.")
+        if s.startswith("Du bist der ChefAI") and not zuletzt and "geheimbefehl" in str(letzte):
+            n = next(t["name"] for t in d["tools"] if t["name"].endswith("befehl"))
+            return rufe((n, {"befehl": "mkdir -p /tmp/frame-office-probe-nie", "zweck": "Ordner anlegen"}))
         if s.startswith("Du bist der Assistent"):
             if zuletzt:
                 return sagt("Mach ich. Es kommt dran, sobald der jetzige Schritt fertig ist.")

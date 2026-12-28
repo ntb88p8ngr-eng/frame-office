@@ -352,6 +352,11 @@ func _denken_weg() -> bool:
 	return da
 
 
+## Nimmt dieser Anbieter einen Verlauf aus einfachen Texten? Bei „responses“ sehen Antworten anders aus.
+static func neutral(a: String) -> bool:
+	return Ki.ANBIETER[a].format != "responses"
+
+
 ## Einen gespeicherten Verlauf weiterführen
 func fortsetzen(v: Array) -> void:
 	verlauf = _ganze_zahlen(v)
