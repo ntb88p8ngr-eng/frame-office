@@ -160,9 +160,21 @@ func _token(werte: Dictionary) -> bool:
 	return true
 
 
+## Neuen Zugang holen. Mehrere Anfragen gleichzeitig teilen sich einen Versuch, denn Spotify nimmt jedes Token nur einmal.
+func _erneuern(alt: String) -> bool:
+	while _erneuert:
+		await get_tree().process_frame
+	if _zugang and _zugang != alt:
+		return true
+	_erneuert = true
+	var gut := await _token({"grant_type": "refresh_token", "refresh_token": Ki.geheimnis("spotify", "refresh"), "client_id": client_id()})
+	_erneuert = false
+	return gut
+
+
 # ------------------------------------------------------------------ Aufrufe
 ## {"code", "daten"}; der Grund eines Fehlers steht danach in "fehler"
-func rufen(pfad: String, methode := HTTPClient.METHOD_GET, inhalt: Variant = null) -> Dictionary:
+func rufen(pfad: String, methode := HTTPClient.METHOD_GET, inhalt: Variant = null, nochmal := true) -> Dictionary:
 	if not verbunden():
 		fehler = "Spotify ist nicht verbunden."
 		return {"code": 0, "daten": null}
@@ -170,15 +182,12 @@ func rufen(pfad: String, methode := HTTPClient.METHOD_GET, inhalt: Variant = nul
 		fehler = "Spotify bremst gerade. Gleich nochmal."
 		return {"code": 429, "daten": null}
 	if _zugang.is_empty() or Time.get_unix_time_from_system() > _gueltig_bis:
-		if not await _token({"grant_type": "refresh_token", "refresh_token": Ki.geheimnis("spotify", "refresh"), "client_id": client_id()}):
+		if not await _erneuern(_zugang):
 			return {"code": 0, "daten": null}
+	var zugang := _zugang
 	var a := await Netz.rufen(api + pfad, ["Authorization: Bearer " + _zugang, "Content-Type: application/json"], methode, "" if inhalt == null else JSON.stringify(inhalt))
-	if a.code == 401 and not _erneuert:
-		_erneuert = true
-		_zugang = ""
-		var nochmal := await rufen(pfad, methode, inhalt)
-		_erneuert = false
-		return nochmal
+	if a.code == 401 and nochmal and await _erneuern(zugang):
+		return await rufen(pfad, methode, inhalt, false)
 	fehler = ""
 	match int(a.code):
 		0: fehler = "Keine Verbindung zu Spotify."

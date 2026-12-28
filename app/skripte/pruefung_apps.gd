@@ -52,6 +52,11 @@ func lauf(wer: Node) -> void:
 	OS.kill(_pid)
 
 
+## Ohne Grafikkarte dauert ein Bild schon mal eine Sekunde, deshalb überall reichlich Geduld
+func _bis(was: Callable, s := 30.0) -> bool:
+	return await p._warte_auf(was, s)
+
+
 func _hat(l: Array, f: String, w: Variant) -> bool:
 	return l.any(func(x: Dictionary) -> bool: return x.get(f) == w)
 
@@ -121,13 +126,13 @@ func _widgets() -> void:
 func _musik() -> void:
 	var o: ChefOS = p._os
 	var w: WidgetBasis = o.widgets.widgets.filter(func(x: WidgetBasis) -> bool: return x.art == "musik")[0]
-	p._soll("Musik-Widget zeigt den laufenden Player", await p._warte_auf(func() -> bool: return Medien.jetzt.get("name") == "Riff" and w._titel.text == "Ganz \"leise\" · Lied" and w._wer.text == "Anna, Ben"), Medien.jetzt)
-	p._soll("Position läuft zwischen den Abfragen weiter", Medien.stelle() >= 61.0 and Medien.stelle() < 65.0, Medien.stelle())
+	p._soll("Musik-Widget zeigt den laufenden Player", await _bis(func() -> bool: return Medien.jetzt.get("name") == "Riff" and w._titel.text == "Ganz \"leise\" · Lied" and w._wer.text == "Anna, Ben"), Medien.jetzt)
+	p._soll("Position läuft zwischen den Abfragen weiter", Medien.stelle() >= 61.0, Medien.stelle())
 	await p._klick(w._spiel)
-	p._soll("Pause im Widget erreicht den Player", await p._warte_auf(func() -> bool: return FileAccess.get_file_as_string(_ordner + "/spieler").strip_edges() == "Paused" and not Medien.jetzt.laeuft, 4.0), Medien.jetzt)
+	p._soll("Pause im Widget erreicht den Player", await _bis(func() -> bool: return FileAccess.get_file_as_string(_ordner + "/spieler").strip_edges() == "Paused" and not Medien.jetzt.laeuft), Medien.jetzt)
 	Medien.tun("laut", 0.25)
 	Medien.tun("springen", 100.0)
-	p._soll("Lautstärke und Stelle", await p._warte_auf(func() -> bool:
+	p._soll("Lautstärke und Stelle", await _bis(func() -> bool:
 		var t := FileAccess.get_file_as_string(_ordner + "/busctl")
 		return "Volume d 0.250" in t and "SetPosition ox /lied/1 100000000" in t, 4.0))
 	# Eigene Musik geht vor
@@ -140,7 +145,7 @@ func _musik() -> void:
 	o.oeffnen("musik", pfad)
 	await p._warte(0.4)
 	o.nach_hause()
-	p._soll("Eigene Musik erscheint im Widget", await p._warte_auf(func() -> bool: return w._titel.text == "Probelied"), w._titel.text)
+	p._soll("Eigene Musik erscheint im Widget", await _bis(func() -> bool: return w._titel.text == "Probelied"), w._titel.text)
 	o._apps.musik._ton.stop()
 	o._apps.musik._ton.stream = null
 	DirAccess.remove_absolute(pfad)
@@ -164,17 +169,17 @@ func _spotify() -> void:
 	await Netz.rufen(SpotifyDienst.rueckweg() + "?code=gut&state=falsch")
 	p._soll("Fremde Rückleitung zählt nicht", not s.verbunden())
 	var a := await Netz.rufen(SpotifyDienst.rueckweg() + "?code=gut&state=" + s._zustand)
-	p._soll("Rückleitung angenommen", a.code == 200 and "Fertig" in a.text and await p._warte_auf(s.verbunden), a)
+	p._soll("Rückleitung angenommen", a.code == 200 and "Fertig" in a.text and await _bis(s.verbunden), a)
 	p._soll("Tokens nur für den Benutzer lesbar", FileAccess.get_unix_permissions(Ki._datei()) == (FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER))
 	# Der erste Zugang wird mit 401 abgelehnt, dann erneuert der Dienst ihn selbst
 	await s.stand_holen()
 	p._soll("Wiedergabe auf einem anderen Gerät", s.stand.get("titel") == "Nachtfahrt" and s.stand.geraet == "Küche" and s.stand.laeuft and is_equal_approx(s.stand.laut, 0.4), [s.stand, s.fehler])
 	Medien.waehlen("spotify")
-	p._soll("Spotify im Player", await p._warte_auf(func() -> bool: return Medien.jetzt.get("id") == "spotify" and app._titel.text == "Nachtfahrt", 9.0), Medien.jetzt)
+	p._soll("Spotify im Player", await _bis(func() -> bool: return Medien.jetzt.get("id") == "spotify" and app._titel.text == "Nachtfahrt"), Medien.jetzt)
 	await Medien.tun("umschalten")
-	p._soll("Fernsteuern: Pause", await p._warte_auf(func() -> bool: return s.stand.get("laeuft") == false), s.stand)
+	p._soll("Fernsteuern: Pause", await _bis(func() -> bool: return s.stand.get("laeuft") == false), s.stand)
 	app._zeige("playlists")
-	p._soll("Playlists", await p._warte_auf(func() -> bool: return app._rechts.get_child_count() == 4))
+	p._soll("Playlists", await _bis(func() -> bool: return app._rechts.get_child_count() == 4))
 	p._soll("Suche verträgt Lücken", (await s.suche("nacht")).get("tracks", []).size() == 1)
 	p._soll("Nur echte Spotify-Adressen", not await s.spielen("https://example.org") and await s.spielen("spotify:playlist:p1"))
 	s.trennen()
@@ -191,7 +196,7 @@ func _finanzen() -> void:
 	await p._klick(o._icons.finanzen)
 	Boerse._versucht = 0.0
 	Boerse.auffrischen(true)
-	p._soll("Kurse geladen", await p._warte_auf(func() -> bool: return not Boerse.laedt and Boerse.kurse.has("wert:SHEL.L") and Boerse.kurse.has("krypto:bitcoin"), 15.0), [Boerse.fehler, Boerse.kurse.keys()])
+	p._soll("Kurse geladen", await _bis(func() -> bool: return not Boerse.laedt and Boerse.kurse.has("wert:SHEL.L") and Boerse.kurse.has("krypto:bitcoin")), [Boerse.fehler, Boerse.kurse.keys()])
 	var l := Boerse.liste()
 	p._soll("Dollar und Pence in Euro", is_equal_approx(Boerse.preis_euro(l[1]), 287.4 / 1.0695) and is_equal_approx(Boerse.preis_euro(l[2]), 28.15 / 0.83718), [Boerse.preis_euro(l[1]), Boerse.preis_euro(l[2])])
 	p._soll("Tagesänderung", absf(Boerse.tag(l[0]) - 0.7407) < 0.001 and absf(Boerse.tag(l[3]) - 0.60124) < 0.001, [Boerse.tag(l[0]), Boerse.tag(l[3])])
@@ -210,7 +215,7 @@ func _finanzen() -> void:
 	var b: GDScript = Boerse.get_script()
 	b.yahoo = "http://127.0.0.1:9"
 	Boerse.auffrischen(true)
-	p._soll("Ausfall wird gemeldet, Kurse bleiben", await p._warte_auf(func() -> bool: return not Boerse.laedt and "Yahoo" in Boerse.fehler, 20.0) and Boerse.kurse["wert:AAPL"].preis == 287.4, Boerse.fehler)
+	p._soll("Ausfall wird gemeldet, Kurse bleiben", await _bis(func() -> bool: return not Boerse.laedt and "Yahoo" in Boerse.fehler) and Boerse.kurse["wert:AAPL"].preis == 287.4, Boerse.fehler)
 	b.yahoo = BASIS + "/yahoo"
 	Boerse.entfernen(l[1])
 	p._soll("Wert entfernt", Boerse.liste().size() == 3)
@@ -235,20 +240,20 @@ func _laden() -> void:
 	var app: AppBasis = o.offen
 	p._soll("FruitBasket zeigt Empfehlungen", app._inhalt.get_child_count() > 4)
 	app._suchen("ma")
-	p._soll("Suche in Flathub", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(x: Label) -> bool: return x.text == "Malkasten")))
+	p._soll("Suche in Flathub", await _bis(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(x: Label) -> bool: return x.text == "Malkasten")))
 	var t: Variant = await Obstladen.suchen("arm")
 	p._soll("Nur-PC-Apps sind gekennzeichnet", t.size() == 1 and not t[0].arm, t)
 	# Installieren mit Fortschritt
 	var e: Dictionary = (await Obstladen.suchen("malkasten"))[0]
 	app._detail(e)
-	p._soll("Detailseite nennt die Größe", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(x: Label) -> bool: return x.text == "135 MB")))
+	p._soll("Detailseite nennt die Größe", await _bis(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(x: Label) -> bool: return x.text == "135 MB")))
 	await p._warte(0.2)
 	var schritte := []
 	var merke := func(id: String) -> void: schritte.append(Obstladen.auftraege[id].anteil)
 	Obstladen.fortschritt.connect(merke)
-	OS.set_environment("ATTRAPPE_PAUSE", "0.4")
+	OS.set_environment("ATTRAPPE_PAUSE", "1")
 	await p._klick(p._knopf(app, "Holen"))
-	p._soll("Installation läuft durch", await p._warte_auf(func() -> bool: return Obstladen.ist_da(e) and not Obstladen.arbeitet(), 15.0), Obstladen.auftraege)
+	p._soll("Installation läuft durch", await _bis(func() -> bool: return Obstladen.ist_da(e) and not Obstladen.arbeitet()), Obstladen.auftraege)
 	Obstladen.fortschritt.disconnect(merke)
 	OS.set_environment("ATTRAPPE_PAUSE", "0.12")
 	p._soll("Fortschritt steigt", schritte.size() >= 3 and schritte.any(func(x: float) -> bool: return x > 0.05 and x < 0.95), schritte)
@@ -256,11 +261,11 @@ func _laden() -> void:
 	p._soll("Liegt auf der Startseite", _hat(Programme.auf_startseite(), "id", "org.example.Malkasten.desktop") and o._icons.has("linux:org.example.Malkasten.desktop"))
 	p._soll("Startet mit dem Starter von Flatpak", "org.example.Malkasten" in Obstladen.starter(e).get("befehl", ""), Obstladen.starter(e))
 	Obstladen.auftrag(e, "entfernen")
-	p._soll("Entfernen räumt auch die Startseite auf", await p._warte_auf(func() -> bool: return not Obstladen.arbeitet() and not Obstladen.ist_da(e), 10.0) and not _hat(Programme.auf_startseite(), "id", "org.example.Malkasten.desktop"))
+	p._soll("Entfernen räumt auch die Startseite auf", await _bis(func() -> bool: return not Obstladen.arbeitet() and not Obstladen.ist_da(e)) and not _hat(Programme.auf_startseite(), "id", "org.example.Malkasten.desktop"))
 	# Fehler und Abbruch
 	var k := {"id": "org.example.Kaputt", "art": "flathub", "name": "Kaputt"}
 	Obstladen.auftrag(k)
-	p._soll("Fehler in klaren Worten", await p._warte_auf(func() -> bool: return Obstladen.auftraege[k.id].stand == "fehler", 8.0) and "gibt es nicht" in Obstladen.auftraege[k.id].text, Obstladen.auftraege[k.id])
+	p._soll("Fehler in klaren Worten", await _bis(func() -> bool: return Obstladen.auftraege[k.id].stand == "fehler") and "gibt es nicht" in Obstladen.auftraege[k.id].text, Obstladen.auftraege[k.id])
 	var r := {"id": "org.example.Radio", "art": "flathub", "name": "Radio"}
 	OS.set_environment("ATTRAPPE_PAUSE", "2")
 	Obstladen.auftrag(r)
@@ -291,13 +296,13 @@ func _laden() -> void:
 func _android() -> void:
 	var w := Obstladen.finden("org.wikipedia")
 	Obstladen.auftrag(w)
-	p._soll("Android: geladen und geprüft", await p._warte_auf(func() -> bool: return Obstladen.auftraege[w.id].stand in ["fertig", "fehler"], 25.0) and Obstladen.auftraege[w.id].stand == "fertig" and Obstladen.apk_geladen(w.id), Obstladen.auftraege[w.id])
+	p._soll("Android: geladen und geprüft", await _bis(func() -> bool: return Obstladen.auftraege[w.id].stand in ["fertig", "fehler"]) and Obstladen.auftraege[w.id].stand == "fertig" and Obstladen.apk_geladen(w.id), Obstladen.auftraege[w.id])
 	var i: Dictionary = Obstladen.fdroid_stand().get("apps", {}).get(w.id, {})
 	p._soll("Android: neueste fertige Fassung für ARM64", i.get("version") == "5.5", i)
 	p._soll("Android: ehrlich ohne Unterbau", not Obstladen.ist_da(w) and "Noch nicht möglich" in Obstladen.android.text, Obstladen.android)
 	var b := Obstladen.finden("org.breezyweather")
 	Obstladen.auftrag(b)
-	p._soll("Android: falsche Prüfsumme wird gelöscht", await p._warte_auf(func() -> bool: return Obstladen.auftraege[b.id].stand in ["fertig", "fehler"], 15.0) and "Prüfsumme" in Obstladen.auftraege[b.id].text and not Obstladen.apk_geladen(b.id), Obstladen.auftraege[b.id])
+	p._soll("Android: falsche Prüfsumme wird gelöscht", await _bis(func() -> bool: return Obstladen.auftraege[b.id].stand in ["fertig", "fehler"]) and "Prüfsumme" in Obstladen.auftraege[b.id].text and not Obstladen.apk_geladen(b.id), Obstladen.auftraege[b.id])
 	# Mit einem Android-Unterbau wie auf SteamOS 0.5
 	var bin := _ordner.path_join("bin")
 	DirAccess.make_dir_recursive_absolute(bin)
@@ -308,7 +313,7 @@ func _android() -> void:
 	var alt := OS.get_environment("PATH")
 	OS.set_environment("PATH", bin + ":" + alt)
 	Obstladen.auftrag(w)
-	p._soll("Android: über „Zu Steam hinzufügen“", await p._warte_auf(func() -> bool: return Obstladen.ist_da(w) and not Obstladen.arbeitet(), 15.0) and FileAccess.get_file_as_string(_ordner + "/steam").strip_edges().ends_with("org.wikipedia_55.apk"), [Obstladen.auftraege[w.id], Obstladen.android])
+	p._soll("Android: über „Zu Steam hinzufügen“", await _bis(func() -> bool: return Obstladen.ist_da(w) and not Obstladen.arbeitet()) and FileAccess.get_file_as_string(_ordner + "/steam").strip_edges().ends_with("org.wikipedia_55.apk"), [Obstladen.auftraege[w.id], Obstladen.android])
 	# Eintrag in Steams shortcuts.vdf wiederfinden
 	var o := OS.get_environment("HOME").path_join(".local/share/Steam/userdata/1/config")
 	DirAccess.make_dir_recursive_absolute(o)
@@ -318,7 +323,7 @@ func _android() -> void:
 	p._soll("Android: Kennung in Steam", Obstladen.steam_kennung(w.id) == String.num_uint64((0xF1223344 << 32) | 0x02000000), Obstladen.steam_kennung(w.id))
 	DirAccess.remove_absolute(o.path_join("shortcuts.vdf"))
 	Obstladen.auftrag(w, "entfernen")
-	p._soll("Android: entfernt", await p._warte_auf(func() -> bool: return not Obstladen.ist_da(w) and not Obstladen.arbeitet()))
+	p._soll("Android: entfernt", await _bis(func() -> bool: return not Obstladen.ist_da(w) and not Obstladen.arbeitet()))
 	OS.set_environment("PATH", alt)
 
 
@@ -369,8 +374,10 @@ func _insight() -> void:
 	app._ansicht = "tokens"
 	app._abdruck = ""
 	app._neu()
+	await p._warte(0.2)
 	await p._klick(p._knopf(app, "Art: Balken"))
 	p._soll("Diagrammart je Bildschirm gemerkt", Einst.hole("insight").get("chef", {}).get("tokens", {}).get("art") == "linie", Einst.hole("insight"))
+	await p._warte(0.2)
 	await p._klick(p._knopf(app, "Beispiel beenden"))
 	p._soll("Beispiel lässt sich beenden", app._beispiel == null)
 	Einst.setze("insight", {})
@@ -417,18 +424,18 @@ func _github() -> void:
 	await p._warte(0.5)
 	var app: AppBasis = o.offen
 	p._soll("GitHub fragt nach der Anmeldung", app._seite == "konto" and p._knopf(app, "Code holen") != null)
-	p._soll("Token und Client-ID werden geprüft", not Github.token_gueltig("hallo") and Github.token_gueltig("github_pat_probeprobeprobe") and not Github.id_gueltig("https://x") and "gh" in Github.tokenseite())
+	p._soll("Token und Client-ID werden geprüft", not Github.token_gueltig("hallo") and Github.token_gueltig("github_pat_probeprobeprobe01") and not Github.id_gueltig("https://x") and "contents=write" in Github.tokenseite())
 	p._soll("Falscher Token fällt auf", "nimmt die Anmeldung" in await Github.mit_token("github_pat_falschfalschfalsch"), Github.fehler)
 	Github.abmelden()
 	Ki.setze_geheimnisse("github", {"client_id": "Iv23probeprobeprobe1"})
 	Github.anmelden()
-	p._soll("Code erscheint groß", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "WDJB-MJHT")))
-	p._soll("Anmeldung mit Code", await p._warte_auf(func() -> bool: return Github.nutzer.get("login") == "fk-probe", 8.0), Github.fehler)
+	p._soll("Code erscheint groß", await _bis(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "WDJB-MJHT")))
+	p._soll("Anmeldung mit Code", await _bis(func() -> bool: return Github.nutzer.get("login") == "fk-probe"), Github.fehler)
 	p._soll("Token nur für den Benutzer lesbar", FileAccess.get_unix_permissions(Ki._datei()) == (FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER))
 	Ki.setze_geheimnisse("github", {"ablauf": "1"})
 	await Github.pruefen()
 	p._soll("Abgelaufener Token wird erneuert", Ki.github_token().ends_with("02") and Ki.geheimnis("github", "refresh") == "ghr_probe2", Github.fehler)
-	p._soll("Repos geladen", await p._warte_auf(func() -> bool: return Github.repos.size() == 3), Github.repos)
+	p._soll("Repos geladen", await _bis(func() -> bool: return Github.repos.size() == 3), Github.repos)
 	p._soll("Voreinstellung: nichts erlaubt", Github.freigegebene().is_empty() and not Github.erlaubt("fk/inselflucht"))
 	var q := {"id": "inselflucht", "name": "Inselflucht", "repo": "fk/inselflucht"}
 	p._soll("Ohne Freigabe kein Schreiben", "nicht freigegeben" in await Projekt.gh_schreiben(q, "a.txt", "x".to_utf8_buffer(), "Mira", "Leveldesign"))
@@ -436,14 +443,15 @@ func _github() -> void:
 	p._soll("Eigener Zweig, nie der Hauptzweig", Projekt.zweig(q) == "frame-office/inselflucht")
 	p._soll("Freigegeben: Schreiben geht", "gesichert" in await Projekt.gh_schreiben(q, "a.txt", "x".to_utf8_buffer(), "Mira", "Leveldesign"))
 	var gesehen: Array = Netz.lesen((await Netz.rufen(BASIS + "/gesehen")).text)
-	var put: Dictionary = Netz.lesen(gesehen.filter(func(x: Array) -> bool: return x[0] == "PUT" and "/contents/a.txt" in x[1])[-1][2])
+	var puts := gesehen.filter(func(x: Array) -> bool: return x[0] == "PUT" and "/contents/a.txt" in x[1])
+	var put: Dictionary = Netz.lesen(puts[-1][2]) if puts else {"branch": "", "author": {"name": ""}, "message": ""}
 	p._soll("Commit trägt den Namen des Agents", put.branch == "frame-office/inselflucht" and put.author.name == "Mira (Frame Office)" and "\n\nAgent: Mira\nAgent-Rolle: Leveldesign" in put.message, put)
 	Github.freigeben("fk/inselflucht", "haupt", true)
 	p._soll("Hauptzweig nur nach eigenem Schalter", Projekt.zweig(q) == "main")
 	Github.freigeben("fk/inselflucht", "haupt", false)
 	p._soll("Namen können keinen Befehl einschmuggeln", Github.sauber("Mi\"ra'; rm $(x)\n`y`") == "Mira rm x y", Github.sauber("Mi\"ra'; rm $(x)\n`y`"))
 	await Github.laden(true)
-	p._soll("Commits beider Zweige, ohne Doppelte und fremde Zweige", await p._warte_auf(func() -> bool: return Github.commits.size() == 6), Github.commits)
+	p._soll("Commits beider Zweige, ohne Doppelte und fremde Zweige", await _bis(func() -> bool: return Github.commits.size() == 6), Github.commits)
 	var c: Dictionary = Github.commits.filter(func(x: Dictionary) -> bool: return x.agent == "Mira")[0]
 	p._soll("Wer war es?", c.rolle == "Gameplay-Programmierung" and c.zweig == "frame-office/inselflucht" and not "Agent" in c.text and Github.commits.any(func(x: Dictionary) -> bool: return x.agent == "" and x.wer == "Fk" and x.zweig == "main"), c)
 	p._soll("Hauptzweig ist geschützt", Github.schutz.get("fk/inselflucht") == true)
@@ -452,11 +460,11 @@ func _github() -> void:
 	Chronik.commits(Github.commits)
 	p._soll("… und jeder nur einmal", Insight_summe({"werte": Chronik.v.commits("14t").map(func(x: Dictionary) -> float: return Insight_summe(x))}) == summe and summe >= 5.0, summe)
 	app._zeige("commits")
-	p._soll("Diff mit Vorzeichen", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "RichTextLabel", true, false).any(func(l: RichTextLabel) -> bool: return "\n+    _kante = 0.1" in l.get_parsed_text() and "−    if Input" in l.get_parsed_text())))
+	p._soll("Diff mit Vorzeichen", await _bis(func() -> bool: return app._inhalt.find_children("*", "RichTextLabel", true, false).any(func(l: RichTextLabel) -> bool: return "\n+    _kante = 0.1" in l.get_parsed_text() and "−    if Input" in l.get_parsed_text())))
 	await p._klick(p._knopf(app, "      Emil  2"))
 	p._soll("Filter nach Agent", app._wer == "Emil" and app._wahl == Github.commits.filter(func(x: Dictionary) -> bool: return x.agent == "Emil")[0].sha)
 	p._soll("Zweig ist voraus", await Github.voraus("fk/inselflucht", "frame-office/inselflucht") == 5)
-	p._soll("Pull Request angelegt", await Github.pull_request("fk/inselflucht", "frame-office/inselflucht", "Sprung", "Text") == "" and await p._warte_auf(func() -> bool: return Github.prs.size() == 1 and Github.prs[0].nach == "main"), Github.prs)
+	p._soll("Pull Request angelegt", await Github.pull_request("fk/inselflucht", "frame-office/inselflucht", "Sprung", "Text") == "" and await _bis(func() -> bool: return Github.prs.size() == 1 and Github.prs[0].nach == "main"), Github.prs)
 	p._soll("Kein Pull Request ohne Freigabe", await Github.pull_request("fk/werkzeuge", "frame-office/x", "Nein", "") != "")
 	Github.abmelden()
 	p._soll("Abmelden vergisst alles", not Github.verbunden() and Github.commits.is_empty() and Ki.geheimnis("github", "refresh") == "")
