@@ -34,7 +34,7 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 
 Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Augenhöhe, Sticks und der Startpunkt stehen in den Einstellungen.
 
-**Handmenü:** Schnellzugriffe, alle Orte und eigene Teleportpunkte, schwebende Fenster (auch ein zweites Chef-OS oder der Linux-Desktop), Bilder an die Wand hängen, Foto machen, Lautstärke, Licht, Augenhöhe.
+**Handmenü:** Schnellzugriffe, alle Orte und eigene Teleportpunkte, neue schwebende Fenster mit jeder App in wählbarer Größe (auch an der Ecke aufziehbar), Bilder an die Wand hängen, Foto machen, Lautstärke, Licht, Augenhöhe.
 
 **Tastatur und Maus auf dem Tisch:** Sie funktionieren wirklich. Mit den Fingerkuppen tippen, die Maus greifen und schieben. Eingaben gehen an den Bildschirm des Tisches, auch in Linux-Programme. Die Belegung stellst du unter Einstellungen → Tastatur ein.
 
@@ -83,6 +83,14 @@ Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach �
 Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
+
+### Hauptmenü anpassen
+
+„Anordnen“ unter den Symbolen (oder ein Symbol lange drücken) macht alles verschiebbar: auf andere Felder und Seiten, in die Leiste, aufeinander für Ordner. Das Minus blendet aus, „Rückgängig“ nimmt den letzten Schritt zurück. Raster, Symbolgröße, Platz der Leiste (unten, oben, links, rechts, aus), Widgets, Akzentfarbe und die Schnellzugriffe im Handmenü stehen unter Einstellungen → Hauptmenü. Auf Wunsch bekommt jeder Monitor sein eigenes Menü.
+
+### Poster
+
+Bild oder Vorlage wählen, Text, Farben, Format und Rahmen einstellen, „Im Raum aufhängen“, auf eine Wand zeigen, Abzug. Geht in jedem Raum. Ein hängendes Poster anklicken zum Ändern, Umhängen oder Abnehmen. Bilder kommen aus den Ordnern der Brille, von einer Adresse oder vom Handy: „Bilder senden lassen“ zeigt eine Adresse und eine Zahl, die du im selben WLAN im Browser öffnest. Der Empfang läuft nur, solange die Seite offen ist.
 
 ### Widgets
 

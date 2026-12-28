@@ -24,6 +24,7 @@ const APPS := [
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
 	{"id": "fotos", "name": "Fotos", "icon": "fotos", "farbe": Color(0.08, 0.42, 0.5)},
+	{"id": "poster", "name": "Poster", "icon": "poster", "farbe": Color(0.55, 0.16, 0.36)},
 	{"id": "malen", "name": "Malen", "icon": "malen", "farbe": Color(0.35, 0.2, 0.7)},
 	{"id": "wetter", "name": "Wetter", "icon": "wetter", "farbe": Color(0.12, 0.38, 0.75)},
 	{"id": "uhr", "name": "Uhr", "icon": "uhr", "farbe": Color(0.1, 0.11, 0.15)},

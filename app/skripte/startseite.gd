@@ -116,7 +116,7 @@ static func normal(roh: Dictionary, ids: Array) -> Dictionary:
 		if o is String and o.begins_with("ordner:") and w is Dictionary and w.get("apps") is Array:
 			var l: Array = (w.apps as Array).filter(gut)
 			if l:
-				ordner[o] = {"name": String(w.get("name", "Ordner")).left(24), "apps": l}
+				ordner[o] = {"name": str(w.get("name", "Ordner")).left(24), "apps": l}
 	d.ordner = ordner
 	var gesehen := {}
 	var ordner_gut := func(x: String) -> bool:
@@ -479,10 +479,11 @@ func symbol(id: String, d: float, mit_name: bool) -> Control:
 	var taste := b as BaseButton
 	taste.button_down.connect(func() -> void:
 		b.set_meta("seit", Time.get_ticks_msec())
+		b.set_meta("bild", Engine.get_process_frames())
 		b.modulate = Color(0.72, 0.72, 0.72))
 	taste.button_up.connect(func() -> void: b.modulate = Color.WHITE)
 	taste.pressed.connect(func() -> void:
-		if Time.get_ticks_msec() - int(b.get_meta("seit", 0)) > LANG:
+		if Time.get_ticks_msec() - int(b.get_meta("seit", 0)) > LANG and Engine.get_process_frames() - int(b.get_meta("bild", 0)) > 12:
 			_auswahl(id)
 		else:
 			_oeffnen(id))

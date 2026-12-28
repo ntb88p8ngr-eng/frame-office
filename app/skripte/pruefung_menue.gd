@@ -118,7 +118,7 @@ func _oberflaeche() -> void:
 	Einst.setze("menue_eigen", {})
 	Einst.setze("menue", {})
 	Einst.setze("handmenue_reihe", ["licht", "gibtsnicht"])
-	p._soll("Menü: Handmenü folgt der Reihenfolge", HandMenue.reihe()[0] == "licht" and HandMenue.reihe().size() == HandMenue.SCHNELL.size() and HandMenue.SCHNELL.keys().all(func(i: String) -> bool: return i.begins_with("app:") or i.begins_with("ort:") or p._haupt.handmenue._schnelltaste(i).is_valid()))
+	p._soll("Menü: Handmenü folgt der Reihenfolge", HandMenue.reihe()[0] == "licht" and HandMenue.reihe().size() == HandMenue.SCHNELL.size() and HandMenue.SCHNELL.keys().all(func(i: String) -> bool: return i.begins_with("app:") or i.begins_with("ort:") or p._haupt.spieler.menue_tafel._schnelltaste(i).is_valid()))
 	Einst.setze("handmenue_reihe", [])
 	o.nach_hause()
 	await p._warte(0.4)

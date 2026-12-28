@@ -539,6 +539,22 @@ func strahl() -> Array:
 	return [kamera.project_ray_origin(_maus), kamera.project_ray_normal(_maus), Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), 0.0]
 
 
+## Womit gerade gezeigt wird, auch ohne Druck: {"von", "richtung", "druck", "stick", "abbruch", "schirm", "abstand"}
+func zeiger() -> Dictionary:
+	if vr:
+		var bester := {}
+		for h in _haende:
+			var c: XRController3D = h.ziel
+			if c.get_has_tracking_data() and (bester.is_empty() or c.get_float("trigger") > 0.35 or String(c.tracker) == "right_hand" and not (bester.ziel as XRController3D).get_float("trigger") > 0.35):
+				bester = h
+		if bester.is_empty():
+			return {}
+		var z: XRController3D = bester.ziel
+		return {"von": z.global_position, "richtung": -z.global_basis.z, "druck": z.get_float("trigger") > 0.55, "stick": z.get_vector2("primary").y, "abbruch": z.is_button_pressed("by_button"), "schirm": bester.schirm, "abstand": bester.abstand}
+	return {"von": kamera.project_ray_origin(_maus), "richtung": kamera.project_ray_normal(_maus), "druck": Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), "stick": float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q)),
+		"abbruch": Input.is_physical_key_pressed(KEY_ESCAPE), "schirm": null, "abstand": INF}
+
+
 func hand(tracker: String) -> XRController3D:
 	for h in _haende:
 		if String(h.ziel.tracker) == tracker:

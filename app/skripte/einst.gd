@@ -21,6 +21,7 @@ const STANDARD := {
 	"stimme_agents": true, "sprechen_sofort": true, "tafeln": {},
 	"widgets": [["uhr", "mittel"], ["wetter", "mittel"], ["musik", "mittel"], ["finanzen", "klein"], ["system", "klein"], ["agents", "mittel"], ["schnell", "mittel"]],
 	"finanzen": [{"art": "etf", "id": "EUNL.DE", "name": "iShares Core MSCI World"}, {"art": "krypto", "id": "bitcoin", "kurz": "BTC", "name": "Bitcoin"}, {"art": "krypto", "id": "ethereum", "kurz": "ETH", "name": "Ethereum"}, {"art": "aktie", "id": "AAPL", "name": "Apple"}, {"art": "aktie", "id": "SAP.DE", "name": "SAP"}],
+	"fenster_neu": [1.4, 0.0, 1.5], "poster": [],
 	"menue": {}, "menue_eigen": {}, "os_farbe": "ff8533", "handmenue_aus": ["app:claude", "app:spotify", "app:ueberwachung", "app:insight", "app:fenster", "app:einstellungen", "ort:statistik", "ort:medi", "ort:kammer"], "handmenue_reihe": [],
 	"helfer": "tisch", "helfer_ohne_nachfrage": false, "helfer_modell": "", "helfer_stimme": true, "wald_gefunden": false,
 	"start_apps": {}, "insight": {}, "github_repos": {},

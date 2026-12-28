@@ -138,7 +138,7 @@ func _dann(tun: Callable) -> Callable:
 
 
 ## Alle Schnellzugriffe. Welche erscheinen und in welcher Reihenfolge, steht in den Einstellungen; Apps sind auch möglich.
-const SCHNELL := {"os": "Chef-OS schwebend", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "bild": "Bild aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
+const SCHNELL := {"os": "Chef-OS schwebend", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "bild": "Bild schwebend", "poster": "Poster aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
 	"app:claude": "Claude", "app:spotify": "Spotify", "app:ueberwachung": "Überwachung", "app:insight": "Insight", "app:fenster": "Fenster", "app:einstellungen": "Einstellungen", "ort:statistik": "Zum Statistikraum", "ort:medi": "Zum Meditationsraum", "ort:kammer": "Zur Gaming-Kammer"}
 
 
@@ -161,7 +161,7 @@ func _schnelltaste(id: String) -> Callable:
 		return _dann(func() -> void: reisen.emit(id.trim_prefix("ort:")))
 	return {"os": _dann(func() -> void: haupt.os_fenster()), "tastatur": func() -> void: SchwebeTastatur.jetzt.umschalten(), "desktop": _dann(func() -> void: haupt.desktop()),
 		"platz": _dann(func() -> void: _spieler.setzen("chef")), "licht": func() -> void: haupt.licht_umschalten(), "foto": _dann(func() -> void: haupt.foto()),
-		"bild": func() -> void: _zeigen("bilder"), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
+		"bild": func() -> void: _zeigen("bilder"), "poster": _dann(func() -> void: haupt.poster_app()), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
 
 
 func _schnell() -> void:
@@ -233,31 +233,86 @@ func _orte() -> void:
 		_inhalt.add_child(y)
 
 
+## Neue Fenster mit gewählter Größe, darunter die offenen zum Holen, Ändern und Schließen
 func _fenster() -> void:
 	var offen: Array[SchwebeSchirm] = haupt.schwebende
-	_kacheln([["Chef-OS", _dann(func() -> void: haupt.os_fenster()), true], ["Linux-Desktop", _dann(func() -> void: haupt.desktop())], ["Alle zu mir holen", func() -> void:
-		for i in offen.size():
-			offen[i].vor_blick()
-			offen[i].global_position += _spieler.kamera.global_basis.x * (i - (offen.size() - 1) / 2.0) * 0.5
-		visible = false]])
-	for s in offen:
+	var m: Array = (Einst.hole("fenster_neu") as Array).duplicate()
+	var neu := func(i: int, w: float) -> void:
+		m[i] = w
+		Einst.setze("fenster_neu", m.duplicate())
+	for s: SchwebeSchirm in offen.duplicate():
+		if s.has_meta("pfad"):
+			continue
+		var k := UI.karte(18, UI.KARTE, 24)
+		_inhalt.add_child(k)
+		var v := UI.spalte(10)
+		k.add_child(v)
 		var y := UI.zeile(12)
-		var t := UI.text(s.titel(), 28, 560)
+		v.add_child(y)
+		var t := UI.text(s.titel(), 28, 620)
 		t.clip_text = true
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		y.add_child(t)
-		y.add_child(UI.knopf("Holen", _dann(func() -> void: s.vor_blick()), false, 26))
+		y.add_child(UI.knopf("Holen", _dann(func() -> void: s.vor_blick()), false, 25))
 		y.add_child(UI.knopf("Schließen", func() -> void:
 			s.beenden()
-			_zeigen("fenster"), false, 26))
-		_inhalt.add_child(y)
+			_zeigen("fenster"), false, 25))
+		var z := UI.zeile(14)
+		v.add_child(z)
+		var g := UI.text("%.1f m" % s.breite, 26, 560, UI.LEISE)
+		g.custom_minimum_size.x = 90
+		z.add_child(g)
+		var r := UI.regler(0.35, 4.0, s.breite, func(w: float) -> void:
+			if is_instance_valid(s):
+				s.setze(w)
+				g.text = "%.1f m" % w)
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		z.add_child(r)
+		z.add_child(UI.knopf("Wölben", func() -> void: s._woelben(), false, 25))
+	if offen.any(func(s: SchwebeSchirm) -> bool: return not s.has_meta("pfad")):
+		_kacheln([["Alle zu mir holen", func() -> void:
+			for i in offen.size():
+				offen[i].vor_blick()
+				offen[i].global_position += _spieler.kamera.global_basis.x * (i - (offen.size() - 1) / 2.0) * 0.5
+			visible = false], ["Alle schließen", func() -> void:
+			for s: SchwebeSchirm in offen.duplicate():
+				if not s.has_meta("pfad"):
+					s.beenden()
+			_zeigen("fenster")]])
+		_inhalt.add_child(UI.trenner())
+	_inhalt.add_child(UI.text("Neues Fenster", 32, 650))
+	var g2 := UI.zeile(10)
+	_inhalt.add_child(g2)
+	for a: Array in [["Klein", 0.7, 0.9], ["Mittel", 1.4, 1.5], ["Groß", 2.2, 2.2], ["Kino", 3.8, 3.4]]:
+		var b := UI.knopf(a[0], func() -> void:
+			neu.call(0, a[1])
+			neu.call(2, a[2])
+			_zeigen("fenster"), is_equal_approx(m[0], a[1]), 27)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g2.add_child(b)
+	for a: Array in [["Breite", 0.4, 4.0, 0, "%.1f m"], ["Abstand", 0.5, 5.0, 2, "%.1f m"], ["Wölbung", 0.0, 0.9, 1, "%.2f"]]:
+		var z := UI.zeile(14)
+		var l := UI.text(a[0], 27, 500)
+		l.custom_minimum_size.x = 150
+		z.add_child(l)
+		var w_ := UI.text(a[4] % m[a[3]], 26, 520, UI.LEISE)
+		w_.custom_minimum_size.x = 100
+		var r := UI.regler(a[1], a[2], m[a[3]], func(w: float) -> void:
+			neu.call(a[3], w)
+			w_.text = a[4] % w)
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		z.add_child(r)
+		z.add_child(w_)
+		_inhalt.add_child(z)
+	var l := [["Leeres Chef-OS", _dann(func() -> void: haupt.fenster_neu()), true], ["Linux-Desktop", _dann(func() -> void: haupt.desktop())]]
+	for a: Dictionary in ChefOS.APPS:
+		if a.id != "desktop":
+			l.append([a.name, _dann(func() -> void: haupt.fenster_neu(a.id))])
+	_kacheln(l, 4)
 	var pr: Array = Programme.auf_startseite()
 	if pr:
-		_inhalt.add_child(UI.text("Programme schwebend starten", 32, 650))
-		var l := []
-		for p: Dictionary in pr:
-			l.append([p.name, _dann(func() -> void: haupt.os_.programm(p, true))])
-		_kacheln(l)
+		_inhalt.add_child(UI.text("Linux-Programme", 32, 650))
+		_kacheln(pr.map(func(p: Dictionary) -> Array: return [p.name, _dann(func() -> void: haupt.os_.programm(p, true))]), 4)
 
 
 func _bilder() -> void:

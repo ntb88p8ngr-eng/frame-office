@@ -88,6 +88,9 @@ icon("fruitbasket", "#ffb25a", "#e0523a",
      + f'<path d="M44 128 H212 L196 200 Q194 210 184 210 H72 Q62 210 60 200 Z" fill="#fff3df"/><rect x="38" y="122" width="180" height="22" rx="11" fill="{W}"/>'
      + "".join(strich(f"M{x} 146 L{x + d} 208", 6, "#dba970") for x, d in ((78, 6), (102, 3), (128, 0), (154, -3), (178, -6)))
      + strich("M54 166 H202", 6, "#dba970") + strich("M58 187 H198", 6, "#dba970"))
+icon("poster", "#f0668c", "#7a1f58",
+     f'<rect x="66" y="44" width="124" height="168" rx="10" fill="{W}"/><rect x="80" y="58" width="96" height="104" rx="4" fill="#2b1b4d"/><circle cx="128" cy="104" r="27" fill="#ffb347"/>'
+     + '<path d="M80 162 V138 L104 112 L126 138 L146 120 L176 150 V162 Z" fill="#7a3fa0"/>' + strich("M88 180 H168", 9, "#7a1f58") + strich("M104 197 H152", 7, "#c58aa9"))
 icon("team", "#7c6bff", "#3b2bb0",
      "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{W}" opacity="{o}"/><path d="M{x - b} {y + h} Q{x - b} {y + r + 8} {x} {y + r + 8} Q{x + b} {y + r + 8} {x + b} {y + h} Z" fill="{W}" opacity="{o}"/>'
              for x, y, r, b, h, o in ((76, 104, 20, 32, 74, .6), (180, 104, 20, 32, 74, .6), (128, 96, 28, 46, 104, 1))))

@@ -4,6 +4,7 @@ extends Schirm
 ## Leiste wie bei der Steam Frame:
 ## verschieben, Größe, Wölbung, an eine Hand heften, Kino, auf einen Monitor legen.
 
+signal groesse_geaendert
 signal geschlossen(s: SchwebeSchirm)
 signal auf_monitor(s: SchwebeSchirm)
 
@@ -14,6 +15,8 @@ var quelle := Fensterspiegel.new()
 var programm := {}
 var spieler: Spieler
 var breite := 1.4
+var ecke: Schirm                    ## Griff zum Aufziehen
+var _eckt := false
 var woelbung := 0.25                 ## 0 flach, 1 stark
 var heft := ""                       ## "", "left_hand" oder "right_hand"
 var leiste: Schirm
@@ -111,6 +114,8 @@ func formen() -> void:
 		leiste.groesse(k)
 		leiste.position = Vector3(0, -mass.y / 2 - 0.065 * k - 0.02, 0.03)
 		leiste.rotation.x = deg_to_rad(-18)
+		ecke.scale = Vector3.ONE * k
+		ecke.position = _punkt(0.5, -mass.y / 2) + Vector3(0.02 * k, -0.02 * k, 0.012)
 
 
 func ebenenmass() -> Dictionary:
@@ -259,6 +264,20 @@ func _leiste_bauen() -> void:
 		z.add_child(UI.knopf("Auf Monitor", func() -> void: auf_monitor.emit(self), false, 26))
 	z.add_child(UI.knopf("Schließen", beenden, false, 26))
 	leiste.ansicht.add_child(p)
+	# Ecke unten rechts: anfassen und ziehen ändert die Größe
+	ecke = Schirm.new(Vector2i(96, 96), Vector2(0.065, 0.065))
+	ecke.nimmt_tasten = false
+	ecke.rate = func() -> float: return 2.0
+	add_child(ecke)
+	var e := Button.new()
+	e.set_anchors_preset(Control.PRESET_FULL_RECT)
+	e.focus_mode = Control.FOCUS_NONE
+	e.icon = load("res://icons/z_groesse.svg")
+	e.expand_icon = true
+	for zu: Array in [["normal", Color(0.10, 0.11, 0.14)], ["hover", UI.AKZENT.darkened(0.1)], ["pressed", UI.AKZENT]]:
+		e.add_theme_stylebox_override(zu[0], UI.box(zu[1], 22, 20))
+	e.button_down.connect(func() -> void: _eckt = true)
+	ecke.ansicht.add_child(e)
 
 
 func _steuerung_zeigen() -> void:
@@ -266,6 +285,16 @@ func _steuerung_zeigen() -> void:
 	_knopf_steuerung.text = "Controller" if a == "" else Steuerung.jetzt.text()
 	_knopf_steuerung.add_theme_stylebox_override("normal", UI.box(UI.KARTE_HELL if a == "" else Color(UI.AKZENT, 0.85), 22, 18))
 	leiste.zeichnen()
+
+
+## Breite in Metern, dazu auf Wunsch Wölbung (0 bis 1) und Abstand
+func setze(breite_: float, woelbung_ := -1.0, abstand := 0.0) -> void:
+	breite = clampf(breite_, 0.35, 6.0)
+	if woelbung_ >= 0.0:
+		woelbung = woelbung_
+	formen()
+	if abstand > 0.0:
+		_vor_blick(abstand)
 
 
 func _groesser(f: float) -> void:
@@ -356,6 +385,23 @@ func _process(dt: float) -> void:
 		super(dt)
 	if is_instance_valid(_gepackt):
 		global_transform = (_gepackt.global_transform * _griff).orthonormalized()
+		return
+	if _eckt:
+		var s: Array = spieler.strahl()
+		if s.is_empty() or not s[2]:
+			_eckt = false
+			ecke.druecken(false)
+			groesse_geaendert.emit()
+			return
+		# Wo trifft der Strahl die Ebene des Fensters? Die Ecke folgt ihm, die Mitte bleibt.
+		var e := Plane(global_basis.z.normalized(), ecke.global_position)
+		var p: Variant = e.intersects_ray(s[0], s[1])
+		if p != null:
+			var q := global_transform.affine_inverse() * (p as Vector3)
+			var b := clampf(maxf(q.x * 2.0, -q.y * 2.0 / maxf(_verhaeltnis, 0.1)), 0.35, 6.0)
+			if absf(b - breite) > 0.004:
+				breite = lerpf(breite, b, 0.5)
+				formen()
 		return
 	if _greift:
 		var s: Array = spieler.strahl()

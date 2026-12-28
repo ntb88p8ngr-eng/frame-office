@@ -16,6 +16,7 @@ var _gehalten := {}
 var einrichtung: Einrichtung
 var _farbton := 0.0
 var helfer: Helfer
+var poster: PosterWand
 var wald: Wald
 var fahrstuhl: Fahrstuhl
 var lebendig: Lebendig
@@ -76,6 +77,8 @@ func _ready() -> void:
 	lebendig = Lebendig.new()
 	add_child(lebendig)
 	_lebendig()
+	poster = PosterWand.new(self)
+	add_child(poster)
 	helfer = Helfer.new(self)
 	add_child(helfer)
 	scharf = Scharf.new(spieler)
@@ -119,8 +122,11 @@ func _schirme_sammeln() -> void:
 	for s in schwebende:
 		l.append(s)
 		l.append(s.leiste)
+		l.append(s.ecke)
 	if fahrstuhl:
 		l.append_array(fahrstuhl.schirme)
+	if poster and poster.tafel.visible:
+		l.append(poster.tafel)
 	if helfer:
 		l.append_array(helfer.schirme())
 	if lebendig:
@@ -142,7 +148,7 @@ func schweben(fenster_: Dictionary, programm: Dictionary) -> void:
 	var s := SchwebeSchirm.new(programm, spieler)
 	add_child(s)
 	s.verbinden(fenster_)
-	s.vor_blick()
+	_mass_geben(s)
 	steuerung.wie_immer(s.quelle, programm)
 	s.geschlossen.connect(func(_s: SchwebeSchirm) -> void: _schweben_weg(s))
 	s.auf_monitor.connect(func(_s: SchwebeSchirm) -> void:
@@ -172,6 +178,33 @@ func os_fenster(app := "", kennung := "schwebend") -> SchwebeSchirm:
 	if app:
 		o.oeffnen.call_deferred(app)
 	return s
+
+
+## Poster-App in einem schwebenden Fenster; nr: das hängende Poster, das geändert wird
+func poster_app(nr := -1) -> void:
+	var s: SchwebeSchirm
+	for x in schwebende:
+		if x.inhalt is ChefOS and x.get_meta("poster", false):
+			s = x
+	if s == null:
+		s = os_fenster()
+		s.set_meta("poster", true)
+		s.set_meta("titel", "Poster")
+	s.setze(1.2, 0.0, 1.3)
+	(s.inhalt as ChefOS).oeffnen.call_deferred("poster", nr if nr >= 0 else null)
+
+
+## Neues Fenster aus dem Handmenü, mit den dort gewählten Maßen
+func fenster_neu(app := "") -> void:
+	_mass_geben(os_fenster(app))
+
+
+func _mass_geben(s: SchwebeSchirm) -> void:
+	var m: Array = Einst.hole("fenster_neu")
+	var frei := schwebende.filter(func(x: SchwebeSchirm) -> bool: return x != s and x.global_position.distance_to(spieler.kamera.global_position) < 3.5).size()
+	s.setze(m[0], m[1], m[2])
+	if frei:                                     # nicht genau auf ein anderes legen
+		s.global_position += spieler.kamera.global_basis.x * 0.35 * ceilf(frei / 2.0) * (1 if frei % 2 else -1)
 
 
 ## Der Linux-Desktop als schwebendes Fenster; läuft er schon, kommt er zu dir
