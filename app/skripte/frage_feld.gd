@@ -55,7 +55,7 @@ func _sprachzustand(_z: String) -> void:
 	_mikro.visible = Sprache.hoert()
 	var meins: bool = Sprache.besitzer == self
 	_mikro.modulate = Color(1, 0.45, 0.4) if meins and Sprache.nimmt_auf() else Color.WHITE
-	_feld.placeholder_text = "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "Eigene Antwort"
+	_feld.placeholder_text = Sprache.kurz() if meins and Sprache.kurz() else "Eigene Antwort"
 
 
 func _antworten(t: String) -> void:

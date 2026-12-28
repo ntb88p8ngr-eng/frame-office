@@ -56,7 +56,7 @@ func _datei() -> String:
 func _laden() -> void:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(_datei())) if FileAccess.file_exists(_datei()) else null
 	if d is Array:
-		g.verlauf = d
+		g.fortsetzen(d)
 
 
 func _merken() -> void:

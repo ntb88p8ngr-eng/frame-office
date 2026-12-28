@@ -2,6 +2,7 @@
 
 Spricht Messages (Anthropic, als Stream) und Responses (OpenAI, als Stream), dazu Managed Agents, Files, Ton und GitHub-Inhalte. Kein echter Anbieter, kein Key nötig.
 """
+import hashlib
 import json
 import sys
 import time
@@ -10,6 +11,42 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import cloud_attrappe as cloud
 
 gesehen = []
+gebrochen = []          # Anfragen, deren Denkblöcke nicht mehr zum Gespräch passten
+
+
+def anfang(d, bis, stelle=0):
+    """Fingerabdruck von allem, was vor einem Denkblock steht, so wie es der echte Anbieter in der Signatur festhält"""
+    vorher = [dict(m) for m in d["messages"][:bis]]
+    if bis < len(d["messages"]):
+        vorher.append({"role": "assistant", "content": d["messages"][bis]["content"][:stelle]})
+    ohne = [[b for b in m["content"] if b.get("type") != "thinking"] if isinstance(m["content"], list) else m["content"] for m in vorher]
+    return hashlib.sha256(json.dumps([d.get("system"), d.get("tools"), [o for o in ohne if o]], sort_keys=True).encode()).hexdigest()
+
+
+def denkfehler(d):
+    for i, m in enumerate(d["messages"]):
+        for k, b in enumerate(m["content"] if isinstance(m["content"], list) else []):
+            if b.get("type") == "thinking" and b.get("signature") != anfang(d, i, k):
+                return f"messages.{i}.content.{k}: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\"."
+    return ""
+
+
+def mit_denken(d, ereignisse):
+    """Stellt jeder Antwort einen Denkblock mit Signatur voran"""
+    ereignisse = list(ereignisse)
+    if any(e.get("content_block", {}).get("type") == "thinking" for e in ereignisse):
+        return ereignisse
+    aus = []
+    for e in ereignisse:
+        if "index" in e:
+            e = {**e, "index": e["index"] + 1}
+        aus.append(e)
+        if e["type"] == "message_start":
+            aus += [{"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": "", "signature": ""}},
+                    {"type": "content_block_delta", "index": 0, "delta": {"type": "signature_delta", "signature": anfang(d, len(d["messages"]))}}, {"type": "content_block_stop", "index": 0}]
+    return aus
+
+
 # Eine knappe Sekunde Stille als MP3
 STILLE = (bytes.fromhex("fffb10c4") + bytes(100)) * 30
 
@@ -56,6 +93,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/gesehen":
             return self.antwort(200, gesehen)
+        if self.path == "/gebrochen":
+            return self.antwort(200, gebrochen)
         if self.path == "/sitzungen":
             return self.antwort(200, [{"id": s.id, "d": s.d, "status": s.status, "archiviert": s.archiviert, "grenze": s.grenze} for s in cloud.sitzungen.values()])
         if cloud.zustaendig(self.path):
@@ -82,7 +121,11 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/v1/audio/transcriptions":
             return self.antwort(200, {"text": "Mach den Himmel bitte blau"})
         if self.path == "/v1/messages":
-            return self.strom(self.claude(d))
+            f = denkfehler(d)
+            if f:
+                gebrochen.append({"system": str(d.get("system"))[:60], "fehler": f})
+                return self.antwort(400, {"type": "error", "error": {"type": "invalid_request_error", "message": f}})
+            return self.strom(mit_denken(d, self.claude(d)))
         if self.path == "/v1/responses":
             return self.strom(self.openai(d))
         self.antwort(404, {"error": {"message": "unbekannt"}})
@@ -132,6 +175,22 @@ class H(BaseHTTPRequestHandler):
         s = d.get("system", "")
         zuletzt = [b["name"] for m in d["messages"][-2:-1] if isinstance(m["content"], list) for b in m["content"] if b.get("type") == "tool_use"]
         if s.startswith("Du leitest das Büro"):
+            if "Testfall Stillstand" in str(d["messages"][-7:]) or "Testfall Stillstand" in str(letzte):
+                # Erst bricht er mitten im Denken ab, dann kündigt er nur an, statt zu handeln
+                if "Neues Ziel vom Chef" in str(letzte):
+                    return [{"type": "message_start", "message": {"id": "m", "usage": {"input_tokens": 100}}}, {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": "", "signature": ""}},
+                            {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "Ich überlege noch"}}, {"type": "content_block_stop", "index": 0},
+                            {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}, "usage": {"output_tokens": 20}}, {"type": "message_stop"}]
+                if "abgeschnitten" in str(letzte):
+                    return rufe(("plan_setzen", {"projektname": "Stillstand", "schritte": [{"titel": "Bauen", "stand": "laeuft"}, {"titel": "Testen", "stand": "offen"}]}),
+                                ("einstellen", {"rolle": "Recherche", "anbieter": "anthropic", "aufgabe": "Such freie Musik"}))
+                if zuletzt:
+                    return sagt("Geschafft." if "ziel_abschliessen" in zuletzt else "Ich warte auf das Team.")
+                if "steht still" in str(letzte):
+                    if sum("steht still" in str(m["content"]) for m in d["messages"]) < 2:
+                        return sagt("Als Nächstes müsste jemand testen.")
+                    return rufe(("ziel_abschliessen", {"zusammenfassung": "Nach dem Anstoß fertig geworden."}))
+                return sagt("Gut, dann kommt jetzt der Test.")
             if zuletzt:
                 if "einstellen" in zuletzt and "auftrag" not in str(letzte):
                     return rufe(("chef_fragen", {"frage": "Soll das Spiel bunt oder düster aussehen?", "optionen": ["Bunt", "Düster"]}))

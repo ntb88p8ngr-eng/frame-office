@@ -233,7 +233,7 @@ func _sprache_zeichnen() -> void:
 ## Was gerade oben links steht
 func _meldung() -> String:
 	if Sprache.besitzer == self and Sprache.nimmt_auf():
-		return "Ich höre zu …  Pause oder Mikrofon beendet"
+		return "Sprich jetzt …  Pause oder Mikrofon beendet" if Sprache.offen() else "Moment, das Mikrofon geht an …"
 	if Sprache.besitzer == self and Sprache.text_zustand():
 		return "Verstehe …"
 	return _hinweis if Time.get_ticks_msec() < _hinweis_bis else ""

@@ -338,7 +338,7 @@ func _laden(p: String, d: Dictionary) -> void:
 	_abbruch()
 	_immer = false
 	_datei = p
-	_g.verlauf = d.verlauf
+	_g.fortsetzen(d.verlauf)
 	_chat.leeren()
 	for m: Dictionary in _g.verlauf:
 		if m.content is String:

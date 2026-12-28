@@ -86,6 +86,7 @@ func lauf(pruefung: Node) -> void:
 	await _zentrale()
 	await _andere()
 	await _leiter()
+	await _denkbloecke()
 	await _tafeln()
 	await _vorfuehrung()
 	await _stimmen()
@@ -349,6 +350,16 @@ func _leiter() -> void:
 	_soll("Alle gehen nach Hause", Team.leute.is_empty() and Team.leiter == c)
 	_soll("Projekt ist im Archiv", Team.projekt.stand == "fertig" and "drei Levels" in Team.projekt.zusammenfassung and Team.projekt.leute.size() >= 2, Team.projekt)
 	Einst.setze("leiter_ohne_frage", 3)
+	# Er wird mitten im Denken abgeschnitten und verteilt danach nichts: Das Büro stößt ihn an, bis es weitergeht
+	var altes := Team.ziel
+	Team.still_eile = 0.05
+	_soll("Zweites Ziel angenommen", Team.ziel_setzen("Testfall Stillstand"))
+	_soll("Abgeschnittene Antwort geht weiter", await _bis(func() -> bool: return Team.projekt.get("name", "") == "Stillstand" and Team.leute.size() == 1), [c.zustand, c.taetigkeit, c.protokoll.slice(-5)])
+	_soll("Büroleiter bleibt nicht stehen, wenn alle fertig sind", await _bis(func() -> bool: return Team.ziel_stand == "fertig", 30.0) and "Anstoß" in Team.projekt.zusammenfassung, [Team.ziel_stand, c.zustand, c.taetigkeit, c.protokoll.slice(-8)])
+	Team.still_eile = 1.0
+	Team.projekt_waehlen(Projekt.alle().filter(func(q: Dictionary) -> bool: return q.name == "Pixelsprung")[0].id)
+	Team.ziel = altes
+	Team.ziel_stand = "fertig"
 	# Claude im Chefbüro kennt das Team
 	var w := ChefWerkzeuge.new()
 	_soll("Werkzeuge für Claude", ["team_stand", "ziel_an_buero", "auftrag_an_agent"].all(func(n: String) -> bool: return w.liste().any(func(x: Dictionary) -> bool: return x.name == n)))
@@ -452,18 +463,25 @@ func _stimmen() -> void:
 	Sprache.spricht.disconnect(zaehlen)
 	Sprache.vorgelesen.disconnect(merken)
 	# Erkennt das Ende eines Satzes
-	Sprache._seit = 0.0
-	Sprache._ruhepegel = 1.0
-	Sprache._gesprochen = 0.0
-	Sprache._still = 0.0
-	var ende := -1.0
-	for i in 400:
-		Sprache._seit += 0.016
-		var t := i * 0.016
-		if Sprache._pause_erkannt(0.09 if t > 1.0 and t < 3.0 else 0.003, 0.016):
-			ende = t
-			break
-	_soll("Mikrofon merkt die Sprechpause", ende > 4.3 and ende < 4.8, ende)
+	# laut, sehr leise und in einem lauten Raum: Die Pause muss überall gleich auffallen
+	for fall: Array in [["normal", 0.09, 0.003], ["leises Mikrofon", 0.0009, 0.00006], ["lauter Raum", 0.1, 0.02]]:
+		var st := PackedFloat32Array()
+		var ende := -1.0
+		for i in 600:
+			var t := i * 0.02
+			var silbe := t > 1.0 and t < 5.0 and fmod(t, 0.4) < 0.3          # Wörter mit kleinen Lücken
+			st.append((fall[1] if silbe else fall[2]) * (0.9 + 0.2 * randf()))
+			if i % 6 == 0 and Sprache.zu_ende(st, 1.6):
+				ende = t
+				break
+		_soll("Mikrofon merkt die Sprechpause: " + fall[0], ende > 6.3 and ende < 7.0, ende)
+	var kurz := PackedFloat32Array()
+	for i in 200:
+		kurz.append(0.05 if i > 40 and i < 52 else 0.002)
+	_soll("Ein kurzes Ja reicht", Sprache.zu_ende(kurz, 1.6))
+	kurz.fill(0.002)
+	kurz[60] = 0.3
+	_soll("Ein Klick ist keine Sprache", not Sprache.zu_ende(kurz, 1.6) and Mikrofon.auswerten(kurz).gesprochen == 0.0)
 	_soll("Transkription", "Himmel" in await Sprache.hoeren(PackedByteArray([1, 2, 3])))
 
 
@@ -505,6 +523,51 @@ func _github() -> void:
 
 
 ## Keys und Token dürfen nur in der Schlüsseldatei stehen
+func _holen(pfad: String) -> Array:
+	var h := HTTPRequest.new()
+	p.add_child(h)
+	h.request(url.trim_suffix("/v1") + pfad)
+	var e: Array = await h.request_completed
+	h.queue_free()
+	var d: Variant = JSON.parse_string((e[3] as PackedByteArray).get_string_from_utf8())
+	return d if d is Array else []
+
+
+## Der Anbieter lehnt ein Gespräch ab, wenn sich vor einem Denkblock etwas geändert hat. Die nachgebaute Schnittstelle prüft das bei jeder Anfrage.
+func _denkbloecke() -> void:
+	_soll("Kein Gespräch wurde bisher wegen Denkblöcken abgelehnt", (await _holen("/gebrochen")).is_empty(), await _holen("/gebrochen"))
+	var g := KiGespraech.new()
+	p.add_child(g)
+	g.modell = "claude-sonnet-5-6"
+	var gut := []
+	g.fertig.connect(func(t: String) -> void: gut.append(t))
+	g.fehler.connect(func(t: String) -> void: gut.append("FEHLER " + t))
+	g.werkzeuge.assign([{"name": "befehl", "text": "Test", "felder": {"type": "object", "properties": {}}}])
+	g.ausfuehren = func(_n: String, _a: Dictionary) -> String: return "ok"
+	g.system = "Du bist A."
+	for t: String in ["Hallo", "ein befehl", "Nochmal"]:
+		await g.senden(t)
+	_soll("Denkblöcke gehen unverändert zurück", JSON.stringify(g.verlauf).count("\"thinking\"") >= 4 and gut.size() == 3, gut)
+	g.system = "Du bist B."
+	await g.senden("Neue Anweisung")
+	g.fortsetzen(JSON.parse_string(JSON.stringify(g.verlauf)))
+	await g.senden("Nach dem Laden")
+	_soll("Geänderte Anweisung und geladenes Gespräch gehen weiter", gut.size() == 5 and gut[4].contains("Nach dem Laden") and (await _holen("/gebrochen")).is_empty(), gut)
+	g.verlauf[0].content = "Heimlich geändert"
+	await g.senden("Trotzdem")
+	_soll("Abgelehntes Gespräch erholt sich von selbst", gut.size() == 6 and gut[5].contains("Trotzdem") and (await _holen("/gebrochen")).size() == 1, gut)
+	g.queue_free()
+	var kopf: HelferKopf = p._haupt.helfer.kopf
+	gut.clear()
+	kopf.antwort.connect(func(t: String) -> void: gut.append(t))
+	kopf.fehler.connect(func(t: String) -> void: gut.append("FEHLER " + t))
+	for t: String in ["Guten Morgen", "Und jetzt?"]:
+		kopf.senden(t)
+		await _bis(func() -> bool: return not kopf.laeuft())
+	_soll("ChefAI antwortet auch beim zweiten Mal", gut.size() == 2 and "Und jetzt?" in gut[1] and (await _holen("/gebrochen")).size() == 1, gut)
+	kopf.vergessen()
+
+
 func _geheimnisse() -> void:
 	Team.sichern()
 	Einst.sichern()

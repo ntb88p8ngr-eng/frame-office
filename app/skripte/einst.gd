@@ -18,7 +18,7 @@ const STANDARD := {
 	"schirm_schaerfe": 1.3333, "schirm_ebenen": false, "ebenen_erprobt": false,
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
 	"frage_geduld": 180.0, "leiter_ohne_frage": 3, "leiter_takt": 15.0, "leiter_anbieter": "", "leiter_modell": "", "budget_auftrag": 3.0, "budget_ziel": 15.0, "tokens_auftrag": 600000,
-	"stimme_agents": true, "sprechen_sofort": true, "tafeln": {},
+	"stimme_agents": true, "sprechen_sofort": true, "mikrofon": "", "sprache_mit": "auto", "sprache_sprachen": "de,en", "sprechpause": 1.6, "tafeln": {},
 	"widgets": [["uhr", "mittel"], ["wetter", "mittel"], ["musik", "mittel"], ["finanzen", "klein"], ["system", "klein"], ["agents", "mittel"], ["schnell", "mittel"]],
 	"finanzen": [{"art": "etf", "id": "EUNL.DE", "name": "iShares Core MSCI World"}, {"art": "krypto", "id": "bitcoin", "kurz": "BTC", "name": "Bitcoin"}, {"art": "krypto", "id": "ethereum", "kurz": "ETH", "name": "Ethereum"}, {"art": "aktie", "id": "AAPL", "name": "Apple"}, {"art": "aktie", "id": "SAP.DE", "name": "SAP"}],
 	"fenster_neu": [1.4, 0.0, 1.5], "poster": [],

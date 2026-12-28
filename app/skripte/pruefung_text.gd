@@ -149,6 +149,18 @@ func _erkenner() -> void:
 	if not Sprache.offline() or not FileAccess.file_exists(probe):
 		print("  –       Spracherkenner übersprungen (nicht geladen)")
 		return
-	var t := await Sprache.hoeren(FileAccess.get_file_as_bytes(probe))
+	# ein leises Mikrofon mit Rauschen: vor dem Erkennen wird die Lautstärke angepasst
+	var roh := FileAccess.get_file_as_bytes(probe)
+	var schritt := roh.decode_u32(24) / 16000.0
+	var werte := PackedFloat32Array()
+	for i in int((roh.size() - 44) / 2 / schritt):
+		werte.append(roh.decode_s16(44 + int(i * schritt) * 2) / 32768.0 * 0.004 + randf_range(-0.00005, 0.00005))
+	var leise := PackedFloat32Array()
+	leise.resize(8000)
+	var mi := Mikrofon.new()
+	mi.fuettern(leise + werte + leise)
+	var aus := Mikrofon.auswerten(mi.stufen)
+	p._soll("Text: Sprache wird auch leise gefunden", aus.gesprochen > 1.0 and aus.erst > 15, aus)
+	var t := await Sprache.hoeren(Mikrofon.wav(mi.proben, mi.stufen, aus))
 	p._soll("Text: der Spracherkenner versteht die Aufnahme", "Wetter in München" in t, [t, Sprache.hoerfehler])
 	p._soll("Text: die Aufnahme bleibt nirgends liegen", not Array(DirAccess.get_files_at("/dev/shm")).any(func(f: String) -> bool: return f.begins_with("frame-office-sprache")))

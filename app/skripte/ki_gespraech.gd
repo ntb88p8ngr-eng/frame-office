@@ -29,6 +29,7 @@ var _halt := false
 var _bloecke := {}
 var _antwort := {}
 var _auftrag_tokens := 0
+var _kopf := ""                            ## Fingerabdruck von Anweisung und Werkzeugen, mit denen die Denkblöcke entstanden sind
 var _behaelter := ""                       ## Cloud-Arbeitsumgebung, bleibt über Runden erhalten
 
 
@@ -94,7 +95,9 @@ func _format() -> String:
 ## Eine Anfrage samt Wiederholung bei Überlastung. Ergebnis: {"text", "aufrufe", "fehler"}
 func _runde() -> Dictionary:
 	denkt.emit()
-	for versuch in 4:
+	_anfang_pruefen()
+	var entdacht := false
+	for versuch in 5:
 		_bloecke = {}
 		_antwort = {}
 		_anfrage = KiAnfrage.new()
@@ -113,6 +116,9 @@ func _runde() -> Dictionary:
 			await get_tree().create_timer(clampf(e.warten if e.warten > 0 else pow(2, versuch + 1), 1, 40)).timeout
 			if _halt:
 				break
+			continue
+		if e.code == 400 and not entdacht and _format() == "anthropic" and "thinking" in String(e.text) and _denken_weg():
+			entdacht = true                       # ein Denkblock passt nicht mehr zum Gespräch: ohne ihn weiter, statt stehen zu bleiben
 			continue
 		return {"text": "", "aufrufe": [], "fehler": Ki.fehlertext(anbieter, e), "weiter": false}
 	return {"text": "", "aufrufe": [], "fehler": "", "weiter": false}
@@ -174,7 +180,9 @@ func _ereignis(d: Dictionary) -> void:
 				"signature_delta":
 					b["signature"] = String(b.get("signature", "")) + d.delta.signature
 				"citations_delta":
-					pass
+					if not b.get("citations") is Array:
+						b["citations"] = []
+					b.citations.append(d.delta.citation)
 		"message_delta":
 			_antwort["stop"] = d.delta.get("stop_reason")
 			_merke_behaelter(d.delta)
@@ -196,6 +204,7 @@ func _auswerten(e: Dictionary) -> Dictionary:
 	var erg := {"text": "", "aufrufe": [], "fehler": "", "weiter": false}
 	var ein := 0
 	var aus := 0
+	var gemerkt := 0
 	match _format():
 		"anthropic":
 			var inhalt := []
@@ -207,13 +216,13 @@ func _auswerten(e: Dictionary) -> Dictionary:
 					var roh: String = b.get("_json", "")
 					b.erase("_json")
 					var j: Variant = JSON.parse_string(roh) if roh.strip_edges() else {}
-					b["input"] = j if j is Dictionary else {}
+					b["input"] = _ganze_zahlen(j) if j is Dictionary else {}
 					erg.aufrufe.append({"id": b.id, "name": b.name, "angaben": b.input, "kaputt": not j is Dictionary, "satz": b.get("toolset_name", "")})
 				elif b.type == "server_tool_use":
 					var roh2: String = b.get("_json", "")
 					b.erase("_json")
 					var j2: Variant = JSON.parse_string(roh2) if roh2.strip_edges() else {}
-					b["input"] = j2 if j2 is Dictionary else {}
+					b["input"] = _ganze_zahlen(j2) if j2 is Dictionary else {}
 					werkzeug.emit("cloud:" + String(b.name), b.input)
 				elif b.type == "text":
 					if String(b.text).strip_edges().is_empty():
@@ -223,6 +232,7 @@ func _auswerten(e: Dictionary) -> Dictionary:
 			var u: Dictionary = _antwort.get("usage", {})
 			ein = int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
 			aus = int(u.get("output_tokens", 0))
+			gemerkt = int(u.get("cache_read_input_tokens", 0))
 			if _antwort.get("stop") == "refusal":
 				erg.fehler = "Claude hat diese Anfrage abgelehnt. Formuliere sie anders oder fang neu an."
 				verlauf.pop_back()
@@ -231,6 +241,15 @@ func _auswerten(e: Dictionary) -> Dictionary:
 			else:
 				verlauf.append({"role": "assistant", "content": inhalt})
 			erg.weiter = _antwort.get("stop") == "pause_turn"
+			if _antwort.get("stop") == "max_tokens" and erg.aufrufe.is_empty() and not erg.fehler:
+				# Mitten im Denken oder Schreiben abgeschnitten: Das ist kein Ende. Unfertige Denkblöcke nimmt der Anbieter nicht zurück.
+				var ganz := inhalt.filter(func(b: Dictionary) -> bool: return b.type != "thinking" or b.get("signature", "") != "")
+				if ganz:
+					verlauf[-1].content = ganz
+				else:
+					verlauf[-1].content = [{"type": "text", "text": "(abgeschnitten)"}]
+				verlauf.append({"role": "user", "content": [{"type": "text", "text": "Deine Antwort wurde abgeschnitten. Mach dort weiter, denk kürzer und handle."}]})
+				erg.weiter = true
 			if _antwort.get("stop") == "max_tokens" and erg.aufrufe:
 				# Abgeschnittener Werkzeugaufruf: nicht ausführen
 				erg.aufrufe[-1].kaputt = true
@@ -269,7 +288,7 @@ func _auswerten(e: Dictionary) -> Dictionary:
 			aus = int(u.get("completion_tokens", 0))
 	tokens_ein += ein
 	tokens_aus += aus
-	_auftrag_tokens += ein + aus
+	_auftrag_tokens += ein - gemerkt + gemerkt / 10 + aus          # was der Anbieter noch weiß, kostet ein Zehntel
 	return erg
 
 
@@ -309,9 +328,61 @@ static func _inhalt_anthropic(r: Variant) -> Variant:
 	return r
 
 
-## Nur die letzten Bildschirmfotos behalten, ältere kosten Tokens und helfen nicht mehr
+## Denkblöcke gelten nur, solange alles vor ihnen unverändert ist: Anweisung, Werkzeuge und ältere Nachrichten. Sonst lehnt der
+## Anbieter das ganze Gespräch ab („bound to a different conversation“). Hat sich dort etwas geändert, gehen sie ohne Denkblöcke weiter.
+func _anfang_pruefen() -> void:
+	if _format() != "anthropic":
+		return
+	var jetzt := JSON.stringify([system, werkzeuge, cloud, computer]).sha256_text()
+	if jetzt != _kopf and verlauf.size() > 1:
+		_denken_weg()
+	_kopf = jetzt
+
+
+## Nimmt alle Denkblöcke heraus. Nur einzelne wegzulassen ist nicht erlaubt. Liefert, ob welche da waren.
+func _denken_weg() -> bool:
+	var da := false
+	for m: Dictionary in verlauf:
+		if m.get("role") != "assistant" or not m.get("content") is Array:
+			continue
+		var rest: Array = (m.content as Array).filter(func(b: Dictionary) -> bool: return b.get("type") not in ["thinking", "redacted_thinking"])
+		if rest.size() < m.content.size():
+			da = true
+			m.content = rest if rest else [{"type": "text", "text": "…"}]
+	return da
+
+
+## Einen gespeicherten Verlauf weiterführen
+func fortsetzen(v: Array) -> void:
+	verlauf = _ganze_zahlen(v)
+	_kopf = ""
+
+
+## Aus JSON kommen alle Zahlen mit Komma zurück. Der Anbieter vergleicht aber, ob ältere Nachrichten gleich geblieben sind.
+static func _ganze_zahlen(v: Variant) -> Variant:
+	match typeof(v):
+		TYPE_FLOAT:
+			return int(v) if v == floorf(v) and absf(v) < 9.0e15 else v
+		TYPE_ARRAY:
+			return (v as Array).map(_ganze_zahlen)
+		TYPE_DICTIONARY:
+			var d := {}
+			for k: Variant in v:
+				d[k] = _ganze_zahlen(v[k])
+			return d
+	return v
+
+
+## Nur die letzten Bildschirmfotos behalten, ältere kosten Tokens und helfen nicht mehr. Erst ab einem Dutzend, denn jede Änderung
+## an alten Nachrichten kostet die Denkblöcke.
 func _bilder_ausduennen(behalten := 3) -> void:
 	var gesehen := 0
+	var da := 0
+	for m: Dictionary in verlauf:
+		da += JSON.stringify(m).count("base64") if m.get("role") != "assistant" else 0
+	if da <= 12:
+		return
+	_denken_weg()
 	for i in range(verlauf.size() - 1, -1, -1):
 		var m: Dictionary = verlauf[i]
 		var teile: Array = []
@@ -360,3 +431,4 @@ func _kuerzen(grenze := 400000) -> void:
 		if i >= verlauf.size():
 			return
 		verlauf = verlauf.slice(i)
+		_denken_weg()

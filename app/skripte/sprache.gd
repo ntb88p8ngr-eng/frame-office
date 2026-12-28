@@ -6,30 +6,31 @@ extends Node
 
 signal zustand(z: String)
 signal spricht(wer: Object, an: bool)      ## jemand beginnt oder endet, für Mundbewegung und Anzeige
+signal mikrofon_offen                       ## jetzt sprechen
 signal vorgelesen(nr: int)                 ## dieser Text ist durch, auch wenn er übersprungen wurde
 
 const STIMMEN := ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"]
-const MAX_AUFNAHME := 60.0
+const MAX_AUFNAHME := 90.0
+const WENIGSTENS := 0.12                   ## so lange muss jemand gesprochen haben, ein „Ja“ reicht
 
 var besitzer: Object
 var _z := ""
-var _mikro: AudioStreamPlayer
-var _aufnahme: AudioEffectRecord
+var _mikro: Mikrofon
 var _fertig := Callable()
 var _seit := 0.0
 var ort := Callable()              ## (wer) -> Node3D: von dort kommt die Stimme. Ohne Ort klingt sie direkt am Ohr.
 var pegel := 0.0
 var _selbst := false               ## hört nach einer Sprechpause von allein auf
-var _ruhepegel := 1.0
-var _gesprochen := 0.0
-var _still := 0.0
-var _lausch: AudioEffectCapture
+var _gemeldet := false
+var _naechste_auswertung := 0
+var behalten := false              ## nur für den Mikrofontest in den Einstellungen: die Aufnahme zum Anhören aufheben
+var letzte := {}                   ## Messwerte der letzten Aufnahme, siehe _stoppen()
 var _reihe: Array[Dictionary] = []
 var _nr := 0
 var _redet := {}
 var _spieler: Node
 var _holt := false
-var _geduld := 1.5                 ## so lange Stille beendet eine Aufnahme, die von selbst aufhört
+var _geduld := 1.6                 ## so lange Stille beendet eine Aufnahme, die von selbst aufhört
 var laedt := false                 ## der Spracherkenner wird gerade geladen
 var ladefehler := ""
 var hoerfehler := ""               ## warum die letzte Aufnahme keinen Text ergab, wenn es nicht an der Stille lag
@@ -97,12 +98,26 @@ func nimmt_auf() -> bool:
 	return _z == "auf"
 
 
+## Das Mikrofon ist offen, ab jetzt geht kein Wort mehr verloren
+func offen() -> bool:
+	return _z == "auf" and _mikro != null and _mikro.bereit()
+
+
 func text_zustand() -> String:
-	return {"auf": "Ich höre zu … tippe nochmal aufs Mikrofon, wenn du fertig bist.", "schreibt": "Verstehe …"}.get(_z, "")
+	return {"auf": "Sprich jetzt … tippe nochmal aufs Mikrofon, wenn du fertig bist." if offen() else "Moment …", "schreibt": "Verstehe …"}.get(_z, "")
+
+
+## Dasselbe für schmale Felder
+func kurz() -> String:
+	return {"auf": "Sprich jetzt …" if offen() else "Moment …", "schreibt": "Verstehe …"}.get(_z, "")
 
 
 func _setze(z: String) -> void:
 	_z = z
+	if z == "auf":                                 # Töne der App leiser, damit das Mikrofon dich hört und nicht sie
+		AudioServer.set_bus_volume_db(0, AudioServer.get_bus_volume_db(0) - 16.0)
+	else:
+		Einst.anwenden_ton()
 	zustand.emit(z)
 
 
@@ -119,119 +134,140 @@ func diktieren(wer: Object, fertig: Callable) -> void:
 	umschalten(wer, fertig)
 	if neu and _z == "auf":
 		_selbst = true
-		_geduld = 2.2
+		_geduld = float(Einst.hole("sprechpause")) + 0.6
 
 
 ## Aufnahme verwerfen, z. B. wenn die Tafel zugeht
 func abbrechen(wer: Object) -> void:
 	if _z == "auf" and besitzer == wer:
 		_fertig = Callable()
-		_aufnahme.set_recording_active(false)
-		_mikro.stop()
+		_mikro.stopp()
+		_mikro = null
 		_setze("")
 
 
 func umschalten(wer: Object, fertig: Callable) -> void:
-	_selbst = false
-	_geduld = 1.5
 	if _z == "auf":
 		_stoppen()
 	elif _z == "":
+		_selbst = false
+		_geduld = float(Einst.hole("sprechpause"))
 		besitzer = wer
 		_fertig = fertig
 		_starten()
 
 
 func _starten() -> void:
-	if AudioServer.get_bus_index("Mikro") < 0:
-		AudioServer.add_bus()
-		var b := AudioServer.bus_count - 1
-		AudioServer.set_bus_name(b, "Mikro")
-		_aufnahme = AudioEffectRecord.new()
-		AudioServer.add_bus_effect(b, _aufnahme)
-		_lausch = AudioEffectCapture.new()
-		AudioServer.add_bus_effect(b, _lausch)
-		AudioServer.set_bus_mute(b, true)
-		_mikro = AudioStreamPlayer.new()
-		_mikro.stream = AudioStreamMicrophone.new()
-		_mikro.bus = "Mikro"
-		add_child(_mikro)
-	_mikro.play()
-	_aufnahme.set_recording_active(true)
 	_seit = 0
-	_ruhepegel = 1.0
-	_gesprochen = 0.0
-	_still = 0.0
-	_lausch.clear_buffer()
+	pegel = 0.0
+	_gemeldet = false
+	_naechste_auswertung = 0
+	_mikro = Mikrofon.new()
+	_mikro.start(Einst.hole("mikrofon"), self)
 	_setze("auf")
 
 
 func _process(dt: float) -> void:
-	if _z == "auf":
-		_seit += dt
-		var s := _lausch.get_buffer(_lausch.get_frames_available())
-		var laut := 0.0
-		for i in range(0, s.size(), 8):
-			laut += s[i].x * s[i].x
-		if s and _pause_erkannt(sqrt(laut / ceilf(s.size() / 8.0)), dt) and _selbst:
-			_stoppen()
-		elif _seit > MAX_AUFNAHME or not is_instance_valid(besitzer):
+	if _z != "auf":
+		return
+	_seit += dt
+	var geht := _mikro.lesen(self)
+	if not _gemeldet and _mikro.bereit():
+		_gemeldet = true
+		_seit = 0
+		mikrofon_offen.emit()
+		zustand.emit(_z)
+	var st := _mikro.stufen
+	if st:
+		pegel = lerpf(pegel, clampf((20.0 * log(maxf(st[-1], 0.00001)) / log(10.0) + 62.0) / 44.0, 0.0, 1.0), 0.4)
+	if not geht or _seit > MAX_AUFNAHME or not is_instance_valid(besitzer):
+		_stoppen()
+	elif _selbst and st.size() >= _naechste_auswertung:
+		_naechste_auswertung = st.size() + 6
+		if zu_ende(st, _geduld):
 			_stoppen()
 
 
-## Merkt, wann jemand gesprochen hat und dann still ist. Der Grundpegel passt sich dem Raum an.
-func _pause_erkannt(laut: float, dt: float) -> bool:
-	pegel = clampf(laut * 6.0, 0, 1)
-	_ruhepegel = minf(_ruhepegel, laut + 0.0005) if _seit < 0.4 or laut < _ruhepegel else minf(_ruhepegel * (1.0 + dt * 0.4), 0.05)
-	if laut > maxf(0.012, _ruhepegel * 3.0):
-		_gesprochen += dt
-		_still = 0.0
-	else:
-		_still += dt
-	return (_gesprochen > 0.35 and _still > _geduld) or (_gesprochen <= 0.35 and _seit > 9.0)
+## Hat jemand gesprochen und ist dann still geblieben? Oder kam die ganze Zeit nichts?
+static func zu_ende(st: PackedFloat32Array, geduld: float) -> bool:
+	var e := Mikrofon.auswerten(st)
+	return e.still > geduld if e.gesprochen >= WENIGSTENS else st.size() * 0.02 > 9.0
 
 
 func _stoppen() -> void:
-	var w := _aufnahme.get_recording()
-	_aufnahme.set_recording_active(false)
-	_mikro.stop()
+	var m := _mikro
+	_mikro = null
+	m.stopp()
 	hoerfehler = ""
-	if w == null or w.data.size() < 8000 or not is_instance_valid(besitzer) or (_selbst and _gesprochen <= 0.35):
-		hoerfehler = "Ich habe nichts gehört."
+	var e := Mikrofon.auswerten(m.stufen)
+	letzte = {"oben": e.oben, "boden": e.boden, "dauer": m.proben.size() / float(Mikrofon.RATE), "gesprochen": e.gesprochen, "zu_laut": m.zu_laut}
+	var fertig := _fertig
+	if e.gesprochen < WENIGSTENS or not is_instance_valid(besitzer):
+		hoerfehler = m.fehler if m.fehler else "Das Mikrofon liefert nur Stille. Ist es stummgeschaltet?" if e.oben < 0.00003 else "Ich habe nichts gehört."
 		_setze("")
+		if fertig.is_valid() and is_instance_valid(besitzer):
+			fertig.call("")
+		_naechster()
 		return
 	_setze("schreibt")
-	var t := await hoeren(wav(w))
+	var ton: PackedByteArray = await Shell.im_hintergrund(Mikrofon.wav.bind(m.proben, m.stufen, e))
+	if behalten:
+		letzte.ton = ton
+	var t := await hoeren(ton)
 	_setze("")
-	if _fertig.is_valid():
-		_fertig.call(t)
+	if fertig.is_valid():
+		fertig.call(t)
 	_naechster()
 
 
-## WAV mit 16 Bit, mono und 16 kHz: klein genug für schnelles Hochladen
-static func wav(w: AudioStreamWAV) -> PackedByteArray:
-	var kanaele := 2 if w.stereo else 1
-	var breite := 2 if w.format == AudioStreamWAV.FORMAT_16_BITS else 1
-	var schritt := float(w.mix_rate) / 16000.0
-	var n := int(w.data.size() / (kanaele * breite) / schritt)
-	var d := PackedByteArray()
-	d.resize(44 + n * 2)
-	d.encode_u32(0, 0x46464952); d.encode_u32(4, 36 + n * 2); d.encode_u32(8, 0x45564157); d.encode_u32(12, 0x20746d66)
-	d.encode_u32(16, 16); d.encode_u16(20, 1); d.encode_u16(22, 1); d.encode_u32(24, 16000); d.encode_u32(28, 32000)
-	d.encode_u16(32, 2); d.encode_u16(34, 16); d.encode_u32(36, 0x61746164); d.encode_u32(40, n * 2)
-	for i in n:
-		var q := int(i * schritt) * kanaele * breite
-		d.encode_s16(44 + i * 2, w.data.decode_s16(q) if breite == 2 else w.data.decode_s8(q) * 256)
-	return d
+# ------------------------------------------------------------------ Verstehen
+## Wer erkennt? "brille", "openai" oder "" (niemand)
+func erkenner() -> String:
+	var w: String = Einst.hole("sprache_mit")
+	if w == "openai" and bereit():
+		return w
+	return "brille" if offline() else "openai" if bereit() else ""
+
+
+func _sprachen() -> PackedStringArray:
+	return String(Einst.hole("sprache_sprachen")).split(",", false)
+
+
+## Namen und Begriffe, die hier oft fallen. Beide Erkenner hören sie dann eher heraus.
+func woerter() -> PackedStringArray:
+	var l := PackedStringArray(["ChefAI", "Frame Office", "YouTube", "Steam Link", "Spotify", "GitHub", "Blender", "Godot", "Weltraumspiel", "Jump and Run", "Flipper", "Büroleitung", "Levels", "Pixelgrafik"])
+	for m in Team.alle():
+		l.append(m.name)
+	for w: String in [Team.projekt.get("name", "")] + Array(Einst.hole("programme")).map(func(x: Variant) -> String: return String(x.get("name", "")) if x is Dictionary else ""):
+		l.append(w)
+	var erlaubt := RegEx.create_from_string("^[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß0-9 \\-]{2,38}$")
+	var r := PackedStringArray()
+	for w in l:
+		if erlaubt.search(w.strip_edges()) and w.strip_edges() not in r:
+			r.append(w.strip_edges())
+	return r.slice(0, 60)
 
 
 func hoeren(ton: PackedByteArray) -> String:
-	if offline():
+	if erkenner() == "brille":
 		return await _hier(ton)
-	for m in ["gpt-4o-mini-transcribe", "whisper-1"]:
+	var sp := _sprachen()
+	var hinweis := "Jemand spricht mit den Mitarbeitern in seinem Büro für Spieleentwicklung." if "de" in sp else "Someone is talking to the staff of their game development office."
+	for m: String in ["gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"]:
+		var felder := [["model", m], ["response_format", "json"]]
+		if m == "gpt-transcribe":
+			felder.append(["prompt", hinweis])
+			for x in sp:
+				felder.append(["languages[]", x])
+			for w in woerter():
+				felder.append(["keywords[]", w])
+		else:
+			felder.append(["prompt", hinweis + " " + ", ".join(woerter()) + "."])
+			if sp.size() == 1:
+				felder.append(["language", sp[0]])
 		var g := "frameoffice%d" % Time.get_ticks_usec()
 		var b := PackedByteArray()
-		for f: Array in [["model", m], ["response_format", "json"]]:
+		for f: Array in felder:
 			b.append_array(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % [g, f[0], f[1]]).to_utf8_buffer())
 		b.append_array(("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n" % g).to_utf8_buffer())
 		b.append_array(ton)
@@ -243,6 +279,8 @@ func hoeren(ton: PackedByteArray) -> String:
 			return String(d.get("text", "")).strip_edges() if d is Dictionary else ""
 		if e.code not in [400, 403, 404]:
 			break
+	if offline():                                  # ohne Netz geht es immer noch auf der Brille
+		return await _hier(ton)
 	hoerfehler = "OpenAI hat nicht geantwortet."
 	return ""
 
@@ -258,10 +296,23 @@ func _hier(ton: PackedByteArray) -> String:
 	f.store_buffer(ton)
 	f.close()
 	var m := ordner().path_join("modell")
-	var e := await Shell.warte(["env", "-u", "LD_PRELOAD", "-u", "LD_LIBRARY_PATH", "timeout", "90", ordner().path_join("bin/sherpa-onnx-offline"),
+	var w := "/dev/shm/frame-office-sprache-%d.txt" % OS.get_process_id()
+	var mit := PackedStringArray()
+	if await Shell.im_hintergrund(_woerterbuch.bind(m)):
+		f = FileAccess.open(w, FileAccess.WRITE)
+		if f:
+			FileAccess.set_unix_permissions(w, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
+			f.store_string("\n".join(woerter()) + "\n")
+			f.close()
+			mit = ["--decoding-method=modified_beam_search", "--hotwords-file=" + w, "--hotwords-score=1.8", "--modeling-unit=bpe", "--bpe-vocab=" + m.path_join("bpe.vocab")]
+	var befehl := PackedStringArray(["env", "-u", "LD_PRELOAD", "-u", "LD_LIBRARY_PATH", "timeout", "90", ordner().path_join("bin/sherpa-onnx-offline"),
 		"--num-threads=%d" % clampi(OS.get_processor_count() / 2, 2, 4), "--model-type=nemo_transducer", "--encoder=" + m.path_join("encoder.int8.onnx"),
-		"--decoder=" + m.path_join("decoder.int8.onnx"), "--joiner=" + m.path_join("joiner.int8.onnx"), "--tokens=" + m.path_join("tokens.txt"), p], true)
+		"--decoder=" + m.path_join("decoder.int8.onnx"), "--joiner=" + m.path_join("joiner.int8.onnx"), "--tokens=" + m.path_join("tokens.txt")])
+	var e := await Shell.warte(befehl + mit + PackedStringArray([p]), true)
+	if mit and "\n{" not in "\n" + String(e.text):     # ohne die Wortliste geht es immer
+		e = await Shell.warte(befehl + PackedStringArray([p]), true)
 	DirAccess.remove_absolute(p)
+	DirAccess.remove_absolute(w)
 	for z in String(e.text).split("\n"):
 		if z.begins_with("{"):
 			var d: Variant = JSON.parse_string(z)
@@ -272,6 +323,26 @@ func _hier(ton: PackedByteArray) -> String:
 				return t
 	hoerfehler = "Der Spracherkenner ist nicht angelaufen."
 	return ""
+
+
+## Die Wortteile des Modells in der Form, die der Erkenner für die Wortliste braucht
+static func _woerterbuch(modell: String) -> bool:
+	var z := modell.path_join("bpe.vocab")
+	if FileAccess.file_exists(z):
+		return true
+	var t := PackedStringArray()
+	for l in FileAccess.get_file_as_string(modell.path_join("tokens.txt")).split("\n", false):
+		var i := l.rfind(" ")
+		if i > 0 and not l.begins_with("<blk>"):
+			t.append("%s\t-%s" % [l.left(i), l.substr(i + 1)])
+	if t.size() < 1000:
+		return false
+	var f := FileAccess.open(z + ".neu", FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string("\n".join(t) + "\n")
+	f.close()
+	return DirAccess.rename_absolute(z + ".neu", z) == OK
 
 
 # ------------------------------------------------------------------ Vorlesen

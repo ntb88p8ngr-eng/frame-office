@@ -443,12 +443,115 @@ func _tastatur() -> void:
 		["Tempo der Maus auf dem Tisch", _regler("maus_tempo", 0.3, 3)],
 		["", UI.knopf("Schwebende Tastatur zeigen", func() -> void: SchwebeTastatur.jetzt.auf())],
 	])
+	_spracheingabe()
+
+
+func _spracheingabe() -> void:
 	var da := Sprache.offline()
-	_gruppe("Spracheingabe", [["Spracherkenner auf der Brille" + (": bereit" if da else ""),
-		UI.knopf("Löschen", func() -> void:
+	var wer := [["Automatisch", "auto"], ["Auf der Brille", "brille"], ["OpenAI", "openai"]]
+	_gruppe("Spracheingabe", [
+		["Spracherkenner auf der Brille" + (": bereit" if da else ""), UI.knopf("Löschen", func() -> void:
 			await Sprache.entfernen()
-			zeigen("tastatur"), false, 26) if da else UI.knopf("Laden (520 MB)", func() -> void: SchwebeTastatur.jetzt.erklaeren(""), true, 26)]])
-	_inhalt.add_child(UI.text("Das Mikrofon auf jeder Tastatur schreibt, was du sagst, in das Feld oder Programm, in dem du gerade bist. Der Spracherkenner arbeitet ohne Netz. Ohne ihn geht die Aufnahme an OpenAI, falls dort ein Key hinterlegt ist.", 24, 430, UI.LEISE))
+			zeigen("tastatur"), false, 26) if da else UI.knopf("Laden (520 MB)", func() -> void: SchwebeTastatur.jetzt.erklaeren(""), true, 26)],
+		["Wer erkennt", _wahl(wer.map(func(x: Array) -> String: return x[0]), "sprache_mit", wer.map(func(x: Array) -> String: return x[1]), 130)],
+		["Ich spreche", _wahl(["Deutsch", "Englisch", "Beides"], "sprache_sprachen", ["de", "en", "de,en"], 130)],
+		["Fertig nach einer Pause von", _wahl(["Kurz", "Mittel", "Lang"], "sprechpause", [1.1, 1.6, 2.6], 110)],
+	])
+	_inhalt.add_child(UI.text("Das Mikrofon auf jeder Tastatur schreibt, was du sagst, in das Feld oder Programm, in dem du gerade bist. Automatisch heißt: auf der Brille und ohne Netz, wenn der Spracherkenner geladen ist, sonst über deinen OpenAI-Key. OpenAI bekommt deine Aufnahme geschickt. Die Sprache stellst du für OpenAI ein, der Erkenner auf der Brille merkt sie selbst.", 24, 430, UI.LEISE))
+	var zeile := HFlowContainer.new()
+	_gruppe("Mikrofon", [["Gerät", zeile]])
+	_mikrofone(zeile)
+	_mikrotest()
+
+
+func _mikrofone(zeile: HFlowContainer) -> void:
+	zeile.alignment = FlowContainer.ALIGNMENT_END
+	zeile.custom_minimum_size.x = 560
+	zeile.add_child(UI.text("Suche …", 26, 450, UI.LEISE))
+	var e := await Shell.warte(["timeout", "6", Fenster.helfer(), "mikros"])
+	if not is_instance_valid(zeile):
+		return
+	for k in zeile.get_children():
+		k.queue_free()
+	var liste := [["Automatisch", ""]]
+	if e.code == 0:
+		for z in String(e.text).split("\n", false):
+			var t := z.split("\t")
+			if t.size() == 3:
+				liste.append([t[1].left(38), t[0]])
+	var jetzt: String = Einst.hole("mikrofon")
+	if jetzt and not liste.any(func(x: Array) -> bool: return x[1] == jetzt):
+		liste.append([jetzt.left(30) + " (nicht da)", jetzt])
+	for x: Array in liste:
+		zeile.add_child(UI.knopf(x[0], func() -> void:
+			Einst.setze("mikrofon", x[1])
+			for k in zeile.get_children():
+				k.queue_free()
+			_mikrofone(zeile), x[1] == jetzt, 25))
+
+
+## Aufnehmen, Pegel sehen, anhören und lesen, was verstanden wurde: zeigt gleich, ob es am Mikrofon oder am Erkenner liegt
+func _mikrotest() -> void:
+	var l := VBoxContainer.new()
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.add_theme_constant_override("separation", 14)
+	var pegel := ProgressBar.new()
+	pegel.show_percentage = false
+	pegel.max_value = 1.0
+	pegel.custom_minimum_size = Vector2(0, 22)
+	pegel.add_theme_stylebox_override("background", UI.box(Color(1, 1, 1, 0.08), 11))
+	pegel.add_theme_stylebox_override("fill", UI.box(UI.AKZENT, 11))
+	var text := UI.text("Sag einen Satz, zum Beispiel: Wie weit ist das Team mit dem Spiel?", 27, 450, UI.LEISE)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var knoepfe := HBoxContainer.new()
+	knoepfe.add_theme_constant_override("separation", 14)
+	var spieler := AudioStreamPlayer.new()
+	l.add_child(spieler)
+	var hoer := UI.knopf("Anhören", func() -> void: spieler.play(), false, 26)
+	hoer.visible = false
+	var los := UI.knopf("Mikrofon testen", Callable(), true, 26)
+	los.pressed.connect(func() -> void:
+		if not Sprache.hoert():
+			SchwebeTastatur.jetzt.erklaeren("")
+			return
+		if Sprache.text_zustand() and Sprache.besitzer != l:
+			return
+		Sprache.behalten = true
+		Sprache.diktieren(l, func(t: String) -> void:
+			Sprache.behalten = false
+			var m := Sprache.letzte
+			hoer.visible = m.has("ton")
+			if m.has("ton"):
+				spieler.stream = AudioStreamWAV.load_from_buffer(m.ton)
+				m.erase("ton")
+			var db := roundi(20.0 * log(maxf(m.oben, 0.000001)) / log(10.0))
+			var abstand := roundi(20.0 * log(maxf(m.oben, 0.000001) / maxf(m.boden, 0.000001)) / log(10.0))
+			text.text = ("Verstanden: „%s“" % t if t else Sprache.hoerfehler) + "\n%.1f s, Lautstärke %d dB, %d dB über dem Raum. %s" % [m.dauer, db, abstand,
+				"Das Mikrofon übersteuert, sprich leiser oder stell es leiser." if m.zu_laut > 200 else "Es ist laut um dich herum." if m.gesprochen > 0.1 and abstand < 14 else "Der Klang ist gut." if m.gesprochen > 0.1 else ""]))
+	knoepfe.add_child(los)
+	knoepfe.add_child(hoer)
+	l.add_child(knoepfe)
+	l.add_child(pegel)
+	l.add_child(text)
+	var neu := func(_z: String) -> void:
+		var meins := Sprache.besitzer == l
+		los.text = "Fertig" if meins and Sprache.nimmt_auf() else "Mikrofon testen"
+		if meins and Sprache.kurz():
+			text.text = Sprache.kurz()
+	Sprache.zustand.connect(neu)
+	var uhr := Timer.new()
+	uhr.wait_time = 0.08
+	uhr.autostart = true
+	uhr.timeout.connect(func() -> void:
+		var w := Sprache.pegel if Sprache.besitzer == l and Sprache.nimmt_auf() else 0.0
+		if not is_equal_approx(pegel.value, w):
+			pegel.value = w)
+	l.add_child(uhr)
+	l.tree_exiting.connect(func() -> void:
+		Sprache.zustand.disconnect(neu)
+		Sprache.behalten = false
+		Sprache.abbrechen(l))
+	_gruppe("Mikrofon prüfen", [["", l]])
 
 
 func _ton() -> void:

@@ -798,10 +798,14 @@ static int ablage(const char *nur)
 }
 
 int gamepad(void);
+int mikro(const char *von);
+int mikros(void);
 
 int main(int n, char **a)
 {
 	if (n == 2 && !strcmp(a[1], "gamepad")) return gamepad();
+	if (n >= 2 && !strcmp(a[1], "mikro")) return mikro(n > 2 ? a[2] : NULL);
+	if (n == 2 && !strcmp(a[1], "mikros")) return mikros();
 	if (!laden()) { puts("fehler X11 fehlt"); return 2; }
 	if (n == 2 && !strcmp(a[1], "liste")) return liste(0);
 	if (n >= 2 && !strcmp(a[1], "ablage")) return ablage(n > 2 ? a[2] : NULL);

@@ -117,7 +117,7 @@ func _sprachzustand(_z: String) -> void:
 	var meins: bool = Sprache.besitzer == self
 	TeamUI.mikro_an(_mikro, meins and Sprache.nimmt_auf())
 	_chat._mikro.visible = false
-	_mikrotext.text = "Zum Sprechen erst den Spracherkenner laden: Mikrofon auf der Tastatur antippen." if not Sprache.hoert() else "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "Antippen und sprechen"
+	_mikrotext.text = "Zum Sprechen erst den Spracherkenner laden: Mikrofon auf der Tastatur antippen." if not Sprache.hoert() else Sprache.kurz() if meins and Sprache.kurz() else "Antippen und sprechen"
 	bewegt()
 
 

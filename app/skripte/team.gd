@@ -58,12 +58,16 @@ var _wache: Timer
 var _runde: Timer
 var _schmutzig := false
 var _ohne_cloud_bis := 0
+var _still_seit := 0                     ## seit wann niemand arbeitet, obwohl das Ziel offen ist
+var _still_zahl := 0                     ## wie oft der Büroleiter deshalb schon angestoßen wurde
+var still_eile := 1.0                    ## kleiner im Selbsttest
 
 
 func _ready() -> void:
 	_takt = _uhr(0.15, true, _verteilen)
 	_wache = _uhr(1.0, false, _geduld)
 	_runde = _uhr(60.0, false, _zwischenstand)
+	_uhr(2.0, false, _stillstand).start()
 	_uhr(8.0, false, func() -> void:
 		if _schmutzig:
 			sichern(false)).start()
@@ -319,6 +323,7 @@ func auftrag(id: String, text: String) -> bool:
 	m.cloud["zusatz"] = 0.0
 	m.seit = int(Time.get_unix_time_from_system())
 	auftrag_begonnen.emit(m)
+	_still_zahl = 0
 	_los(m, _auftragstext(m, text))
 	sichern(false)
 	return true
@@ -488,6 +493,41 @@ func _leiter_sagen(text: String) -> void:
 		_werke[leiter.id].wecken(text)
 
 
+## Das Ziel ist offen, aber niemand arbeitet und niemand wartet auf eine Antwort: Das passiert, wenn der Büroleiter seine
+## Antwort beendet, ohne etwas zu verteilen, wenn sein Anbieter gerade nicht antwortet oder nach einem Neustart.
+## Dann stößt ihn das Büro an, erst von selbst, nach dem dritten Mal entscheidet der Chef.
+func _stillstand() -> void:
+	if ziel_stand != "laeuft" or leiter == null or not _werke.has(leiter.id):
+		_still_seit = 0
+		return
+	var w: WerkLeiter = _werke[leiter.id]
+	if w.beschaeftigt() or leiter.frage or leiter.zustand in ["pause", "kommt"] or leute.any(func(m: Mitarbeiter) -> bool: return m.beschaeftigt() or m.frage or m.zustand in ["kommt", "pause"]):
+		_still_seit = 0
+		return
+	var jetzt := Time.get_ticks_msec()
+	if _still_seit == 0:
+		_still_seit = jetzt
+		return
+	var kaputt := leiter.zustand == "fehler"
+	if jetzt - _still_seit < 1000.0 * still_eile * ((30.0 * pow(3, _still_zahl)) if kaputt else 10.0):
+		return
+	_still_seit = 0
+	_still_zahl += 1
+	if _still_zahl > 3:
+		_still_zahl = 0
+		fragen(leiter, "Ich komme mit dem Ziel nicht weiter: %s Wie soll es weitergehen?" % (leiter.taetigkeit.trim_suffix(".") + "." if kaputt else "Gerade arbeitet niemand, und ich weiß keinen nächsten Schritt."), ["Weitermachen", "Ziel abschließen"], "stillstand")
+		return
+	if kaputt:
+		leiter.notiere("info", "Neuer Versuch nach dem Fehler")
+		leiter.zustand = "wartet"
+		w.wecken("Vorhin ging etwas schief: %s\nDas kann vorbei sein. Mach dort weiter, wo du warst.\n\n%s" % [leiter.taetigkeit, stand_text()])
+		return
+	leiter.notiere("info", "Niemand arbeitet, das Büro stößt den nächsten Schritt an")
+	var fertig := plan and plan.all(func(s: Dictionary) -> bool: return s.stand == "fertig")
+	w.wecken("Das Büro steht still: Niemand arbeitet, keine Frage ist offen, das Ziel ist aber noch nicht abgeschlossen. %s\n\n%s" % [
+		"Alle Schritte im Plan sind fertig. Prüfe das Ergebnis und ruf ziel_abschliessen auf, oder verteile, was noch fehlt." if fertig else "Tu jetzt genau eines davon mit einem Werkzeug: gib die nächste Aufgabe mit auftrag_geben oder einstellen, frag den Chef mit chef_fragen, oder schließ mit ziel_abschliessen ab.", stand_text()])
+
+
 func _zwischenstand() -> void:
 	if ziel_stand != "laeuft" or leiter == null or _werke[leiter.id].laeuft or leiter.zustand not in ["wartet", "bereit"]:
 		return
@@ -549,6 +589,10 @@ func antworten(id: String, text: String) -> void:
 				m.zustand = "pause"
 				m.taetigkeit = "Angehalten, das Budget ist aufgebraucht"
 			ziel_geaendert.emit()
+		"stillstand":
+			_still_zahl = 0
+			m.zustand = "wartet"
+			_werke[id].wecken("Der Chef sagt: " + ("Schließ das Ziel jetzt ab. Prüfe kurz, was da ist, und ruf ziel_abschliessen auf." if text == "Ziel abschließen" else "Mach weiter und verteile den nächsten Schritt." if ja else text) + "\n\n" + stand_text())
 		"tokens":
 			if ja:
 				m.zustand = "pause"
@@ -646,6 +690,7 @@ func ziel_setzen(text: String) -> bool:
 		mehr_leute = 0
 		budget_gefragt = false
 		plan = []
+		_still_zahl = 0
 		ziel_seit = int(Time.get_unix_time_from_system())
 	ziel = text
 	ziel_stand = "laeuft"

@@ -34,4 +34,4 @@ func _init(platzhalter: String, schrift: int, tun: Callable, knopf := "Abschicke
 	Sprache.zustand.connect(func(_z: String) -> void:
 		var meins: bool = Sprache.besitzer == self
 		mik.modulate = Color(1, 0.45, 0.4) if meins and Sprache.nimmt_auf() else Color.WHITE
-		h.text = "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "")
+		h.text = Sprache.kurz() if meins and Sprache.kurz() else "")
