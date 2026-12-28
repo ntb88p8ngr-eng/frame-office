@@ -452,6 +452,10 @@ func greifbar(h: Hand) -> bool:
 	return h.maus or not (h.tippt or h.quelle.has("modell") and ueber((h.quelle.modell as HandModell).spitze(true), 0.07))
 
 
+func woanders() -> bool:
+	return super() or haende.is_empty() and (global_position.distance_to(heim.origin) > 0.01 or global_basis.y.y < 0.99)
+
+
 func losgelassen(h: Hand) -> void:
 	super(h)
 	collision_mask &= ~Kollision.FAUST

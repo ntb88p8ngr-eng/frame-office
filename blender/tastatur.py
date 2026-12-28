@@ -19,7 +19,7 @@ U = .01905                                          # Tastenabstand
 B, T, VORN, HINTEN = .3170, .1290, .0070, .0160      # Gehäuse
 MITTE, NEIG = (VORN + HINTEN) / 2, math.atan((HINTEN - VORN) / T)
 ANTHRAZIT, DECK, MESSING = (.030, .032, .037), (.085, .088, .096), (.62, .40, .16)
-STOFFE = {"matt": (.9, 0, 0, 0), "satin": (.5, 0, 0, 0), "alu": (.45, .75, 0, 0), "gummi": (.8, 0, 0, 0), "metall": (.3, 1, 0, 0), "glimm": (.6, 0, .10, 1), "schimmer": (.5, 0, .35, 1), "filz": (.95, 0, 0, 0)}
+STOFFE = {"matt": (.9, 0, 0, 0), "satin": (.5, 0, 0, 0), "alu": (.45, .75, 0, 0), "gummi": (.8, 0, 0, 0), "metall": (.3, 1, 0, 0), "glimm": (.6, 0, .10, 1), "schimmer": (.5, 0, .13, 1), "filz": (.95, 0, 0, 0)}
 
 
 class Netz:

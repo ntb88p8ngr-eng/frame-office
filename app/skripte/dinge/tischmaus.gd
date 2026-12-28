@@ -15,6 +15,8 @@ var _teile := {}
 var _gefasst := false
 var _griff_an := false                           ## mit der Greiftaste, sonst nur aufgelegt
 var _p := Vector3.ZERO
+var _ort := Vector3.ZERO                         ## eigene Lage: die Physik meldet eingefrorene Körper mit Verzögerung zurück
+var _dreh := 0.0
 var _rest := Vector2.ZERO
 var _gier := 0.0
 var _hoch := 0.0
@@ -116,7 +118,9 @@ func _anfang(h: Hand) -> void:
 	freeze = true
 	_p = flaeche(h)
 	_hoch = _p.y
-	_gier = _handgier(h) - global_rotation.y
+	_ort = global_position
+	_dreh = global_rotation.y
+	_gier = _handgier(h) - _dreh
 	_rest = Vector2.ZERO
 	_links_an = h.druck
 	_rechts_war = true
@@ -126,6 +130,8 @@ func _anfang(h: Hand) -> void:
 	h.quelle.ziel.set_meta("maus", true)
 	Lebendig._ich.haupt.spieler.stick_belegt[0 if h.links else 1] = true
 	ziel = Tischtastatur.ziel_bei(global_position)
+	if ziel and ziel._letzte == Vector2.ZERO:
+		ziel.zeigen(Vector2(0.5, 0.5 * ziel.mass.y / ziel.mass.x) * ziel.spanne())
 	_klick_ab = 0
 	h.puls(0.2, 0.015)
 	_melden(Vector2.ZERO)
@@ -148,6 +154,8 @@ func _ende() -> void:
 			ziel.rechts(false)
 	_links_an = false
 	_rechts_an = false
+	global_transform = Transform3D(Basis(Vector3.UP, _dreh), _ort)
+	reset_physics_interpolation()
 	freeze = false
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
@@ -178,13 +186,13 @@ func _schieben(dt: float) -> void:
 	_rest += Vector2(weg.x, weg.z)
 	var nimm := _rest * clampf(_rest.length() / 0.0012, 0.0, 1.0)
 	_rest -= nimm
-	var vorher := global_position
-	var l := heim.affine_inverse() * (vorher + Vector3(nimm.x, 0, nimm.y))
+	var l := heim.affine_inverse() * (_ort + Vector3(nimm.x, 0, nimm.y))
 	l.x = clampf(l.x, -WEG.x, WEG.x)
 	l.z = clampf(l.z, -WEG.y, WEG.y)
 	l.y = 0
-	var gier := lerp_angle(global_rotation.y, heim.basis.get_euler().y + clampf(wrapf(_handgier(h) - _gier - heim.basis.get_euler().y, -PI, PI), -0.5, 0.5), clampf(dt * 14, 0, 1))
-	global_transform = Transform3D(Basis(Vector3.UP, gier), heim * l)
+	_ort = heim * l
+	_dreh = lerp_angle(_dreh, heim.basis.get_euler().y + clampf(wrapf(_handgier(h) - _gier - heim.basis.get_euler().y, -PI, PI), -0.5, 0.5), clampf(dt * 14, 0, 1))
+	global_transform = Transform3D(Basis(Vector3.UP, _dreh), _ort)
 	h.quelle.modell.auflage = global_transform * HANDFLAECHE - p
 	# Zeiger: Bewegung im Bezug des Tisches, schneller geschoben kommt er weiter
 	var d := heim.basis.inverse() * Vector3(nimm.x, 0, nimm.y)
@@ -310,6 +318,10 @@ func losgelassen(h: Hand) -> void:
 	super(h)
 	collision_mask &= ~Kollision.FAUST
 	_pause = Time.get_ticks_msec() + 600
+
+
+func woanders() -> bool:
+	return super() or haende.is_empty() and hand == null and (global_position.distance_to(heim.origin) > 0.01 or global_basis.y.y < 0.99)
 
 
 func zurueck() -> void:
