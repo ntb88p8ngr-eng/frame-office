@@ -37,6 +37,10 @@ func _kopien() -> void:
 	await p._warte(0.3)
 	p._soll("Geschlossenes Fenster lässt keine Kopie zurück", da and not platz.flach.visible and not platz.rund.visible and not platz.belegt and platz.flach.layer_viewport == null, [da, platz.flach.visible, platz.rund.visible, platz.belegt])
 	p._soll("Ebenen auf den Linsen sind ab Werk aus", not Einst.hole("schirm_ebenen"))
+	# Unsichtbare Klickziele sind keine Bildschirme: sonst liegt ein schwarzes Viereck auf der Figur
+	platz.nehmen(h.helfer.ziel)
+	platz.folgen(h.spieler.ursprung)
+	p._soll("ChefAI trägt kein schwarzes Fenster", h.helfer.ziel.ebenenmass().is_empty() and not platz.flach.visible and not platz.belegt)
 
 
 func _daten() -> void:

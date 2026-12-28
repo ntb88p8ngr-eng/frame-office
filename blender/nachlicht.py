@@ -31,7 +31,7 @@ for p in sorted(glob.glob(os.path.join(CHEF, "licht_*_a_*.raw"))):
 mittel["chef"] = {k: np.mean([teile[n][i] for n in ("boden", "moebel", "tisch")], 0).round(5).tolist() for i, k in enumerate("abc")}
 for p in sorted(glob.glob(os.path.join(ZIEL, "licht_*_a_*.raw"))):
     n = os.path.basename(p).split("_")[1]
-    if n not in teile and n != "deko":
+    if n not in teile and n not in ("deko", "seite", "nische"):
         mittel[n] = {k: lesen(glob.glob(os.path.join(ZIEL, f"licht_{n}_{k}_*.raw"))[0]).mean((0, 1)).astype(float).round(5).tolist() for k in "abc"}
 json.dump(mittel, open(JS, "w"), indent=0)
 print(json.dumps(mittel)[:600])

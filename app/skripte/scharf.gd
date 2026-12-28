@@ -64,6 +64,9 @@ class Platz:
 			nehmen(null)
 			return
 		var q: Dictionary = schirm.ebenenmass()
+		if q.is_empty():
+			nehmen(null)
+			return
 		var tex: Texture2D = q.textur
 		var g := Vector2i(tex.get_size())
 		if g.x < 8 or not schirm.is_visible_in_tree():

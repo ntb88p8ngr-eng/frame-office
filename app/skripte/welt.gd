@@ -24,6 +24,8 @@ const MODELLE := {
 	"chef": ["raum_chef", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef", ["chef"]],
 	"lobby": ["raum_lobby", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "gang", ["lobby", "gang_sued", "gang_nord", "aufzug0", "aufzug1", "chef"]],
 	"deko": ["raum_deko", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef", ["chef", "lobby"]],
+	"seite": ["raum_seite", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "gang", ["lobby", "gang_sued", "gang_nord", "aufzug0", "aufzug1"]],
+	"nische": ["raum_nische", "", Vector3(-5, 0, 30), Vector3(9.4, 3.4, 42), Vector3(3.2, 1.45, 36), "chef2", ["chef2"]],
 	"gang": ["raum_gang", "gang", Vector3(5, 0, -10), Vector3(9.4, 3.4, 31), Vector3(7.2, 1.5, 14), "gang", ["lobby", "gang_sued", "gang_nord", "aufzug0", "aufzug1"]],
 	"team_west": ["raum_team", "team", Vector3(-2, 0, 6.2), Vector3(5, 3.4, 15.8), Vector3(2.2, 1.5, 11), "team_west", ["team_west"]],
 	"team_ost": ["raum_team", "team", Vector3(-2, 0, 6.2), Vector3(5, 3.4, 15.8), Vector3(2.2, 1.5, 11), "team_ost", ["team_ost"]],
@@ -43,6 +45,10 @@ const MODELLE := {
 ## Raumname für Dinge und Figuren zu den Zimmern des Grundrisses
 const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang", "aufzug2": "foyer", "aufzug3": "foyer"}
 
+const VOR_DER_WAND := 0.12
+const HAUS_UNTEN := -156.0
+const HAUS_OBEN := 31.2
+
 var anker: Dictionary
 var lagen: Dictionary               ## Orte im Flügel aus fluegel.json: [x, y, z, Gier, Breite]
 var stadt: Texture2D
@@ -58,6 +64,7 @@ var _boden: ShaderMaterial
 var _tueren: Array[Array] = []
 var _tuer_wunsch := {}
 var _aus_seit := {}
+var _fassaden := {}                 ## Etage -> Außenhaut
 var _umgebung: Environment
 var _auge := Vector2.INF
 
@@ -175,7 +182,7 @@ func _process(_dt: float) -> void:
 	if k == null:
 		return
 	var hier := Vector2(k.global_position.x, k.global_position.z)
-	if hier.distance_squared_to(_auge) > 0.02 or Engine.get_process_frames() % 12 == 0:
+	if hier.distance_squared_to(_auge) > 0.0025 or Engine.get_process_frames() % 12 == 0:
 		_auge = hier
 		sicht(hier)
 
@@ -211,6 +218,8 @@ func sicht(auge: Vector2) -> void:
 	sichtbar = neu
 	for m: String in raeume:
 		raeume[m].visible = (MODELLE[m][6] as Array).any(func(z: String) -> bool: return neu.has(z))
+	for etage: String in _fassaden:
+		_fassaden[etage].visible = neu.keys().any(func(z: String) -> bool: return Grundriss.etage(z) == etage)
 	_spiegel_an()
 	sicht_geaendert.emit(neu)
 
@@ -252,30 +261,52 @@ func _himmel() -> void:
 	add_child(w)
 
 
-## Das eigene Hochhaus von außen, zu sehen durch die Fenster der anderen Flügel. Von innen unsichtbar.
+## Das eigene Hochhaus von außen, je Etage einmal rundherum. Von innen unsichtbar, durch die Fenster der anderen Flügel zu sehen.
+## Steht knapp vor den Wänden: Dahinter schaut man nie in einen fremden Raum.
 func _fassade() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q: Array in [[Vector2(-5.1, 4.12), Vector2(5, 4.12)], [Vector2(5, -4.12), Vector2(-5.1, -4.12)], [Vector2(4.88, -18.6), Vector2(4.88, -4.1)], [Vector2(-2.05, 30.62), Vector2(-0.8, 30.62)]]:
-		var a: Vector2 = q[0]
-		var b: Vector2 = q[1]
-		var n := Vector3(-(b - a).y, 0, (b - a).x).normalized()
-		var l := a.distance_to(b)
-		var e := [Vector3(a.x, -16.1, a.y), Vector3(b.x, -16.1, b.y), Vector3(b.x, 11.2, b.y), Vector3(a.x, 11.2, a.y)]
-		var u := [Vector2(0, 0), Vector2(l, 0), Vector2(l, 27.3), Vector2(0, 27.3)]
-		for i in [0, 2, 1, 0, 3, 2]:
-			st.set_normal(n)
-			st.set_uv(u[i])
-			st.add_vertex(e[i])
-	var m := MeshInstance3D.new()
-	m.name = "Fassade"
-	m.mesh = st.commit()
 	var s := ShaderMaterial.new()
 	s.shader = load("res://shader/fassade.gdshader")
 	s.set_shader_parameter("stadt", stadt)
-	m.material_override = s
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
+	for etage: String in Grundriss.UMRISS:
+		var umriss: Array = Grundriss.UMRISS[etage]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in umriss.size():
+			var a: Vector2 = umriss[i]
+			var b: Vector2 = umriss[(i + 1) % umriss.size()]
+			var r := (b - a).normalized()
+			var n := Vector2(-r.y, r.x)
+			# An Außenecken bis zur Nachbarseite, an Innenecken bis an deren Wand
+			var vor: Vector2 = (a - umriss[i - 1]).normalized()
+			var nach: Vector2 = (umriss[(i + 2) % umriss.size()] - b).normalized()
+			a += n * VOR_DER_WAND - r * (VOR_DER_WAND if vor.cross(r) < 0.0 else 0.0)
+			b += n * VOR_DER_WAND + r * (VOR_DER_WAND if r.cross(nach) < 0.0 else 0.0)
+			var l := a.distance_to(b)
+			var e := [Vector3(a.x, HAUS_UNTEN, a.y), Vector3(b.x, HAUS_UNTEN, b.y), Vector3(b.x, HAUS_OBEN, b.y), Vector3(a.x, HAUS_OBEN, a.y)]
+			var u := [Vector2(0, HAUS_UNTEN), Vector2(l, HAUS_UNTEN), Vector2(l, HAUS_OBEN), Vector2(0, HAUS_OBEN)]
+			for k: int in [0, 2, 1, 0, 3, 2]:
+				st.set_normal(Vector3(n.x, 0, n.y))
+				st.set_uv(u[k])
+				st.set_uv2(Vector2(l - u[k].x, 0))
+				st.add_vertex(e[k])
+		var m := MeshInstance3D.new()
+		m.name = "Fassade" + etage
+		m.mesh = st.commit()
+		m.material_override = s
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_fassaden[etage] = m
+	# Blende in der Fuge zwischen Statistik und Meditation, sonst sieht man am Glas vorbei ins Freie
+	var fuge := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.5, 3.4)
+	fuge.mesh = q
+	fuge.transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(4.96, 1.7, 64.18))
+	var dunkel := StandardMaterial3D.new()
+	dunkel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dunkel.albedo_color = Color(0.05, 0.04, 0.035)
+	fuge.material_override = dunkel
+	raeume["foyer"].add_child(fuge)
 
 
 # ------------------------------------------------------------------ Aufzüge

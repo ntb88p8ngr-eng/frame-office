@@ -12,6 +12,12 @@ const ZIMMER := {
 	"foyer": Rect2(5, 56, 4.4, 8), "statistik": Rect2(-8, 55, 13, 8.95), "medi": Rect2(2, 64.2, 10, 10), "kammer": Rect2(9.6, 56.05, 2.9, 2.4),
 	"aufzug2": Rect2(9.4, 60.14, 1.5, 1.16), "aufzug3": Rect2(9.4, 58.70, 1.5, 1.16),
 }
+## Außenkante des Hauses je Etage, von oben gesehen gegen den Uhrzeigersinn
+const UMRISS := {
+	"42": [Vector2(5, -4), Vector2(-5, -4), Vector2(-5, 4), Vector2(-2, 4), Vector2(-2, 30.62), Vector2(-0.8, 30.62), Vector2(-0.8, 41), Vector2(7.2, 41), Vector2(7.2, 31),
+		Vector2(16.4, 31), Vector2(16.4, -18.5), Vector2(5, -18.5)],
+	"43": [Vector2(-8, 55), Vector2(-8, 64), Vector2(2, 64), Vector2(2, 74.2), Vector2(12, 74.2), Vector2(12, 64.1), Vector2(12.5, 64.1), Vector2(12.5, 56), Vector2(5, 56), Vector2(5, 55)],
+}
 const NAMEN := {"chef": "Chefbüro", "lobby": "Lobby", "gang_sued": "Flur", "gang_nord": "Galerie", "team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung",
 	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro", "foyer": "Etage 43", "statistik": "Statistik", "medi": "Meditation", "kammer": "Gaming-Kammer"}
 ## Wo man durchsehen kann (auch durch Glas): Zimmer A, Zimmer B, von, bis
@@ -69,6 +75,10 @@ static func platz(p: Vector2) -> float:
 	if q.x < 0 or q.y < 0 or q.x >= _abstand.get_width() or q.y >= _abstand.get_height():
 		return 0.0
 	return _abstand.get_pixel(q.x, q.y).r8 / 100.0
+
+
+static func etage(raum: String) -> String:
+	return "43" if raum in ["foyer", "statistik", "medi", "kammer", "aufzug2", "aufzug3"] else "42"
 
 
 ## Zimmer an dieser Stelle, "" außerhalb
@@ -210,10 +220,12 @@ static func _folgen(z: String, von: String, auge: Vector2, l: Vector2, r: Vector
 		var nach: String = s[1] if s[0] == z else s[0] if s[1] == z else ""
 		if nach.is_empty() or nach == von:
 			continue
-		var a: Vector2 = s[2] - auge
-		var b: Vector2 = s[3] - auge
+		# Etwas breiter als in Wirklichkeit: Beide Augen und der nächste Schritt sind damit schon abgedeckt, nichts springt erst beim Hinsehen ins Bild
+		var rand: Vector2 = (s[3] - s[2]).normalized() * 0.2
+		var a: Vector2 = s[2] - rand - auge
+		var b: Vector2 = s[3] + rand - auge
 		# Dicht am Durchgang ist alles dahinter offen
-		if Geometry2D.get_closest_point_to_segment(auge, s[2], s[3]).distance_to(auge) < 0.35:
+		if Geometry2D.get_closest_point_to_segment(auge, s[2], s[3]).distance_to(auge) < 0.45:
 			_folgen(nach, z, auge, l, r, erg, tiefe + 1)
 			continue
 		if a.cross(b) < 0:

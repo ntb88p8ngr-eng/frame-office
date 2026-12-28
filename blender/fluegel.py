@@ -514,7 +514,7 @@ kantine = Zimmer("kantine", (5, 10), (16.4, 18.5))
 g = kantine.g
 boden(kantine, "fliese", (.16, .155, .145))
 decke(kantine)
-wand(g, (16.4, 10), (9.4, 10), "fliese", (.045, .10, .095))
+wand(g, (9.4, 10), (16.4, 10), "fliese", (.045, .10, .095))
 wand(g, (9.4, 10), (9.4, 9.99), "matt", PUTZ)
 fensterwand(kantine, (5, 18.5), (5, 10), 2.1)
 fensterwand(kantine, (16.4, 18.5), (5, 18.5), 2.3)
@@ -584,7 +584,7 @@ for i in range(9):
 licht("warm", "AREA", (9.15, 11.3, 1.52), 16, (.75, .95, 1.0), (.4, 1.8), (9.15, 11.3, 0))
 ort("aquarium", (9.15, 11.3, 1.20), (1, 0, 0))
 # Spielecke: Automat, Getränke, alte Rechner
-S = T((15.75, 17.75, 0)) @ dreh_z(-2.356)
+S = T((15.72, 17.82, 0)) @ dreh_z(2.356)
 for s in (-1, 1):
     kiste(g, (s * .335, 0, .92), (.03, .74, 1.84), "gloss", LACK, .006, S)
 kiste(g, (0, -.10, .45), (.64, .54, .90), "gloss", (.07, .02, .10), .006, S)
@@ -715,6 +715,19 @@ for y in (-1.0, 1.2):
 licht("akzent", "AREA", (4.7, .1, 2.8), 16, groesse=(.05, 2.4), ziel=(3.5, .1, 2.6))
 schalter(deko, "chef", (4.955, -2.36, 1.15), (-1, 0, 0))
 ort("flipper", (-3.95, .55, 0), (1, 0, 0))
+
+# ================================================================== Rückseiten: Wandstücke, die von der anderen Seite zu sehen sind
+seite = Zimmer("seite", (5, -6), (5.2, 6), 256)            # Lobby neben der Glaswand des Chefbüros
+for y0, y1 in ((-4, -6), (6, 4)):
+    wand(seite.g, (5.002, y0), (5.002, y1), "matt", PUTZ, sockel=(.02, .018, .016))
+nische = Zimmer("nische", (-.8, -31), (5, -30.6), 512)     # hinter der Glaswand des zweiten Chefbüros: Holzwand mit Licht von oben
+wand(nische.g, (5, -30.62), (-.8, -30.62), "holz", NUSS, sockel=(.02, .018, .016))
+wand(nische.g, (-.8, -30.62), (-.8, -31), "matt", PUTZ)
+wand(nische.g, (5, -31), (5, -30.62), "matt", PUTZ)
+flaeche(nische.g, [(-.8, -31, .001), (5, -31, .001), (5, -30.62, .001), (-.8, -30.62, .001)], "matt", (.10, .10, .10))
+flaeche(nische.g, [(-.8, -31, H - .001), (5, -31, H - .001), (5, -30.62, H - .001), (-.8, -30.62, H - .001)][::-1], "matt", (.03, .03, .03))
+kiste(nische.w, (2.1, -30.67, H - .03), (5.7, .04, .03), "licht_warm", (1, 1, 1))
+licht("warm", "AREA", (2.1, -30.80, H - .05), 60, WW, (5.6, .05), (2.1, -30.62, 1.2))
 
 # ================================================================== Rechnen
 if MODUS == "anker":                                       # nur die Orte schreiben

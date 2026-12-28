@@ -160,12 +160,8 @@ for k, an in (("a", (True, False, True)), ("b", (False, True, False))):
         np.clip(q.reshape(512, 1024, 4)[::-1, :, :3], 0, 60).astype(np.float16).tofile(pfad)
         sag("Spiegelbild", r.name, k)
 
-if NUR:
-    sag("Teilauswahl fertig, kein Export")
-    sys.exit(0)
-
 # ---- Export: ein GLB je Raum, Farben mit Gammakurve
-for r in zimmer:
+for r in raeume:
     o = ob.get("pfl_" + r.name)
     if o is not None:
         me = o.data

@@ -98,8 +98,11 @@ func schaerfen() -> void:
 		zeichnen()
 
 
-## Beschreibt die Fläche für Scharf. Leer, wenn sie sich nicht als Ebene eignet.
+## Beschreibt die Fläche für Scharf. Leer, wenn sie sich nicht als Ebene eignet, etwa die unsichtbaren Klickziele der Figuren:
+## die lägen sonst als schwarzes Viereck auf ihnen.
 func ebenenmass() -> Dictionary:
+	if not _quad.visible:
+		return {}
 	return {"textur": ansicht.get_texture(), "mass": mass, "lage": _quad.global_transform, "radius": INF, "bgr": 0.0, "hell": helligkeit}
 
 
