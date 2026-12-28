@@ -9,36 +9,70 @@ signal neues_bild
 var textur := ImageTexture.new()
 var eintrag := {}
 var bilder_pro_s := 0.0
+var abgriff_ms := 0.0             ## so lange dauert es, ein Bild vom Fenster zu holen
+var fein := 100                   ## Größe der übertragenen Bilder in Prozent; bei viel Bewegung kleiner
+var fenstermass := Vector2.ZERO   ## Maß des Fensters selbst, unabhängig vom übertragenen Bild
+var flaechen: Array[Control] = [] ## Flächen im Chef-OS, die dieses Fenster zeigen können
 var _rohr := {}
 var _faden: Thread
 var _halt := false
 var _schloss := Mutex.new()
 var _bild: Image
+var _voll := Vector2i.ZERO
 var _meldung := ""
 var _pfad := ""
 var _pause := 6
+var _rate := 0
+var _maus := Vector2i(-9999, -9999)
+var _taste_unten := false
 
 
 func laeuft() -> bool:
 	return not eintrag.is_empty()
 
 
+## Ist das Fenster gerade irgendwo zu sehen?
+func zu_sehen() -> bool:
+	var s := get_parent() as Schirm
+	if s:
+		return s.is_visible_in_tree()
+	return flaechen.any(func(f: Control) -> bool: return is_instance_valid(f) and f.is_visible_in_tree())
+
+
+## Zeigt dieser Bildschirm das Fenster?
+func gehoert_zu(s: Schirm) -> bool:
+	return s != null and (get_parent() == s or s.ansicht != get_tree().root and is_inside_tree() and get_viewport() == s.ansicht)
+
+
 func takt_setzen() -> void:
-	var r: int = Fenster.rate()
+	var r: int = Fenster.rate(self)
+	if r == _rate and laeuft():
+		return
+	_rate = r
 	_pause = clampi(300 / r, 3, 20)
 	if laeuft():
 		_befehl("r %d" % r)
 
 
+## 0: so fein wie möglich, höher: bei Bewegung immer kleiner übertragen
+func grob_setzen(stufe: int) -> void:
+	if laeuft():
+		_befehl("s %d" % stufe)
+
+
 func verbinden(e: Dictionary) -> void:
 	trennen("")
 	_pfad = "/dev/shm/frame-office-%d-%d" % [OS.get_process_id(), get_instance_id()]
-	_rohr = OS.execute_with_pipe(Fenster.helfer(), ["spiegeln", e.display, e.id, _pfad, str(Fenster.rate())], false)
+	_rate = Fenster.rate(self)
+	_rohr = OS.execute_with_pipe(Fenster.helfer(), ["spiegeln", e.display, e.id, _pfad, str(_rate)], false)
 	if _rohr.is_empty():
 		getrennt.emit("Der Fensterhelfer ließ sich nicht starten.")
 		return
 	eintrag = e
+	fenstermass = Vector2(e.get("breite", 0), e.get("hoehe", 0))
 	_halt = false
+	_maus = Vector2i(-9999, -9999)
+	_taste_unten = false
 	_meldung = ""
 	_faden = Thread.new()
 	_faden.start(_lesen)
@@ -60,6 +94,7 @@ func trennen(grund := "Getrennt.") -> void:
 			if FileAccess.file_exists(_pfad + endung):
 				DirAccess.remove_absolute(_pfad + endung)
 	bilder_pro_s = 0
+	abgriff_ms = 0
 	if eintrag:
 		eintrag = {}
 		Fenster.abmelden(self)
@@ -74,13 +109,14 @@ func _lesen() -> void:
 	var letzte := 0
 	while not _halt:
 		var k := FileAccess.open(_pfad + ".kopf", FileAccess.READ)
-		if k and k.get_length() >= 24:
-			var b := k.get_buffer(24)
+		if k and k.get_length() >= 32:
+			var b := k.get_buffer(32)
 			var nummer := b.decode_u32(4)
 			var platz := b.decode_u32(8)
 			var w := b.decode_u32(12)
 			var h := b.decode_u32(16)
-			if nummer != letzte and b.decode_u32(20) == (nummer ^ platz ^ w ^ h) and platz < 3:
+			var voll := Vector2i(b.decode_u32(20), b.decode_u32(24))
+			if nummer != letzte and b.decode_u32(28) == (nummer ^ platz ^ w ^ h ^ voll.x ^ voll.y) and platz < 3:
 				var f := FileAccess.open("%s.%d" % [_pfad, platz], FileAccess.READ)
 				if f:
 					var daten := f.get_buffer(w * h * 4)
@@ -89,6 +125,7 @@ func _lesen() -> void:
 						var bild := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, daten)
 						_schloss.lock()
 						_bild = bild
+						_voll = voll
 						_schloss.unlock()
 		OS.delay_msec(_pause)
 
@@ -99,6 +136,8 @@ func _process(_dt: float) -> void:
 	_schloss.lock()
 	var bild := _bild
 	_bild = null
+	if bild:
+		fenstermass = Vector2(_voll)
 	_schloss.unlock()
 	if bild:
 		if textur.get_size() == Vector2(bild.get_size()):
@@ -109,7 +148,12 @@ func _process(_dt: float) -> void:
 	var aus := (_rohr.stdio as FileAccess).get_buffer(512).get_string_from_utf8()
 	for z in aus.split("\n", false):
 		if z.begins_with("fps "):
-			bilder_pro_s = float(z.substr(4))
+			var t := z.split(" ")
+			bilder_pro_s = float(t[1])
+			if t.size() > 3:
+				if float(t[2]) > 0.0:
+					abgriff_ms = float(t[2])
+				fein = int(t[3])
 		elif z.begins_with("fehler ") or z.begins_with("ende "):
 			_meldung = z.substr(z.find(" ") + 1) + "."
 	if not OS.is_process_running(_rohr.pid):
@@ -127,12 +171,19 @@ func _befehl(z: String) -> void:
 	f.flush()
 
 
-## Zeiger in Anteilen der Fensterfläche (0..1)
-func zeiger(p: Vector2) -> void:
-	_senden("m %d %d" % [int(p.x * textur.get_width()), int(p.y * textur.get_height())])
+## Zeiger in Anteilen der Fensterfläche (0..1). Zittern um einen Punkt bleibt hier hängen: sonst blendet ein Video seine
+## Bedienung nie aus. Vor einem Klick zählt die genaue Stelle.
+func zeiger(p: Vector2, genau := false) -> void:
+	var q := Vector2i(p * fenstermass)
+	if q == _maus or not genau and not _taste_unten and (q - _maus).length_squared() < 5:
+		return
+	_maus = q
+	_senden("m %d %d" % [q.x, q.y])
 
 
 func klick(knopf: int, an: bool) -> void:
+	if knopf < 4:
+		_taste_unten = an
 	_senden("%s %d" % ["d" if an else "u", knopf])
 
 

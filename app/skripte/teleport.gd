@@ -3,6 +3,7 @@ extends Node3D
 ## Bogen und Zielring zum Versetzen.
 
 var ziel: Variant = null
+var sitz := -1                     ## Nummer des Sitzplatzes, auf den der Bogen zeigt, oder -1
 var gier := 0.0                    ## Blickrichtung nach dem Sprung
 var _punkte: MultiMeshInstance3D
 var _ring: MeshInstance3D
@@ -55,10 +56,24 @@ func _ready() -> void:
 	visible = false
 
 
-func zielen(von: Vector3, richtung: Vector3, blick: float) -> void:
+func zielen(von: Vector3, richtung: Vector3, blick: float, sitze: Sitze = null) -> void:
 	var b := Grundriss.bahn(von, richtung)
 	ziel = b.ziel
 	gier = blick
+	sitz = -1
+	var hoch := 0.012
+	if sitze and Einst.hole("sitzpunkte"):
+		var s := sitze.am_bogen(b.punkte)
+		if s:                                    # der Bogen rastet auf dem Stuhl ein
+			sitz = s[0]
+			var p: Dictionary = sitze.plaetze[sitz]
+			b.punkte = (b.punkte as PackedVector3Array).slice(0, s[1])
+			b.punkte.append(p.ort)
+			ziel = Vector3(p.ort.x, 0, p.ort.z)
+			hoch = p.ort.y + 0.02
+			gier = p.gier
+			blick = p.gier
+			sitze.zeigen(sitz)
 	visible = true
 	var f := Color(1.0, 0.55, 0.22) if ziel != null else Color(0.75, 0.16, 0.14)
 	_farbe.albedo_color = f
@@ -72,11 +87,12 @@ func zielen(von: Vector3, richtung: Vector3, blick: float) -> void:
 		_punkte.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.5, 1.15, float(i) / N)), o))
 	_ring.visible = ziel != null
 	if ziel != null:
-		_ring.global_transform = Transform3D(Basis(Vector3.UP, blick), (ziel as Vector3) + Vector3(0, 0.012, 0))
+		_ring.global_transform = Transform3D(Basis(Vector3.UP, blick), (ziel as Vector3) + Vector3(0, hoch, 0)).scaled_local(Vector3.ONE * (0.55 if sitz >= 0 else 1.0))
 
 
 func beenden() -> Variant:
 	visible = false
 	var z: Variant = ziel
 	ziel = null
+	sitz = -1
 	return z

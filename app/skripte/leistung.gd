@@ -6,13 +6,13 @@ extends Node
 signal gemessen
 
 const STUFEN := [
-	# Auflösung, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s, Bilder/s der Monitore.
+	# Auflösung, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s, wie klein bewegte Programmbilder werden, Bilder/s der Monitore.
 	# Die Kantenglättung bleibt immer an: ohne sie flimmern feine Kanten, und auf dieser Grafik kostet sie wenig.
-	{"aufl": 1.25, "spiegel": 2, "stream": 90, "schirm": 60.0, "name": "Schön"},
-	{"aufl": 1.12, "spiegel": 1, "stream": 60, "schirm": 60.0, "name": "Hoch"},
-	{"aufl": 1.0, "spiegel": 1, "stream": 60, "schirm": 60.0, "name": "Ausgewogen"},
-	{"aufl": 0.92, "spiegel": 0, "stream": 30, "schirm": 45.0, "name": "Schnell"},
-	{"aufl": 0.82, "spiegel": 0, "stream": 30, "schirm": 30.0, "name": "Sparsam"},
+	{"aufl": 1.25, "spiegel": 2, "stream": 60, "grob": 0, "schirm": 60.0, "name": "Schön"},
+	{"aufl": 1.12, "spiegel": 1, "stream": 60, "grob": 0, "schirm": 60.0, "name": "Hoch"},
+	{"aufl": 1.0, "spiegel": 1, "stream": 60, "grob": 0, "schirm": 60.0, "name": "Ausgewogen"},
+	{"aufl": 0.92, "spiegel": 0, "stream": 60, "grob": 1, "schirm": 45.0, "name": "Schnell"},
+	{"aufl": 0.82, "spiegel": 0, "stream": 45, "grob": 2, "schirm": 30.0, "name": "Sparsam"},
 ]
 const START := 2
 const FENSTER := 2.0          # Sekunden je Messung
@@ -70,7 +70,7 @@ func _anwenden() -> void:
 	var v := get_viewport()
 	v.msaa_3d = Viewport.MSAA_2X if Waechter.sicher else Viewport.MSAA_4X
 	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
-	Fenster.hoechstens(s.stream)
+	Fenster.hoechstens(s.stream, s.grob)
 	Schirm.grenze = s.schirm
 	v.vrs_mode = Viewport.VRS_XR if _xr and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED
 	if _xr:

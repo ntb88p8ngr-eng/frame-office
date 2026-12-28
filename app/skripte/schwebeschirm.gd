@@ -73,7 +73,7 @@ func verbinden(e: Dictionary) -> void:
 
 func _mass_pruefen() -> void:
 	_quad.visible = true
-	var g := quelle.textur.get_size()
+	var g := quelle.fenstermass
 	if g.x > 0 and absf(g.y / g.x - _verhaeltnis) > 0.01:
 		_verhaeltnis = g.y / g.x
 		formen()
@@ -175,7 +175,13 @@ func zeigen(pixel: Vector2) -> void:
 		super(pixel)
 		return
 	_letzte = pixel
-	quelle.zeiger(pixel)
+	if Steuerung.jetzt.an(quelle) != "pad":       # ein Spiel mit Gamepad soll nicht zwischen Maus und Controller springen
+		quelle.zeiger(pixel)
+
+
+func verlassen() -> void:
+	if inhalt:
+		super()
 
 
 func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:
@@ -184,7 +190,7 @@ func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:
 		return
 	if an != _gedrueckt:
 		_gedrueckt = an
-		quelle.zeiger(pixel)
+		quelle.zeiger(pixel, true)
 		quelle.klick(1, an)
 
 
@@ -257,7 +263,7 @@ func _leiste_bauen() -> void:
 		z.add_child(UI.symbol("tastatur", func() -> void:
 			spieler.aktiv = self
 			SchwebeTastatur.jetzt.umschalten(), 76))
-		_knopf_steuerung = UI.knopf("Controller", func() -> void: Steuerung.jetzt.weiter(quelle), false, 26)
+		_knopf_steuerung = UI.knopf("Laser", func() -> void: Steuerung.jetzt.weiter(quelle), false, 26)
 		_knopf_steuerung.custom_minimum_size.x = 220
 		z.add_child(_knopf_steuerung)
 		Steuerung.jetzt.geaendert.connect(_steuerung_zeigen)
@@ -282,7 +288,7 @@ func _leiste_bauen() -> void:
 
 func _steuerung_zeigen() -> void:
 	var a := Steuerung.jetzt.an(quelle)
-	_knopf_steuerung.text = "Controller" if a == "" else Steuerung.jetzt.text()
+	_knopf_steuerung.text = Steuerung.NAMEN[a]
 	_knopf_steuerung.add_theme_stylebox_override("normal", UI.box(UI.KARTE_HELL if a == "" else Color(UI.AKZENT, 0.85), 22, 18))
 	leiste.zeichnen()
 

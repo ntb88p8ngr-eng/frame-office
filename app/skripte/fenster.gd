@@ -1,7 +1,10 @@
 extends Node
 ## Offene Fenster der Brille und die Bildrate aller Spiegelungen. Autoload "Fenster".
 
+var blick := Callable()             ## (Fensterspiegel) -> bool: schaut man gerade in seine Richtung?
 var _grenze := 60
+var _grob := 0
+var _naechste := 0.0
 var _aktive: Array[Fensterspiegel] = []
 
 
@@ -39,16 +42,26 @@ func ist_stream(e: Dictionary) -> bool:
 	return "streaming_client" in s or "steam link" in s or "steamlink" in s or "moonlight" in s
 
 
-## Obergrenze aus der Leistungsregelung
-func hoechstens(n: int) -> void:
+## Aus der Leistungsregelung: Obergrenze und ob bewegte Bilder von vornherein kleiner übertragen werden
+func hoechstens(n: int, grob := 0) -> void:
 	_grenze = n
+	_grob = grob
 	_verteilen()
 
 
-## Mehrere Spiegelungen teilen sich das Budget, damit die Brille flüssig bleibt
-func rate() -> int:
-	var r := mini(int(Einst.hole("bildrate")), _grenze)
-	return maxi(r / maxi(_aktive.size() - 1, 1), 12) if _aktive.size() > 2 else r
+## Bilder je Sekunde für eine Spiegelung. Was man ansieht, bekommt die volle Rate und nie weniger als 30;
+## Fenster im Rücken laufen langsam mit, geschlossene fast gar nicht.
+func rate(s: Fensterspiegel = null) -> int:
+	var wunsch := int(Einst.hole("bildrate"))
+	var voll := mini(wunsch, maxi(_grenze, 30))
+	if s == null or not blick.is_valid():
+		return voll
+	if not s.zu_sehen():
+		return 2
+	if not blick.call(s):
+		return mini(5, voll)
+	var gesehen := _aktive.filter(func(x: Fensterspiegel) -> bool: return x != s and x.zu_sehen() and blick.call(x)).size()
+	return voll if gesehen == 0 else mini(voll, 30 if gesehen < 3 else 20)
 
 
 func anmelden(s: Fensterspiegel) -> void:
@@ -65,3 +78,12 @@ func abmelden(s: Fensterspiegel) -> void:
 func _verteilen() -> void:
 	for s in _aktive:
 		s.takt_setzen()
+		s.grob_setzen(_grob)
+
+
+func _process(dt: float) -> void:
+	_naechste -= dt
+	if _naechste <= 0.0:                 # wohin man schaut, ändert sich ständig
+		_naechste = 0.15
+		for s in _aktive:
+			s.takt_setzen()

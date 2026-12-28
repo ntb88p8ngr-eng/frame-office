@@ -30,10 +30,13 @@ var _tunnel_soll := 0.0
 var _unterwegs := false
 var boden := 0.0                    ## Versatz der Höhe an besonderen Orten (Wald)
 var _war_schon_da := false
+var _sitz := 0.0                   ## Augenhöhe auf einem Sitzplatz, 0: keine besondere
+var _sitz_kopf := Vector2.ZERO     ## Kopfhöhe der Brille und eingestellte Höhe beim Hinsetzen
+var sitze: Sitze                   ## Stühle und Sofas zum Hinsetzen
 var _fuehrt := {}               ## Schirm -> Controller, der dort den Zeiger führt
 var menue_tafel: HandMenue
 var ursprung: Node3D             ## Nullpunkt der Brille im Raum
-var griffe_belegt := false       ## Greifen und Abzug gehören gerade dem Gamepad
+var griffe_belegt := false       ## Greifen gehört gerade dem Gamepad
 var tasten_belegt := false       ## ein Programm bekommt gerade alle Tasten der Controller
 signal versetzt                              ## an einen anderen Ort gesetzt, nicht gelaufen
 
@@ -215,13 +218,14 @@ func mit_blende(tun: Callable) -> void:
 	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, 0.6)
 
 
-func springen(ort: Vector3, blick: float, sitzend := false) -> void:
+## auge: Augenhöhe auf einem Sitzplatz, 0 für die eigene
+func springen(ort: Vector3, blick: float, sitzend := false, auge := 0.0) -> void:
 	if not vr:
-		versetzen(ort, blick, sitzend)
+		versetzen(ort, blick, sitzend, auge)
 		return
 	var tw := create_tween()
 	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, 0.07)
-	tw.tween_callback(versetzen.bind(ort, blick, sitzend))
+	tw.tween_callback(versetzen.bind(ort, blick, sitzend, auge))
 	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, 0.12)
 
 
@@ -237,9 +241,11 @@ func haende_zeigen(an: bool) -> void:
 		(h.modell as Node3D).visible = an
 
 
-func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
+func versetzen(ort: Vector3, blick: float, sitzend := false, auge := 0.0) -> void:
 	versetzt.emit()
 	_unterwegs = not sitzend
+	_sitz = auge if sitzend else 0.0
+	_sitz_kopf = Vector2(kamera.transform.origin.y, Einst.hole("kopfhoehe"))
 	if vr:
 		var kopf := kamera.transform
 		var vorn := -kopf.basis.z
@@ -247,7 +253,7 @@ func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
 		_wurzel.position = ort - _wurzel.basis * Vector3(kopf.origin.x, 0, kopf.origin.z)
 		_wurzel.position.y = _anheben()
 	else:
-		_hoehe = 1.24 if sitzend else 1.68
+		_hoehe = auge - float(Einst.hole("kopfhoehe")) if _sitz > 0.0 else 1.24 if sitzend else 1.68
 		_wurzel.position = ort
 		_blick = Vector2(blick, 0.02 if sitzend else -0.06)
 		_flach_kamera()
@@ -256,6 +262,8 @@ func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
 ## Wer im Sitzen spielt, geht trotzdem auf Augenhöhe durchs Büro
 func _anheben() -> float:
 	var h := kamera.transform.origin.y
+	if _sitz > 0.0 and not _unterwegs:            # auf einem Stuhl: Augen so hoch wie dort, egal ob man wirklich sitzt oder steht
+		return _sitz - _sitz_kopf.x + float(Einst.hole("kopfhoehe")) - _sitz_kopf.y + boden
 	return float(Einst.hole("kopfhoehe")) + _stehhoehe(h) + boden
 
 
@@ -338,13 +346,17 @@ func _stick(i: int, dt: float) -> void:
 		var vor := -kamera.global_basis.z
 		if s.length() < 0.35:
 			_zielt = -1
+			var platz := _teleport.sitz
 			var z: Variant = _teleport.beenden()
 			h.gedreht = true
-			if z != null:
+			if platz >= 0:
+				c.trigger_haptic_pulse("haptic", 0, 0.5, 0.03, 0)
+				sitze.setzen(platz)
+			elif z != null:
 				c.trigger_haptic_pulse("haptic", 0, 0.5, 0.03, 0)
 				springen(z, _teleport.gier)
 		else:
-			_teleport.zielen(c.global_position, -c.global_basis.z, atan2(-vor.x, -vor.z) + (_zielwinkel if absf(_zielwinkel) > 0.35 else 0.0))
+			_teleport.zielen(c.global_position, -c.global_basis.z, atan2(-vor.x, -vor.z) + (_zielwinkel if absf(_zielwinkel) > 0.35 else 0.0), sitze)
 		return
 	if stick_belegt[i] or h.schirm != null and h.abstand < 4.0:
 		return                      # hier rollt der Stick den Inhalt
@@ -395,13 +407,71 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 	if fest != h.greift:
 		h.greift = fest
 		greifen.emit(h, fest)
-	if _zielt >= 0 and _haende[_zielt] == h or h.has("ruht"):          # zielt für den Teleport oder liegt auf der Maus
+	if not da or _zielt >= 0 and _haende[_zielt] == h or h.has("ruht"):          # schläft, zielt für den Teleport oder liegt auf der Maus
 		strahl.visible = false
+		_zeiger_weg(h)
 		return
 	if da:
-		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) or griffe_belegt and h.schirm != null and h.schirm.nimmt_tasten else ziel.get_float("trigger"), ziel.get_vector2("primary").y, dt)
+		# Hat ein Programm die Sticks, rollt der Stick dort nicht noch zusätzlich das Mausrad
+		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) else ziel.get_float("trigger"), 0.0 if stick_belegt[_haende.find(h)] else ziel.get_vector2("primary").y, dt)
 		if h.get("nah", false):              # Finger tippt gleich: kein Strahl im Weg
 			strahl.visible = false
+
+
+## Diese Hand zeigt nicht mehr: alles loslassen, was sie noch hält, und die Führung abgeben
+func _zeiger_weg(h: Dictionary) -> void:
+	if is_instance_valid(h.schirm) and (h.gedrueckt or h.beruehrt):
+		h.schirm.druecken(false)
+	h.gedrueckt = false
+	h.beruehrt = false
+	_verlassen(h)
+	h.schirm = null
+	h.abstand = INF
+	h.halt = null
+	h.spur.clear()
+	(h.ziel as Node).set_meta("schirm", null)
+
+
+## Diese Hand verlässt ihren Bildschirm; zeigt keine andere mehr darauf, wird dort nichts mehr hervorgehoben
+func _verlassen(h: Dictionary) -> void:
+	var s: Variant = h.schirm
+	if is_instance_valid(s) and not _haende.any(func(a: Dictionary) -> bool: return a != h and is_instance_valid(a.schirm) and a.schirm == s):
+		(s as Schirm).verlassen()
+
+
+## Zeigen beide Hände auf denselben Schirm, führt nur eine den Zeiger. Sonst springt er hin und her und Klicks landen daneben.
+## Es führt, wer drückt; sonst die Hand, die sich bewegt. Eine ruhende Hand auf dem Schoß hält den Zeiger also nicht fest.
+func _fuehrung(h: Dictionary, s: Schirm, richtung: Vector3, druck: bool, dt: float) -> bool:
+	var alt: Vector3 = h.get("richtung", richtung)
+	h["richtung"] = richtung
+	h["tempo"] = lerpf(h.get("tempo", 0.0), alt.angle_to(richtung) / maxf(dt, 0.001), clampf(dt * 8.0, 0.0, 1.0))
+	var ziel: Node = h.ziel
+	ziel.set_meta("schirm", s)
+	var chef: Dictionary = {}
+	for a in _haende:
+		if is_instance_valid(_fuehrt.get(s)) and a.ziel == _fuehrt[s] and a.schirm == s:
+			chef = a
+	if chef.is_empty() or druck and not h.gedrueckt or chef != h and not chef.gedrueckt and h.tempo > 0.12 and h.tempo > chef.get("tempo", 0.0) * 2.5:
+		_fuehrt[s] = ziel
+	return _fuehrt[s] == ziel
+
+
+func zeigt_auf(s: Schirm) -> bool:
+	return _haende.any(func(h: Dictionary) -> bool: return is_instance_valid(h.schirm) and h.schirm == s)
+
+
+## Der Bildschirm, auf den diese Hand zeigt, oder null
+func schirm_von(tracker: String) -> Schirm:
+	for h in _haende:
+		if String(h.ziel.tracker) == tracker:
+			return h.schirm if is_instance_valid(h.schirm) else null
+	return null
+
+
+## Kurzes Brummen in beiden Händen: die Controller gehören wieder dem Spieler
+func zeichen_geben() -> void:
+	for h in _haende:
+		(h.ziel as XRController3D).trigger_haptic_pulse("haptic", 0, 0.6, 0.06, 0)
 
 
 ## Wertet einen Zeigestrahl aus: Berührung, Abzug und Rollen
@@ -446,6 +516,8 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 	if h.schirm and h.gedrueckt and h.schirm != schirm:
 		h.schirm.druecken(false)
 		h.gedrueckt = false
+	if h.schirm and h.schirm != schirm:
+		_verlassen(h)
 	h.schirm = schirm
 	h.abstand = bester.abstand if schirm else INF
 	var lang := 0.6
@@ -453,13 +525,11 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 		lang = bester.abstand
 		punkt.visible = true
 		punkt.global_position = bester.punkt
+		if Steuerung.jetzt.haelt_abzug(schirm):      # im Gamepad-Modus gehört der Abzug dem Spiel, nur über der Leiste nicht
+			abzug = 0.0
 		var druck := abzug > (0.35 if h.gedrueckt else 0.55)
 		var pixel := _ruhig(h, schirm, bester.pixel, abzug, druck)
-		# Zeigen beide Hände auf denselben Schirm, führt nur eine den Zeiger. Sonst springt er hin und her und Klicks landen daneben.
-		if druck and not h.gedrueckt or not is_instance_valid(_fuehrt.get(schirm)) or (_fuehrt[schirm] as XRController3D).get_meta("schirm", null) != schirm:
-			_fuehrt[schirm] = ziel
-		ziel.set_meta("schirm", schirm)
-		var fuehrend: bool = _fuehrt[schirm] == ziel or schirm.mehrere_zeiger
+		var fuehrend := _fuehrung(h, schirm, richtung, druck, dt) or schirm.mehrere_zeiger
 		if fuehrend and (druck or not _anderer_drueckt(h) or schirm.mehrere_zeiger):
 			schirm.zeigen(pixel)
 		if druck != h.gedrueckt:

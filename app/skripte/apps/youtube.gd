@@ -1,5 +1,6 @@
 extends AppBasis
 ## YouTube in der Fernsehfassung über das freie Programm VacuumTube (Flathub, ARM64). Gesteuert wird mit der Fernbedienung.
+## Das Video richtet sich nach der Fenstergröße: 720p entziffert die Brille mit weniger als der halben Arbeit von 1080p.
 
 const ID := "rocks.shy.VacuumTube"
 
@@ -20,7 +21,7 @@ func bauen() -> void:
 	i.add_child(_text)
 	_knoepfe = UI.zeile(18)
 	i.add_child(_knoepfe)
-	var h := UI.text("Steuerung: Stick wählt aus, A öffnet, B geht zurück, X hält an. Beide Greiftasten kurz halten gibt dir die Controller zurück.", 26, 430, UI.LEISE)
+	var h := UI.text("Steuerung: Stick wählt aus, A öffnet, B geht zurück, X hält an. Der Laser ist die Maus. B eine Sekunde halten gibt dir die Controller zurück.", 26, 430, UI.LEISE)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	i.add_child(h)
 
@@ -40,6 +41,11 @@ func _malen() -> void:
 		_text.text = "Die Fernsehfassung von YouTube, groß und mit der Fernbedienung bedienbar."
 		_knoepfe.add_child(UI.knopf("Hier starten", func() -> void: _los(false), true, 32))
 		_knoepfe.add_child(UI.knopf("Schwebend starten", func() -> void: _los(true), false, 32))
+		_knoepfe.add_child(UI.text("Bild", 27, 480, UI.LEISE))
+		for a: Array in [["720p, flüssig", 720], ["1080p, schärfer", 1080]]:
+			_knoepfe.add_child(UI.knopf(a[0], func() -> void:
+				Einst.setze("youtube_hoehe", a[1])
+				_malen(), int(Einst.hole("youtube_hoehe")) == a[1], 26))
 	else:
 		_text.text = "Dafür wird VacuumTube gebraucht, ein freies Programm eines unabhängigen Entwicklers. Es zeigt die Fernsehfassung von YouTube und kommt von Flathub."
 		_knoepfe.add_child(UI.knopf("Installieren", _holen, true, 32))
@@ -58,4 +64,7 @@ func _holen() -> void:
 
 
 func _los(schwebend: bool) -> void:
-	os.programm({"id": "youtube", "name": "YouTube TV", "befehl": "flatpak run %s --width 1920 --height 1080" % ID, "symbol": "", "terminal": false, "steuerung": "fern"}, schwebend)
+	var p := {"id": "youtube", "name": "YouTube TV", "symbol": "", "terminal": false, "steuerung": "fern", "hoehe": Einst.hole("youtube_hoehe")}
+	var g := Programme.groesse(p)
+	p["befehl"] = "flatpak run %s --width %d --height %d" % [ID, g.x, g.y]
+	os.programm(p, schwebend)

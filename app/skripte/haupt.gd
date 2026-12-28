@@ -20,6 +20,7 @@ var poster: PosterWand
 var wald: Wald
 var durchsicht: Durchsicht
 var fahrstuhl: Fahrstuhl
+var sitze: Sitze
 var lebendig: Lebendig
 var scharf: Scharf
 var pflanzen: Pflanzen
@@ -54,6 +55,9 @@ func _ready() -> void:
 	spieler.menue_tafel.haupt = self
 	steuerung = Steuerung.new(spieler)
 	add_child(steuerung)
+	steuerung.geaendert.connect(_steuerung_sagen)
+	Fenster.blick = func(q: Fensterspiegel) -> bool: return not spieler.vr or spieler.schirme.any(func(s: Schirm) -> bool:
+		return is_instance_valid(s) and s.is_visible_in_tree() and q.gehoert_zu(s) and s.blickwinkel(spieler.kamera) < 52.0)
 	tastatur = SchwebeTastatur.new(spieler)
 	tastatur.ziel = func() -> Schirm: return spieler.aktiv if is_instance_valid(spieler.aktiv) and spieler.aktiv.nimmt_tasten else monitor
 	add_child(tastatur)
@@ -81,6 +85,9 @@ func _ready() -> void:
 	lebendig = Lebendig.new()
 	add_child(lebendig)
 	_lebendig()
+	sitze = Sitze.new(self)
+	add_child(sitze)
+	spieler.sitze = sitze
 	poster = PosterWand.new(self)
 	add_child(poster)
 	helfer = Helfer.new(self)
@@ -161,6 +168,13 @@ func _lebendig() -> void:
 	welt.sicht_geaendert.connect(func(_s: Dictionary) -> void: lebendig.sicht())
 	welt.licht_geaendert.connect(lebendig.licht_neu)
 	lebendig.sicht()
+
+
+## Schwebende Fenster haben keine Mitteilungen: Was die Controller jetzt tun, steht kurz davor in der Luft
+func _steuerung_sagen() -> void:
+	var s := steuerung.quelle.get_parent() as SchwebeSchirm if is_instance_valid(steuerung.quelle) else null
+	if s and steuerung.meldung and s.is_inside_tree():
+		Hinweis.zeigen(steuerung.meldung.replace(". ", ".\n"), s.global_position + s.global_basis.z * 0.12, 0.00075 * clampf(s.breite, 0.6, 3.0), 5.0)
 
 
 ## Zeigt ein Linux-Fenster frei im Raum
@@ -363,7 +377,7 @@ func koppeln(s: Schirm, o: ChefOS) -> void:
 	s.rate = o.bildrate
 	o.set_meta("leistung", leistung)
 	o.fenster.neues_bild.connect(func() -> void:
-		if o.offen and o.offen.info.id in ["steamlink", "fenster"]:
+		if o.fenster.zu_sehen():
 			s.zeichnen())
 	o.hinsetzen.connect(func(wo: String) -> void: spieler.setzen(wo))
 	o.tastatur_gewuenscht.connect(func(an: bool) -> void:

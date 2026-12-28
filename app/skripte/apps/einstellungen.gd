@@ -78,6 +78,9 @@ func zeigen(b: String) -> void:
 	_waehler.clear()
 	_rolle.scroll_vertical = 0
 	call("_" + b)
+	for c in _inhalt.get_children():          # lange Hinweise umbrechen: sonst schieben sie die ganze Seite rechts aus dem Bild
+		if c is Label:
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_abgleichen("")
 
 
@@ -413,7 +416,7 @@ func _bewegung() -> void:
 		["Lauftempo", _regler("tempo", 0.8, 4)],
 		["Sichtfeld beim Laufen verengen", _an_aus("blende")],
 	])
-	_gruppe("Platz nehmen", [["", UI.knopf("Chef-PC", func() -> void: os.hinsetzen.emit("chef")), UI.knopf("Studio-Tisch", func() -> void: os.hinsetzen.emit("studio"))]])
+	_gruppe("Platz nehmen", [["Punkte über Stühlen und Sofas", _an_aus("sitzpunkte")], ["", UI.knopf("Chef-PC", func() -> void: os.hinsetzen.emit("chef")), UI.knopf("Studio-Tisch", func() -> void: os.hinsetzen.emit("studio"))]])
 
 
 func _controller() -> void:
@@ -466,10 +469,14 @@ func _leistung() -> void:
 
 func _programme() -> void:
 	_gruppe("Fenster und Stream", [
-		["Bilder pro Sekunde", _wahl(["30", "60", "90"], "bildrate", [30, 60, 90])],
-		["Zeiger und Tasten weitergeben", _an_aus("eingaben")],
+		["Bilder pro Sekunde, höchstens", _wahl(["30", "60"], "bildrate", [30, 60])],
+		["Laser, Tasten und Controller an Programme weitergeben", _an_aus("eingaben")],
 	])
-	_gruppe("Linux-Programme", [["Eigene Umgebung je Programm", _an_aus("programme_eigen")]])
+	_gruppe("Linux-Programme", [
+		["Bildgröße neuer Programme", _wahl(["720p", "900p", "1080p"], "programm_hoehe", [720, 900, 1080])],
+		["Eigene Umgebung je Programm", _an_aus("programme_eigen")],
+	])
+	_inhalt.add_child(UI.text("Kleiner läuft flüssiger, größer ist schärfer. Bewegt sich viel, überträgt Frame Office von selbst kleinere Bilder und holt das scharfe nach, sobald es stillsteht.", 24, 430, UI.LEISE))
 	_inhalt.add_child(UI.text("Hängt ein Programm unsichtbar im Hintergrund, beendest du es im Taskmanager.", 24, 430, UI.LEISE))
 	_gruppe("", [["", UI.knopf("Programme verwalten", func() -> void: os.oeffnen("programme")), UI.knopf("Taskmanager", func() -> void: os.oeffnen("aufgaben"))]])
 

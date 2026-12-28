@@ -25,6 +25,7 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 | Rollen | Stick, während du auf den Monitor zeigst | Mausrad |
 | Laufen | linker Stick | W A S D |
 | Teleport | rechten Stick nach vorn halten, zielen, loslassen; Stick drehen bestimmt die Blickrichtung | Reisemenü |
+| Hinsetzen | Laser auf einen Stuhl oder ein Sofa richten: Der Punkt erscheint, Abzug setzt dich hin. Oder den Teleport darauf zielen | Punkt anklicken |
 | Drehen, ein Schritt zurück | rechter Stick zur Seite, nach hinten | rechte Maustaste halten |
 | Handmenü | A oder X | F2 |
 | Dinge nehmen, werfen, heranholen | Greiftaste, Abzug benutzt das Gehaltene | Maus auf dem Ding, gedrückt halten |
@@ -77,7 +78,9 @@ Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, bei
 **Claude** chattet über deinen API-Key von Anthropic oder öffnet claude.ai. Mit „Zugriff auf die Brille“ bedient Claude auch das Chef-OS und das Linux der Brille.
 Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach „Erlauben“. API-Keys liegen nur auf der Brille in `~/.config/frame-office/schluessel.cfg`.
 
-**Controller im Programm:** An jedem Fenster schaltet „Controller“ um. *Fernbedienung* macht aus Stick und Tasten Pfeiltasten, Enter und Zurück, ideal für YouTube TV. *Gamepad* meldet einen virtuellen Controller an, den Spiele erkennen. Die Wahl wird je Programm gemerkt.
+**Controller im Programm:** In der Leiste jedes Fensters wählst du, was die Controller dort tun. *Laser*: Der Strahl ist die Maus, der Abzug klickt, der Stick rollt. *Fernbedienung* macht aus Stick und Tasten Pfeiltasten, Enter und Zurück, ideal für YouTube TV; der Laser bleibt die Maus. *Gamepad* meldet einen virtuellen Controller an, den Spiele erkennen; der Laser bedient dann nur noch die Leiste, sie kommt am oberen Bildrand. Die Wahl wird je Programm gemerkt. Schaust du woanders hin, gehören die Controller wieder dir. Zurückholen geht immer: Menütaste eine Sekunde halten (bei der Fernbedienung auch B) oder beide Greiftasten.
+
+**Bildrate der Programme:** Das Fenster, auf das du schaust, läuft mit bis zu 60 Bildern je Sekunde, die anderen langsamer. Dauert das Abholen der Bilder zu lange, werden sie bei Bewegung kleiner übertragen und im Stillstand scharf nachgereicht. Die Leiste zeigt Bilder je Sekunde, Abholzeit und Bildgröße. YouTube TV startet in 720p, 1080p ist in seiner App wählbar.
 
 **Schärfe:** Die nächsten Bildschirme zeigt SteamVR direkt auf den Linsen an, ohne Umweg über das gerenderte Bild. Bleibt einer schwarz, unter Einstellungen → Bildschirme ausschalten.
 

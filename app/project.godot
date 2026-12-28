@@ -53,6 +53,8 @@ common/physics_interpolation=true
 
 [rendering]
 
+rendering_device/staging_buffer/block_size_kb=4096
+rendering_device/staging_buffer/texture_upload_region_size_px=1024
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_s3tc_bptc=true

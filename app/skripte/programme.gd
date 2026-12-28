@@ -3,7 +3,8 @@ extends Node
 
 signal schweben_gewuenscht(fenster: Dictionary, programm: Dictionary)
 
-const GROESSE := Vector2i(1920, 1080)
+## Größe der unsichtbaren Bildschirme, in denen die Programme laufen
+const GROESSEN := {1080: Vector2i(1920, 1080), 900: Vector2i(1600, 900), 720: Vector2i(1280, 720)}
 
 var _liste: Array[Dictionary] = []
 var _bilder := {}
@@ -225,6 +226,11 @@ func _laeuft_schon(e: Dictionary) -> Dictionary:
 	return {}
 
 
+## Bildgröße eines Programms: seine eigene oder die aus den Einstellungen
+func groesse(e: Dictionary) -> Vector2i:
+	return GROESSEN.get(int(e.get("hoehe", Einst.hole("programm_hoehe"))), GROESSEN[1080])
+
+
 func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 	var vorher := {}
 	for f in await Fenster.liste(true):
@@ -236,8 +242,9 @@ func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 	var log := _q(protokoll())
 	var kern := "cd \"$HOME\"; " + UMGEBUNG + "export FRAME_OFFICE_PROGRAMM=%s; " % _q(String(e.name).replace("\n", " "))
 	if eigen:
+		var g := groesse(e)
 		# Manche Starter geben sofort zurück, ihr Fenster kommt später: die Umgebung bleibt dann noch offen
-		kern += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- sh -c %s" % [GROESSE.x, GROESSE.y, GROESSE.x, GROESSE.y,
+		kern += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- sh -c %s" % [g.x, g.y, g.x, g.y,
 			_q("a=$(date +%%s); %s; [ $(($(date +%%s)-a)) -lt 8 ] && sleep 3600" % befehl)]
 	else:
 		kern += befehl
@@ -314,7 +321,7 @@ func web_app(e: Dictionary) -> Dictionary:
 				var o := heim.path_join(".var/app/%s/data" % id.trim_suffix(".desktop")) if "flatpak" in p.befehl else heim.path_join(".local/share")
 				var name_ := RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true)
 				var b := e.duplicate()
-				b["befehl"] = "%s --app=%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check" % [p.befehl, _q(e.web), _q(o.path_join("frame-office/" + name_)), GROESSE.x, GROESSE.y]
+				b["befehl"] = "%s --app=%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check" % [p.befehl, _q(e.web), _q(o.path_join("frame-office/" + name_)), groesse(e).x, groesse(e).y]
 				return b
 	return {}
 
@@ -350,7 +357,7 @@ func auf_startseite() -> Array:
 
 ## Der Linux-Desktop als Programm
 func desktop() -> Dictionary:
-	return {"id": "desktop", "name": "Desktop", "befehl": "bash %s %d %d" % [_q(skript("desktop-start.sh")), GROESSE.x, GROESSE.y], "symbol": "", "terminal": false, "frist": 60}
+	return {"id": "desktop", "name": "Desktop", "befehl": "bash %s %d %d" % [_q(skript("desktop-start.sh")), groesse({}).x, groesse({}).y], "symbol": "", "terminal": false, "frist": 60}
 
 
 ## Mitgeliefertes Skript, neben dem Programm oder beim Entwickeln im Quellordner

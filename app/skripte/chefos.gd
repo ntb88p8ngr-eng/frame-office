@@ -93,6 +93,7 @@ func _ready() -> void:
 	_rueck.color = UI.GRUND.darkened(0.3)
 	_rueck.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_rueck.visible = false
+	_rueck.visibility_changed.connect(func() -> void: h.visible = not _rueck.visible)      # verdeckt: nicht bei jedem Videobild mitrechnen
 	add_child(_rueck)
 	_ebene = Control.new()
 	_ebene.set_anchors_preset(PRESET_FULL_RECT)

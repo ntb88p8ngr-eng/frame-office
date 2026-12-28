@@ -199,6 +199,7 @@ func _greifen_werfen(r: Dictionary, li: Dictionary) -> void:
 	_hin(r, Vector3(-0.3, 1.2, 0.2))
 	d.linear_velocity = Vector3.ZERO
 	d.global_position = Vector3(-0.3, 0.8, 1.5)
+	d.gravity_scale = 0.0                      # auf einem langsamen Rechner fiele es sonst weg, bevor die Hand zielt
 	await _takt(2)
 	var hin := (d.global_transform * (d.info.g as Vector3)) - Vector3(-0.3, 1.2, 0.2)
 	if Kollision.strahl(h.get_world_3d(), Vector3(-0.3, 1.2, 0.2), d.global_position + Vector3(0, 0.05, 0)).is_empty():
@@ -207,8 +208,10 @@ func _greifen_werfen(r: Dictionary, li: Dictionary) -> void:
 		await _bild()
 		h.spieler.greifen.emit(r, true)
 		p._soll("Aus der Ferne in die Hand", await _warte_auf(func() -> bool: return d.haende.size() == 1, 200), d.global_position)
+		d.gravity_scale = 1.0
 		await _los(r)
 		await _takt(10)
+	d.gravity_scale = 1.0
 	d.zurueck()
 	await _takt(3)
 	p._soll("Zurück am Platz", d.global_position.distance_to(d.heim.origin) < 0.01 and not d.woanders(), d.global_position)

@@ -8,9 +8,9 @@ const STANDARD := {
 	"akzent": Color(1.0, 0.33, 0.07), "akzent_kraft": 1.0, "warm_kraft": 1.0, "farbwechsel": false,
 	"monitor_groesse": 1.0, "monitor_abstand": 0.0, "wand_an": true, "boden_spiegel": false, "kopfhoehe": 0.0, "moonlight_pc": "", "moonlight_start": false, "helligkeit": 1.0,
 	"drehschritt": 30.0, "tempo": 2.0, "lautstaerke": 0.8, "hintergrund": 0, "wetter_ort": {}, "auto_update": true,
-	"eingaben": true, "bildrate": 60, "zeichnung": 0, "rekord_schlange": 0,
+	"eingaben": true, "bildrate": 60, "programm_hoehe": 1080, "youtube_hoehe": 720, "steuerung_neu": false, "zeichnung": 0, "rekord_schlange": 0,
 	"studio_anzahl": 3, "studio_zoll": 34.0, "studio_apps": ["", "", "", "", "", ""],
-	"programme": [], "programme_eigen": true, "stick_links": "laufen", "stick_rechts": "teleport", "blende": true, "stehhoehe": true,
+	"programme": [], "programme_eigen": true, "stick_links": "laufen", "stick_rechts": "teleport", "sitzpunkte": true, "blende": true, "stehhoehe": true,
 	"claude_modell": "", "claude_zugriff": true,
 	"tastatur_layout": "de", "tastatur_licht": true, "maus_tempo": 1.0, "hand_haut": "hell", "hand_neigung": 12, "tastatur_art": "schwebend", "eigene_orte": [], "startpunkt": "chef", "letzter_ort": {}, "steuerung_je_programm": {}, "bilder": [],
 	"effekte": 0.8, "umgebung": 0.5, "schritte": true, "flipper_ton": 0.9, "flipper_liste": [], "rekord_boxsack": 0, "rekord_papier": 0.0,
@@ -40,6 +40,10 @@ func _ready() -> void:
 	if not hole("ebenen_erprobt"):              # auf der Steam Frame zittern die Ebenen: einmal ausschalten, wer mag, schaltet sie wieder ein
 		_cfg.set_value("allgemein", "schirm_ebenen", false)
 		_cfg.set_value("allgemein", "ebenen_erprobt", true)
+	if not hole("steuerung_neu"):               # Wer beim Umschalten hängen blieb, hat „Eingaben: aus“ oder ein Gamepad gemerkt: einmal zurücksetzen
+		_cfg.set_value("allgemein", "eingaben", true)
+		_cfg.set_value("allgemein", "steuerung_je_programm", {})
+		_cfg.set_value("allgemein", "steuerung_neu", true)
 	anwenden_ton()
 
 

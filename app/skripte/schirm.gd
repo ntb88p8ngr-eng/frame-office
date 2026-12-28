@@ -128,6 +128,18 @@ func _im_blick() -> bool:
 	return false
 
 
+## Grad zwischen Blickrichtung und der nächsten Stelle der Bildfläche; 0, wenn man draufschaut
+func blickwinkel(k: Camera3D) -> float:
+	var t := _quad.global_transform
+	var o := t.affine_inverse() * k.global_position
+	var d := (t.basis.inverse() * -k.global_basis.z).normalized()
+	var p := Vector3.ZERO
+	if o.z > 0.0 and d.z < -0.01:
+		p = o - d * (o.z / d.z)
+		p = Vector3(clampf(p.x, -mass.x / 2, mass.x / 2), clampf(p.y, -mass.y / 2, mass.y / 2), 0)
+	return rad_to_deg((-k.global_basis.z).angle_to(t * p - k.global_position))
+
+
 func _notification(was: int) -> void:
 	if was == NOTIFICATION_TRANSFORM_CHANGED or was == NOTIFICATION_VISIBILITY_CHANGED:
 		_spiegeln()
@@ -181,6 +193,11 @@ func spanne() -> float:
 
 
 func zeigen(pixel: Vector2) -> void:
+	# Ohne diese Meldung verwirft Godot jede Zeigerbewegung, die nicht zu einem Klick gehört: Nichts leuchtet auf, und
+	# in Linux-Programmen steht die Maus still.
+	if not ansicht.get_meta("drin", false):
+		ansicht.set_meta("drin", true)
+		ansicht.notification(NOTIFICATION_VP_MOUSE_ENTER)
 	if pixel.distance_squared_to(_letzte) > 2.0:
 		_wecken()
 	var e := InputEventMouseMotion.new()
@@ -190,6 +207,14 @@ func zeigen(pixel: Vector2) -> void:
 	e.button_mask = MOUSE_BUTTON_MASK_LEFT if _gedrueckt else 0 as MouseButtonMask
 	_letzte = pixel
 	ansicht.push_input(e, true)
+
+
+## Kein Strahl liegt mehr auf dem Bildschirm: nichts bleibt hervorgehoben
+func verlassen() -> void:
+	if ansicht.get_meta("drin", false) and not _gedrueckt:
+		_wecken()
+		ansicht.set_meta("drin", false)
+		ansicht.notification(NOTIFICATION_VP_MOUSE_EXIT)
 
 
 func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:

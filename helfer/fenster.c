@@ -6,7 +6,8 @@
  *       je Bildschirm eine Zeile für die Fehlersuche
  *   fenster spiegeln DISPLAY ID PFAD FPS
  *       schreibt Bilder nach PFAD.0 .. PFAD.2 (BGRX) und Angaben nach PFAD.kopf
- *       liest Eingaben von stdin:  m x y | d taste | u taste | k keysym 0/1 | r bilder_pro_s
+ *       liest Eingaben von stdin:  m x y | d taste | u taste | k keysym 0/1 | r bilder_pro_s | s feinste_stufe
+ *       meldet jede Sekunde "fps BILDER MILLISEKUNDEN PROZENT": Bilder je Sekunde, Dauer eines Abgriffs, Verkleinerung
  *       endet, sobald stdin geschlossen wird oder das Fenster verschwindet
  *
  * Die X11-Bibliotheken werden erst beim Start geladen, dadurch braucht der
@@ -18,6 +19,7 @@
 #include <X11/extensions/XShm.h>
 #include <X11/extensions/Xcomposite.h>
 #include <X11/extensions/Xdamage.h>
+#include <X11/extensions/Xrender.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -41,11 +43,13 @@
 	FN(XFetchName) FN(XGetClassHint) FN(XSetErrorHandler) FN(XSync) FN(XFlush) FN(XPending) FN(XNextEvent) \
 	FN(XSelectInput) FN(XFreePixmap) FN(XInternAtom) FN(XGetWindowProperty) FN(XTranslateCoordinates) \
 	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow) FN(XDisplayKeycodes) FN(XGetKeyboardMapping) \
-	FN(XChangeKeyboardMapping) FN(XQueryKeymap)
+	FN(XChangeKeyboardMapping) FN(XQueryKeymap) FN(XCreatePixmap)
 X11_LISTE
 FN(XShmQueryExtension) FN(XShmCreateImage) FN(XShmAttach) FN(XShmDetach) FN(XShmGetImage)
 FN(XCompositeQueryExtension) FN(XCompositeNameWindowPixmap) FN(XCompositeRedirectWindow)
 FN(XDamageQueryExtension) FN(XDamageCreate) FN(XDamageSubtract)
+FN(XRenderQueryExtension) FN(XRenderFindVisualFormat) FN(XRenderFindStandardFormat) FN(XRenderCreatePicture) FN(XRenderFreePicture)
+FN(XRenderSetPictureFilter) FN(XRenderSetPictureTransform) FN(XRenderComposite)
 static int (*p_motion)(Display *, int, int, int, unsigned long);
 static int (*p_button)(Display *, unsigned, Bool, unsigned long);
 static int (*p_key)(Display *, unsigned, Bool, unsigned long);
@@ -62,7 +66,7 @@ static void *lib(const char *n)
 static int laden(void)
 {
 	void *x = lib("libX11.so.6"), *e = lib("libXext.so.6"), *c = lib("libXcomposite.so.1");
-	void *d = lib("libXdamage.so.1"), *t = lib("libXtst.so.6");
+	void *d = lib("libXdamage.so.1"), *t = lib("libXtst.so.6"), *r = lib("libXrender.so.1");
 	if (!x) return 0;
 	HOL(x, XOpenDisplay); HOL(x, XCloseDisplay); HOL(x, XDefaultRootWindow); HOL(x, XQueryTree); HOL(x, XFree);
 	HOL(x, XGetWindowAttributes); HOL(x, XFetchName); HOL(x, XGetClassHint); HOL(x, XSetErrorHandler); HOL(x, XSync);
@@ -71,7 +75,10 @@ static int laden(void)
 	HOL(x, XDisplayKeycodes); HOL(x, XGetKeyboardMapping); HOL(x, XChangeKeyboardMapping); HOL(x, XQueryKeymap);
 	HOL(e, XShmQueryExtension); HOL(e, XShmCreateImage); HOL(e, XShmAttach); HOL(e, XShmDetach); HOL(e, XShmGetImage);
 	HOL(c, XCompositeQueryExtension); HOL(c, XCompositeNameWindowPixmap); HOL(c, XCompositeRedirectWindow);
+	HOL(x, XCreatePixmap);
 	HOL(d, XDamageQueryExtension); HOL(d, XDamageCreate); HOL(d, XDamageSubtract);
+	HOL(r, XRenderQueryExtension); HOL(r, XRenderFindVisualFormat); HOL(r, XRenderFindStandardFormat); HOL(r, XRenderCreatePicture);
+	HOL(r, XRenderFreePicture); HOL(r, XRenderSetPictureFilter); HOL(r, XRenderSetPictureTransform); HOL(r, XRenderComposite);
 	if (t) {
 		*(void **)&p_motion = dlsym(t, "XTestFakeMotionEvent");
 		*(void **)&p_button = dlsym(t, "XTestFakeButtonEvent");
@@ -201,7 +208,8 @@ static double jetzt(void)
 	return t.tv_sec + t.tv_nsec * 1e-9;
 }
 
-struct kopf { uint32_t magie, nummer, platz, breite, hoehe, summe; };
+/* breite, hoehe: Maß des Bildes; voll_b, voll_h: Maß des Fensters. Das Bild ist kleiner, solange sich viel bewegt. */
+struct kopf { uint32_t magie, nummer, platz, breite, hoehe, voll_b, voll_h, summe; };
 
 static struct { int fd; uint8_t *p; size_t n; } puffer[3];
 static char pfad[400];
@@ -234,6 +242,28 @@ static uint8_t *platz(int i, size_t n)
 }
 
 static double takt;
+
+/* ---- Verkleinern: Ein volles Bild vom Grafikspeicher zu holen kann länger dauern als ein Bildwechsel. Dann rechnet der
+ * X-Server das Fenster vorher kleiner (auf der Grafikeinheit), und es kommen weniger Punkte herüber. Steht das Bild still,
+ * folgt noch eines in voller Größe: Schrift bleibt scharf, Videos bleiben flüssig. */
+static const int STUFE[] = { 1000, 750, 667, 500 };
+#define STUFEN 4
+static int stufe, feinste;                      /* 0 = volle Größe; feinste: feiner darf es bei Bewegung nicht werden */
+
+static int naechste_stufe(int jetzige, double ms, double takt_ms, int *ruhig)
+{
+	double frei = takt_ms * .5;
+	if (ms > frei && jetzige < STUFEN - 1) { *ruhig = 0; return jetzige + 1; }
+	if (jetzige > feinste) {
+		double v = (double)STUFE[jetzige - 1] / STUFE[jetzige];
+		if (ms * v * v < frei * .6) {
+			if (++*ruhig >= 6) { *ruhig = 0; return jetzige - 1; }
+			return jetzige;
+		}
+	}
+	*ruhig = 0;
+	return jetzige;
+}
 
 /* ---- Tasten: ein Zeichen kommt als Keysym. Liegt es auf der Umschalt- oder AltGr-Ebene, wird die passende Taste kurz
  * mitgedrückt; fehlt es in der Belegung ganz, bekommt es eine freie Taste. So kommen @, € und ß auch bei US-Belegung an. */
@@ -333,10 +363,63 @@ static void eingabe(Display *d, Window w, char *z)
 		taste(d, k, b != 0);
 	} else if (sscanf(z, "r %d", &a) == 1) {
 		if (a >= 1 && a <= 120) takt = 1.0 / a;
+	} else if (sscanf(z, "s %d", &a) == 1) {
+		feinste = a < 0 ? 0 : a >= STUFEN ? STUFEN - 1 : a;
+		if (stufe < feinste) stufe = feinste;
 	} else if (z[0] == 'v') {
 		p_XRaiseWindow(d, w);
 	}
 	p_XFlush(d);
+}
+
+/* Bild einer Fläche holen, wenn möglich über gemeinsamen Speicher; der bleibt bis zum nächsten Größenwechsel bestehen */
+struct flaeche { XShmSegmentInfo si; XImage *bild; int b, h, shm; };
+
+static void frei_geben(Display *d, struct flaeche *f)
+{
+	if (f->bild && f->shm) {
+		p_XShmDetach(d, &f->si);
+		shmdt(f->si.shmaddr);
+		f->bild->data = NULL;
+		XDestroyImage(f->bild);
+	}
+	f->bild = NULL;
+	f->shm = 0;
+}
+
+static XImage *holen(Display *d, struct flaeche *f, Drawable q, Visual *v, int tiefe, int b, int h, int *shm)
+{
+	if (*shm && (f->b != b || f->h != h || !f->bild)) {
+		frei_geben(d, f);
+		f->b = b;
+		f->h = h;
+		f->bild = p_XShmCreateImage(d, v, (unsigned)tiefe, ZPixmap, NULL, &f->si, (unsigned)b, (unsigned)h);
+		f->si.shmid = f->bild ? shmget(IPC_PRIVATE, (size_t)f->bild->bytes_per_line * (size_t)h, IPC_CREAT | 0600) : -1;
+		if (f->si.shmid >= 0) {
+			f->si.shmaddr = f->bild->data = shmat(f->si.shmid, 0, 0);
+			f->si.readOnly = False;
+			f->shm = 1;
+			fehler = 0;
+			p_XShmAttach(d, &f->si);
+			p_XSync(d, False);
+			shmctl(f->si.shmid, IPC_RMID, 0);
+			if (fehler) {
+				shmdt(f->si.shmaddr);
+				f->bild->data = NULL;
+				XDestroyImage(f->bild);
+				f->bild = NULL;
+				f->shm = *shm = 0;
+				fehler = 0;
+			}
+		} else {
+			*shm = 0;
+		}
+	}
+	XImage *e = f->bild;
+	if (f->shm) p_XShmGetImage(d, q, e, 0, 0, AllPlanes);
+	else e = p_XGetImage(d, q, 0, 0, (unsigned)b, (unsigned)h, AllPlanes, ZPixmap);
+	p_XSync(d, False);
+	return e;
 }
 
 static int spiegeln(const char *dn, Window w, double fps)
@@ -367,13 +450,15 @@ static int spiegeln(const char *dn, Window w, double fps)
 	p_XSync(d, False);
 	fehler = 0;
 
-	XShmSegmentInfo si = {0};
-	XImage *bild = NULL;
-	Pixmap pix = 0;
-	int bb = 0, hh = 0, neu = 1, schmutz = 1, bilder = 0;
+	struct flaeche voll = {0}, klein = {0};
+	int xr0, xr1, render = p_XRenderComposite && p_XRenderQueryExtension && p_XRenderQueryExtension(d, &xr0, &xr1);
+	Pixmap pix = 0, kpix = 0;
+	Picture von = 0, nach = 0;
+	int bb = 0, hh = 0, neu = 1, schmutz = 1, bilder = 0, ruhig = 0, gezeigt = 0, kstufe = 0;
 	uint32_t nummer = 0;
 	takt = 1.0 / fps;
-	double naechst = jetzt(), stat = jetzt(), zwang = 0;
+	double naechst = jetzt(), stat = jetzt(), zwang = 0, dauer = 0, zuletzt = 0;
+	int bewegt = 0, lauf = 0;
 	char zeile[256];
 	size_t zl = 0;
 	fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
@@ -402,57 +487,83 @@ static int spiegeln(const char *dn, Window w, double fps)
 		if (n == 0) return 0;
 
 		double t = jetzt();
-		if (t >= naechst && (schmutz || dmg_ev < 0 || t > zwang)) {
+		if (naechst > t + takt) naechst = t + takt;      /* die Bildrate wurde gerade erhöht */
+		/* Ruhe nach Bewegung: das letzte Bild noch einmal in voller Größe */
+		int nachreichen = !schmutz && gezeigt > 0 && t - zuletzt > .3;
+		if (t >= naechst && (schmutz || dmg_ev < 0 || t > zwang || nachreichen)) {
 			if (neu) {
 				fehler = 0;
 				if (!p_XGetWindowAttributes(d, w, &a) || fehler) { puts("ende Fenster geschlossen"); return 0; }
 				bb = a.width; hh = a.height;
-				if (bild) { if (shm) { p_XShmDetach(d, &si); shmdt(si.shmaddr); } XDestroyImage(bild); bild = NULL; }
+				if (von) { p_XRenderFreePicture(d, von); von = 0; }
 				if (pix) { p_XFreePixmap(d, pix); pix = 0; }
 				if (comp) { pix = p_XCompositeNameWindowPixmap(d, w); p_XSync(d, False); if (fehler) { pix = 0; fehler = 0; } }
-				if (shm) {
-					bild = p_XShmCreateImage(d, a.visual, (unsigned)a.depth, ZPixmap, NULL, &si, (unsigned)bb, (unsigned)hh);
-					si.shmid = bild ? shmget(IPC_PRIVATE, (size_t)bild->bytes_per_line * (size_t)hh, IPC_CREAT | 0600) : -1;
-					if (si.shmid >= 0) {
-						si.shmaddr = bild->data = shmat(si.shmid, 0, 0);
-						si.readOnly = False;
-						p_XShmAttach(d, &si);
-						p_XSync(d, False);
-						shmctl(si.shmid, IPC_RMID, 0);
-						if (fehler) { shmdt(si.shmaddr); bild->data = NULL; XDestroyImage(bild); bild = NULL; shm = 0; fehler = 0; }
-					} else shm = 0;
+				if (render) {
+					XRenderPictFormat *f = p_XRenderFindVisualFormat(d, a.visual);
+					XRenderPictureAttributes pa = { .subwindow_mode = IncludeInferiors };
+					von = f ? p_XRenderCreatePicture(d, pix ? pix : w, f, CPSubwindowMode, &pa) : 0;
+					if (von) p_XRenderSetPictureFilter(d, von, FilterBilinear, NULL, 0);
+					p_XSync(d, False);
+					if (fehler) { von = 0; fehler = 0; }
 				}
+				kstufe = 0;
 				neu = 0;
+			}
+			if (schmutz) lauf = t - zuletzt < .15 ? lauf + 1 : 0;
+			int st = nachreichen || (!schmutz && dmg_ev >= 0) || !von || lauf < 5 || bb * hh < 640 * 360 ? 0 : stufe;   /* ein blinkender Schreibzeiger ist noch keine Bewegung */
+			int zb_ = bb, zh_ = hh;
+			if (st) {
+				zb_ = (bb * STUFE[st] / 1000 + 1) & ~1;
+				zh_ = (hh * STUFE[st] / 1000 + 1) & ~1;
+				if (kstufe != st) {
+					if (nach) p_XRenderFreePicture(d, nach);
+					if (kpix) p_XFreePixmap(d, kpix);
+					kpix = p_XCreatePixmap(d, p_XDefaultRootWindow(d), (unsigned)zb_, (unsigned)zh_, 24);
+					nach = p_XRenderCreatePicture(d, kpix, p_XRenderFindStandardFormat(d, PictStandardRGB24), 0, NULL);
+					XTransform m = {{{XDoubleToFixed((double)bb / zb_), 0, 0}, {0, XDoubleToFixed((double)hh / zh_), 0}, {0, 0, XDoubleToFixed(1)}}};
+					p_XRenderSetPictureTransform(d, von, &m);
+					p_XSync(d, False);
+					kstufe = st;
+				}
 			}
 			if (dmg) p_XDamageSubtract(d, dmg, None, None);
 			fehler = 0;
-			XImage *q = bild;
-			if (shm) p_XShmGetImage(d, pix ? pix : w, bild, 0, 0, AllPlanes);
-			else q = p_XGetImage(d, pix ? pix : w, 0, 0, (unsigned)bb, (unsigned)hh, AllPlanes, ZPixmap);
-			p_XSync(d, False);
+			double g0 = jetzt();
+			XImage *q;
+			struct flaeche *fl = st ? &klein : &voll;
+			if (st) p_XRenderComposite(d, PictOpSrc, von, None, nach, 0, 0, 0, 0, 0, 0, (unsigned)zb_, (unsigned)zh_);
+			q = holen(d, fl, st ? kpix : pix ? pix : w, a.visual, st ? 24 : a.depth, zb_, zh_, &shm);
 			if (!fehler && q && q->bits_per_pixel == 32) {
 				uint32_t pl = (nummer + 1) % 3;
-				size_t zb = (size_t)bb * 4;
-				uint8_t *z = platz((int)pl, zb * (size_t)hh);
+				size_t zb = (size_t)zb_ * 4;
+				uint8_t *z = platz((int)pl, zb * (size_t)zh_);
 				if (z) {
-					for (int y = 0; y < hh; y++) memcpy(z + zb * (size_t)y, q->data + q->bytes_per_line * y, zb);
-					struct kopf k = {0x46454E53, ++nummer, pl, (uint32_t)bb, (uint32_t)hh, 0};
-					k.summe = k.nummer ^ k.platz ^ k.breite ^ k.hoehe;
+					if ((size_t)q->bytes_per_line == zb) memcpy(z, q->data, zb * (size_t)zh_);
+					else for (int y = 0; y < zh_; y++) memcpy(z + zb * (size_t)y, q->data + q->bytes_per_line * y, zb);
+					struct kopf k = {0x46454E54, ++nummer, pl, (uint32_t)zb_, (uint32_t)zh_, (uint32_t)bb, (uint32_t)hh, 0};
+					k.summe = k.nummer ^ k.platz ^ k.breite ^ k.hoehe ^ k.voll_b ^ k.voll_h;
 					if (pwrite(kfd, &k, sizeof k, 0) != sizeof k) return 1;
 					bilder++;
 				}
+				if (schmutz) { bewegt++; dauer += jetzt() - g0; }
 			} else if (fehler) {
 				neu = 1;
 			}
-			if (!shm && q) XDestroyImage(q);
+			if (q && !fl->shm) XDestroyImage(q);
+			if (schmutz) zuletzt = t;
+			gezeigt = st;
 			schmutz = 0;
 			zwang = t + 1.0;
 			naechst = t - naechst > takt * 2 ? t + takt : naechst + takt;
 		}
 		if (t - stat >= 1.0) {
-			printf("fps %.1f\n", bilder / (t - stat));
+			double ms = bewegt ? dauer * 1000 / bewegt : 0;
+			printf("fps %.1f %.1f %d\n", bilder / (t - stat), ms, STUFE[gezeigt] / 10);
 			fflush(stdout);
-			bilder = 0;
+			if (bewegt >= 8) stufe = naechste_stufe(stufe, ms, takt * 1000, &ruhig);
+			if (stufe < feinste) stufe = feinste;
+			bilder = bewegt = 0;
+			dauer = 0;
 			stat = t;
 		}
 		struct pollfd pf[2] = {{0, POLLIN, 0}, {ConnectionNumber(d), POLLIN, 0}};
