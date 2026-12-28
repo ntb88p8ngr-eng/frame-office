@@ -24,7 +24,9 @@ else
 fi
 chmod +x "$ORT/frame-office.sh"
 
-[ -s "$ORT/gesperrt" ] && echo "Hinweis: Version $(cat "$ORT/gesperrt") war hier beim Start abgestürzt. Ich versuche es noch einmal."
+if [ -s "$ORT/gesperrt" ]; then
+	echo "Hinweis: Version $(cat "$ORT/gesperrt") war hier beim Start abgestürzt. Ich versuche es noch einmal."
+fi
 echo "Lade die neueste Version ..."
 ergebnis=$("$ORT/frame-office.sh" --aktualisieren --neu | tail -n 1 || true)
 case "$ergebnis" in

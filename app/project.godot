@@ -11,6 +11,7 @@ boot_splash/show_image=false
 config/icon="res://icons/app.svg"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="frame-office"
+run/flush_stdout_on_print=true
 
 [audio]
 
@@ -22,6 +23,7 @@ driver/enable_input=true
 Einst="*res://skripte/einst.gd"
 Fenster="*res://skripte/fenster.gd"
 Aktuell="*res://skripte/aktuell.gd"
+Waechter="*res://skripte/waechter.gd"
 Ki="*res://skripte/ki.gd"
 Sprache="*res://skripte/sprache.gd"
 Programme="*res://skripte/programme.gd"

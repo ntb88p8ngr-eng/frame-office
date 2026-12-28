@@ -60,13 +60,15 @@ func neu_einstellen() -> void:
 	var w: int = Einst.hole("leistung")
 	if w > 0:
 		stufe = [0, 0, 2, 3][w]
+	if Waechter.sicher:
+		stufe = STUFEN.size() - 1
 	_anwenden()
 
 
 func _anwenden() -> void:
 	var s: Dictionary = STUFEN[stufe]
 	var v := get_viewport()
-	v.msaa_3d = Viewport.MSAA_4X
+	v.msaa_3d = Viewport.MSAA_2X if Waechter.sicher else Viewport.MSAA_4X
 	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
 	Fenster.hoechstens(s.stream)
 	Schirm.grenze = s.schirm

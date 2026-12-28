@@ -28,6 +28,7 @@ var tastatur: SchwebeTastatur
 
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF     # nur fliegende Dinge werden geglättet
+	_spur()
 	Schirm.faktor = Einst.hole("schirm_schaerfe")
 	welt = Welt.new()
 	add_child(welt)
@@ -61,6 +62,7 @@ func _ready() -> void:
 	leistung = Leistung.new(welt, spieler.vr)
 	add_child(leistung)
 	koppeln(monitor, os_)
+	print("Start: Raum und Spieler stehen")
 	studio = Studio.new()
 	studio.ort = welt.ort("studio")
 	studio.neuer_monitor.connect(koppeln)
@@ -74,6 +76,7 @@ func _ready() -> void:
 	spieler.greifen.connect(_greifen)
 	fahrstuhl = Fahrstuhl.new(self)
 	add_child(fahrstuhl)
+	print("Start: Einrichtung steht")
 	lebendig = Lebendig.new()
 	add_child(lebendig)
 	_lebendig()
@@ -81,6 +84,7 @@ func _ready() -> void:
 	add_child(poster)
 	helfer = Helfer.new(self)
 	add_child(helfer)
+	print("Start: Etage steht")
 	scharf = Scharf.new(spieler)
 	add_child(scharf)
 	_schirme_sammeln()
@@ -99,7 +103,11 @@ func _ready() -> void:
 		if p:
 			var f := FileAccess.open(p, FileAccess.WRITE)
 			if f:
-				f.store_string(Einst.version()))
+				f.store_string(Einst.version())
+		print("Start: läuft stabil")
+		Waechter.stabil()
+		if Waechter.meldung:
+			os_.hinweis("Sicherer Start" if Waechter.sicher else "Etwas ausgeschaltet", Waechter.meldung, "Ansehen", func() -> void: os_.oeffnen("einstellungen", "allgemein"), 20))
 	if Einst.hole("auto_update") and Aktuell.starter():           # beim Start sucht schon der Starter
 		var t := Timer.new()
 		t.wait_time = 1800
@@ -112,6 +120,15 @@ func _ready() -> void:
 				os_.hinweis("Update bereit", "Version %s ist geladen und läuft ab dem nächsten Start." % Aktuell.version, "Neu starten", func() -> void: _schluss(NEUSTART), 12))
 	if OS.get_cmdline_user_args().has("--test"):
 		add_child(load("res://skripte/pruefung.gd").new())
+
+
+## Schreibt ins Protokoll, worauf Frame Office läuft. Hilft, wenn eine Brille beim Start abstürzt.
+func _spur() -> void:
+	print("Frame Office ", Einst.version(), ", sicherer Modus" if Waechter.sicher else "")
+	print("Grafik: ", RenderingServer.get_video_adapter_name(), ", ", RenderingServer.get_video_adapter_api_version(), ", ", OS.get_video_adapter_driver_info())
+	var x := XRServer.find_interface("OpenXR")
+	print("Brille: ", x.get_system_info() if x and x.is_initialized() else "keine")
+	RenderingServer.frame_post_draw.connect(func() -> void: print("Start: erstes Bild gezeichnet"), CONNECT_ONE_SHOT)
 
 
 func _schirme_sammeln() -> void:

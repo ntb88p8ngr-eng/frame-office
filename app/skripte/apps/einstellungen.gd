@@ -163,6 +163,22 @@ func _allgemein() -> void:
 		["", UI.knopf("Neu starten", func() -> void: os.neustart.emit()), UI.knopf("Frame Office beenden", func() -> void: os.beenden.emit())],
 	])
 	_status(Aktuell.text, Aktuell.bereit)
+	if Waechter.sicher:
+		var warum := UI.text("Der normale Start ist auf dieser Brille abgestürzt. Handverfolgung ohne Controller, Mikrofon und die Ebenen auf den Linsen sind aus.", 26, 440, UI.LEISE)
+		warum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_gruppe("Sicherer Modus", [
+			["", warum],
+			["", UI.knopf("Beim nächsten Start alles einschalten", func() -> void:
+				Waechter.normal()
+				os.hinweis("Sicherer Modus", "Der nächste Start läuft wieder normal."))]])
+	var bericht := Waechter.bericht()
+	if bericht:
+		var zeilen := Array(bericht.split("\n")).filter(func(z: String) -> bool: return z.strip_edges() != "")
+		var kurz := UI.text("\n".join(zeilen.slice(0, 2) + zeilen.slice(2).slice(-26)), 21, 430, UI.LEISE)
+		kurz.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		_gruppe("Letzter Absturz", [["", kurz], ["", UI.knopf("Bericht kopieren", func() -> void:
+			DisplayServer.clipboard_set(bericht)
+			os.hinweis("Bericht", "Der ganze Bericht liegt in der Zwischenablage."))]])
 
 
 func _schirme() -> void:

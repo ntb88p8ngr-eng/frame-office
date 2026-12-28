@@ -116,7 +116,7 @@ func _process(dt: float) -> void:
 
 func _verteilen() -> void:
 	var gut: Array = []
-	if Einst.hole("schirm_ebenen") and spieler.vr and moeglich():
+	if Einst.hole("schirm_ebenen") and Waechter.ebenen_frei and spieler.vr and moeglich():
 		var k := spieler.kamera.global_transform
 		for s in spieler.schirme:
 			if not is_instance_valid(s) or not s.is_visible_in_tree() or s.ebenenmass().is_empty():
