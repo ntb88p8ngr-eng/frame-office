@@ -137,7 +137,12 @@ func _wald(h: Node3D) -> void:
 	p._soll("Der Traumfänger führt in den Wald", h.wald != null and h.wald.drin and h.wald.visible and not h.welt.visible)
 	var k: Vector3 = h.spieler.kamera.global_position
 	p._soll("Augen am richtigen Punkt", k.distance_to(Wald.ORT + Wald.AUGE) < 0.05, k - Wald.ORT)
-	p._soll("Vier Schichten geladen", h.wald._schichten.size() == 5 and h.wald._schichten[0].get_shader_parameter("bild") is Texture2D)
+	p._soll("Alle Schichten geladen", h.wald._schichten.size() == 7 and h.wald._schichten[0].get_shader_parameter("bild") is Texture2D)
+	var f: Node3D = h.wald._faenger
+	var t := f.find_children("*", "Taster", true, false)
+	var ziel: Vector3 = f.global_position + Vector3(0, 0.02, 0)
+	p._soll("Traumfänger liegt im Moos und ist mit dem Zeiger erreichbar", f.position.y < 0.12 and f.global_basis.z.y > 0.95 and t.size() == 1 and (t[0] as Taster).strahl(k, (ziel - k).normalized()) > 0.0, f.position)
+	p._soll("Reh steht im Nebel", (h.wald._reh as Node3D).position.length() > 12.0)
 	p._soll("Arbeitsplatz im Wald", is_instance_valid(h.wald._fenster) and h.wald._fenster in h.schwebende)
 	p._soll("Wald merkt man sich", Einst.hole("wald_gefunden"))
 	h.wald.zurueck.emit()

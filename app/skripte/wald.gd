@@ -1,17 +1,18 @@
 class_name Wald
 extends Node3D
-## Der geheime Platz: Man sitzt auf einem Baumstamm am Bach. Der Traumfänger im Meditationsraum führt her, ein kleiner Traumfänger am Ast zurück.
-## Das Bild kommt aus vier vorgerechneten Rundbildern auf Tiefengittern. Darum ist es sehr fein und kostet trotzdem wenig.
+## Der geheime Platz: Man sitzt auf einem Baumstamm am Bach. Der Traumfänger im Meditationsraum führt her, ein kleiner Traumfänger im Moos zurück.
+## Das Bild kommt aus fünf vorgerechneten Rundbildern auf Tiefengittern. Darum ist es sehr fein und kostet trotzdem wenig.
 
 const ORT := Vector3(0, 0, 420)
 const AUGE := Vector3(0, 1.18, 0)
 const WASSER := -0.17
 const SONNE := Vector3(-0.33, 0.62, -0.70)
+const HEIMWEG := Vector3(0.62, 0.068, -0.86)   ## im Moos vor dem Stamm
 const STIMMEN := [["vogel_meise", 0.5, 4.0, 11.0], ["vogel_amsel", 0.6, 7.0, 18.0], ["vogel_kuckuck", 0.55, 20.0, 50.0], ["specht", 0.5, 16.0, 40.0], ["eule", 0.22, 60.0, 140.0]]
 
 signal zurueck
 
-const BILDER := ["wald_fern.webp", "wald_mitte.webp", "wald_boden.webp", "wald_kraut.webp", "wald_spiegel.webp", "tiere.glb"]
+const BILDER := ["wald_fern.webp", "wald_mitte.webp", "wald_boden.webp", "wald_kraut.webp", "wald_vorn.webp", "wald_spiegel.webp", "tiere.glb"]
 static var _vorrat := {}            ## im Hintergrund geladen, bis der Wald sie übernimmt
 
 var drin := false
@@ -37,6 +38,7 @@ var _fenster: SchwebeSchirm
 var _faenger: Node3D
 var _himmel_alt := Environment.BG_SKY
 var _tiere: Node
+var _fell: ShaderMaterial
 
 
 func _init(h: Node3D) -> void:
@@ -67,6 +69,7 @@ func _ready() -> void:
 	Lager.raum_licht("wald", {"flaeche": Rect2(ORT.x - 30, ORT.z - 30, 60, 60), "a": Vector3.ZERO, "b": Vector3.ZERO, "c": Vector3(0.62, 0.60, 0.48), "stadt": SONNE, "schalter": Vector2.ONE})
 	_schichten_bauen()
 	_strahlen()
+	_schwaden()
 	_tiere = (load("res://assets/tiere.glb") as PackedScene).instantiate()
 	_rehe()
 	_kleine()
@@ -90,7 +93,7 @@ func _schichten_bauen() -> void:
 	var spiegel: Texture2D = load("res://assets/wald_spiegel.webp")
 	var i := 0
 	var nr := 0
-	for n: String in ["fern", "mitte", "boden", "kraut"]:
+	for n: String in ["fern", "mitte", "boden", "kraut", "vorn"]:
 		var lo := d[i]
 		var hi := d[i + 1]
 		var sp := int(d[i + 2])
@@ -132,10 +135,11 @@ func _schichten_bauen() -> void:
 		s.shader = load("res://shader/wald_fern.gdshader" if n == "fern" else "res://shader/wald.gdshader")
 		s.set_shader_parameter("bild", load("res://assets/wald_%s.webp" % n))
 		s.set_shader_parameter("spiegel", spiegel)
-		s.set_shader_parameter("art", nr)
+		s.set_shader_parameter("ferne", load("res://assets/wald_fern.webp"))
+		s.set_shader_parameter("art", 2 if n == "vorn" else nr)
 		s.set_shader_parameter("auge", ORT + AUGE)
 		s.set_shader_parameter("wasser", ORT.y + WASSER)
-		s.render_priority = [0, -90, -100, -80][nr]
+		s.render_priority = [0, -90, -100, -80, -97][nr]
 		o.material_override = s
 		_schichten.append(s)
 		add_child(o)
@@ -161,12 +165,49 @@ func _strahlen() -> void:
 		add_child(m)
 
 
+## Nebelschwaden ziehen über den Bach und zwischen den fernen Bäumen hindurch
+func _schwaden() -> void:
+	var s := _im_nebel("wald_schwaden")
+	s.render_priority = -95                                   # hinter Bäumen und Kraut der Nähe
+	_schichten.append(s)
+	for a: Array in [[-2.0, 9.6, 8.0, 1.2, 0.55], [5.0, 12.2, 10.0, 1.7, 0.75], [-7.0, 13.6, 11.0, 2.0, 0.85], [1.0, 16.5, 13.0, 2.6, 1.1], [58.0, 12.5, 9.0, 1.7, 0.7], [44.0, 15.5, 11.0, 2.3, 0.9], [-58.0, 12.5, 9.0, 1.6, 0.65]]:
+		var q := QuadMesh.new()
+		q.size = Vector2(a[2], a[3])
+		var m := MeshInstance3D.new()
+		m.mesh = q
+		m.material_override = s
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var g := Basis(Vector3.UP, deg_to_rad(a[0]))
+		m.transform = Transform3D(g, g * Vector3(0, a[4], -a[1]))
+		add_child(m)
+
+
+func _im_nebel(shader: String) -> ShaderMaterial:
+	var s := ShaderMaterial.new()
+	s.shader = load("res://shader/%s.gdshader" % shader)
+	s.set_shader_parameter("spiegel", load("res://assets/wald_spiegel.webp"))
+	s.set_shader_parameter("ferne", load("res://assets/wald_fern.webp"))
+	s.set_shader_parameter("auge", ORT + AUGE)
+	s.set_shader_parameter("wasser", ORT.y + WASSER)
+	return s
+
+
+func _einkleiden(m: MeshInstance3D, s: ShaderMaterial, sonne: float) -> void:
+	for i in m.mesh.get_surface_count():
+		m.set_surface_override_material(i, s)
+	m.set_instance_shader_parameter("schatten", sonne)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+
 # ------------------------------------------------------------------ Tiere
 func _teil(n: String, eltern: Node3D, ort := Vector3.ZERO) -> MeshInstance3D:
 	var m: MeshInstance3D = _tiere.find_child(n, true, false).duplicate()
 	m.transform = Transform3D(Basis(), ort)
 	eltern.add_child(m)
-	Lager.beleuchten(m, "wald")
+	if _fell == null:
+		_fell = _im_nebel("wald_tier")
+	_einkleiden(m, _fell, 0.45 if n in ["frosch", "frosch_blase", "vogel"] else 0.22)
 	return m
 
 
@@ -180,7 +221,7 @@ func _knoten(eltern: Node3D, ort: Vector3, gier := 0.0, mass := 1.0) -> Node3D:
 
 
 func _rehe() -> void:
-	_reh = _knoten(self, Vector3(-1.55, 0.02, -9.2), 1.95)
+	_reh = _knoten(self, Vector3(-3.35, 0.05, -13.6), 1.95)      # steht weit hinten im Dunst
 	_teil("reh", _reh)
 	_reh_kopf = _knoten(_reh, Vector3(0, 0.765, 0.655))
 	_teil("reh_kopf", _reh_kopf)
@@ -226,22 +267,44 @@ func _fluegler() -> void:
 		_schwarm.append({"k": k, "f": _paar("ferner_vogel_fluegel", k), "v": Vector3((i % 2 * 2 - 1) * ceilf(i / 2.0) * 1.1, sin(i * 2.0) * 0.4, -ceilf(i / 2.0) * 1.0), "p": i * 0.7})
 
 
+## Der kleine Traumfänger liegt vor dem Stamm im Moos, die Federn zum Bach hin aufgefächert
 func _heimweg() -> void:
-	_faenger = _knoten(self, Vector3(0.86, 1.62, -0.62), -0.95)
-	var ast := CylinderMesh.new()
-	ast.top_radius = 0.006
-	ast.bottom_radius = 0.016
-	ast.height = 1.5
-	var a := MeshInstance3D.new()
-	a.mesh = Meditation._gefaerbt(ast, Color(0.36, 0.26, 0.19), 0.0, 0.9)
-	a.transform = Transform3D(Basis.from_euler(Vector3(0.10, 0, 1.45)), Vector3(0.45, 0.16, 0.0))
-	_faenger.add_child(a)
-	Lager.beleuchten(a, "wald")
+	_faenger = _knoten(self, HEIMWEG)
+	_faenger.basis = Basis(Vector3.UP, 2.5) * Basis(Vector3.RIGHT, -PI / 2 + 0.07) * Basis(Vector3.UP, 0.05)
 	var m := MeshInstance3D.new()
-	m.mesh = Meditation.traumfaenger_netz(0.12)
+	m.mesh = Meditation.traumfaenger_netz(0.12, true)
 	_faenger.add_child(m)
-	Lager.beleuchten(m, "wald")
-	Taster.neu(_faenger, Vector3(0, -0.05, 0), Vector3(0.28, 0.42, 0.08), func(h: Hand, _w: Vector3) -> void:
+	var s := _im_nebel("wald_tier")
+	s.set_shader_parameter("grundnebel", 0.0)
+	s.set_shader_parameter("kraft", 0.85)
+	s.set_shader_parameter("bunt", 0.9)
+	_einkleiden(m, s, 0.7)
+	# Weicher Schatten im Moos, damit er wirklich liegt
+	var verlauf := Gradient.new()
+	verlauf.colors = PackedColorArray([Color(0.01, 0.02, 0.0, 0.62), Color(0.01, 0.02, 0.0, 0.5), Color(0.01, 0.02, 0.0, 0.0)])
+	verlauf.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var bild := GradientTexture2D.new()
+	bild.gradient = verlauf
+	bild.width = 64
+	bild.height = 64
+	bild.fill = GradientTexture2D.FILL_RADIAL
+	bild.fill_from = Vector2(0.5, 0.5)
+	bild.fill_to = Vector2(1.0, 0.5)
+	var dunkel := StandardMaterial3D.new()
+	dunkel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dunkel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dunkel.albedo_texture = bild
+	dunkel.render_priority = -75
+	for a: Array in [[Vector3(0, 0, -0.022), Vector2(0.34, 0.34)], [Vector3(0, -0.22, -0.022), Vector2(0.34, 0.36)]]:
+		var q := QuadMesh.new()
+		q.size = a[1]
+		var o := MeshInstance3D.new()
+		o.mesh = q
+		o.position = a[0]
+		o.material_override = dunkel
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_faenger.add_child(o)
+	Taster.neu(_faenger, Vector3(0, -0.09, 0.02), Vector3(0.36, 0.50, 0.12), func(h: Hand, _w: Vector3) -> void:
 		h.puls(0.5, 0.2)
 		Klang.spiele("windspiel", _faenger.global_position, 0.8)
 		zurueck.emit())
@@ -297,6 +360,8 @@ func _process(dt: float) -> void:
 			var w := randf() * TAU
 			Klang.spiele(STIMMEN[i][0], ORT + Vector3(cos(w), 0, sin(w)) * randf_range(3.0, 7.0) + Vector3(0, randf_range(2.5, 6.0), 0), STIMMEN[i][1], randf_range(0.94, 1.06))
 	_tierleben(k.origin - ORT, dt)
+	if Engine.get_process_frames() % 90 == 0:                  # ab und zu glitzert es im Moos: dort geht es zurück
+		Dunst.aus(Dunst.FUNKE, _faenger.global_position + Vector3(randf_range(-0.1, 0.1), 0.03, randf_range(-0.1, 0.1)), Vector3(0, 0.09, 0), 0.003, 1.4, 0.7, Color(1.0, 0.82, 0.5))
 	if Engine.get_process_frames() % 8 == 0:
 		var p := ORT + Vector3(randf_range(-1.8, 1.8), randf_range(0.7, 2.1), randf_range(-2.4, -0.5))
 		Dunst.aus(Dunst.FUNKE, p, Vector3(randf_range(-0.03, 0.03), 0.02, randf_range(-0.02, 0.02)), 0.0022, randf_range(2.5, 5.0), 0.5, Color(1.0, 0.9, 0.65))

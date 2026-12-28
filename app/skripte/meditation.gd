@@ -209,7 +209,8 @@ func _brunnen_bauen() -> void:
 
 
 ## Reif mit gewebtem Netz, Perlen und Federn
-static func traumfaenger_netz(r := 0.36) -> ArrayMesh:
+## liegend: die Bänder fallen nicht gerade herunter, sondern liegen kürzer und aufgefächert da
+static func traumfaenger_netz(r := 0.36, liegend := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ecke := [0]
@@ -265,9 +266,12 @@ static func traumfaenger_netz(r := 0.36) -> ArrayMesh:
 	for i in 5:
 		var x := (i - 2) * r * 0.42
 		var y0 := -sqrt(maxf(r * r - x * x, 0))
-		var l := 0.20 + 0.09 * (2 - absi(i - 2))
-		rohr.call(PackedVector3Array([Vector3(x, y0, 0), Vector3(x, y0 - l, 0.004)]), 0.002, Color(0.55, 0.36, 0.22), 4, false)
-		rohr.call(PackedVector3Array([Vector3(x, y0 - l + 0.012, 0), Vector3(x, y0 - l - 0.006, 0)]), 0.009, [Color(0.90, 0.45, 0.20), Color(0.20, 0.62, 0.62)][i % 2], 7, false)
+		var l := (0.20 + 0.09 * (2 - absi(i - 2))) * (0.45 if liegend else 1.0)
+		var lage := Transform3D()
+		if liegend:
+			lage = Transform3D(Basis(Vector3.BACK, [-0.62, -0.22, 0.10, 0.36, 0.52][i]), Vector3(x, y0, 0)) * Transform3D(Basis(), Vector3(-x, -y0, 0))
+		rohr.call(lage * PackedVector3Array([Vector3(x, y0, 0), Vector3(x + (0.012 if liegend else 0.0), y0 - l * 0.5, 0.002), Vector3(x, y0 - l, 0.004)]), 0.002, Color(0.55, 0.36, 0.22), 4, false)
+		rohr.call(lage * PackedVector3Array([Vector3(x, y0 - l + 0.012, 0), Vector3(x, y0 - l - 0.006, 0)]), 0.009, [Color(0.90, 0.45, 0.20), Color(0.20, 0.62, 0.62)][i % 2], 7, false)
 		var o: int = ecke[0]
 		var fl := 0.17
 		for k in 9:                              # Feder
@@ -278,7 +282,7 @@ static func traumfaenger_netz(r := 0.36) -> ArrayMesh:
 				st.set_normal(Vector3(s * 0.4, 0, 1).normalized())
 				st.set_uv(Vector2(0.9, 0))
 				st.set_uv2(Vector2.ZERO)
-				st.add_vertex(Vector3(x + s * b, y0 - l - t * fl, 0.008 * sin(t * 3.0) - absf(s) * 0.004))
+				st.add_vertex(lage * Vector3(x + s * b, y0 - l - t * fl, 0.008 * sin(t * 3.0) - absf(s) * 0.004))
 		ecke[0] += 27
 		for k in 8:
 			for s in 2:

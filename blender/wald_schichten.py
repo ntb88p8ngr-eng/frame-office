@@ -1,7 +1,7 @@
 """Macht aus den gerechneten Waldschichten Bilder und Tiefengitter für die App.
 
 Aufruf: python3 wald_schichten.py ORDNER_MIT_EXR app/assets
-Ergebnis: wald_fern.webp, wald_mitte.webp, wald_boden.webp, wald_kraut.webp, wald_spiegel.webp und wald.bin
+Ergebnis: wald_fern.webp, wald_mitte.webp, wald_boden.webp, wald_kraut.webp, wald_vorn.webp, wald_spiegel.webp und wald.bin
 wald.bin: je Schicht lo, hi (Grad), Spalten, Zeilen als float32, dann Abstand je Gitterpunkt (float32, 0 = leer)
 """
 import glob
@@ -18,7 +18,7 @@ BREITE = {}
 for p in glob.glob(os.path.join(AUS, "*_*_0.exr")):          # die größte gerechnete Fassung zählt
     n_, b_ = os.path.basename(p).split("_")[:2]
     BREITE[n_] = max(BREITE.get(n_, 0), int(b_))
-SCHICHT = {"fern": (-24, 90, 192, 64), "mitte": (-40, 90, 384, 140), "boden": (-90, 14, 448, 200), "kraut": (-84, 20, 640, 220)}
+SCHICHT = {"fern": (-24, 90, 192, 64), "mitte": (-40, 90, 384, 140), "boden": (-90, 14, 448, 200), "kraut": (-84, 20, 640, 220), "vorn": (-90, 14, 512, 224)}
 SONNE = np.array([-.33, .70, .62])
 SONNE /= np.linalg.norm(SONNE)
 WASSER, AUGE = -.17, 1.18
@@ -69,6 +69,15 @@ def nebel(c, a, d, ri):
     return c * (1 - f) + farbe * f * a
 
 
+def im_bett(p):
+    """1 im Bachbett, weich zu 0 am Ufer; Bach wie in wald.py. Hält Rundungsfehler der Tiefe vom Ufer fern."""
+    x, y = p[..., 0], p[..., 1]
+    mitte = 4.35 + np.sin(x * .33 + .5) + .55 * np.sin(x * .12 - .8) + .012 * x * x * (x < 0)
+    m = .33 * np.cos(x * .33 + .5) + .066 * np.cos(x * .12 - .8) + .024 * x * (x < 0)
+    breite = 1.35 + .30 * np.sin(x * .7 + 1.0) + .15 * np.sin(x * 1.9)
+    return np.clip((1.22 - np.abs(y - mitte) / np.sqrt(1 + m * m) / breite) / .10, 0, 1).astype(np.float32)
+
+
 gitter = []
 klein = None
 for name, (lo, hi, sp, ze) in SCHICHT.items():
@@ -84,7 +93,10 @@ for name, (lo, hi, sp, ze) in SCHICHT.items():
     f = nebel(c[..., :3], a, np.where(leer & (name == "fern"), 200, dn), ri)
     if name == "fern":
         klein = f
-        aus = ton(f)
+        tief = WASSER - (AUGE + ri[..., 2] * np.where(leer, 0, d))           # auch in der Ferne fließt der Bach: Tiefe in die Deckung
+        nass = np.where(leer, 0, np.clip(tief / .60, 0, 1)) * im_bett(ri * d[..., None])
+        nass = cv2.GaussianBlur(nass.astype(np.float32), (0, 0), .8)
+        aus = np.concatenate([ton(f), .2 + .8 * nass[..., None]], -1)
     else:                                                     # Farbe unter den Rändern weiterziehen, dann gibt es keine dunklen Säume
         voll = np.where(a > .02, f / np.maximum(a, .02), 0)
         g = (a[..., 0] > .02).astype(np.float32)
@@ -98,11 +110,15 @@ for name, (lo, hi, sp, ze) in SCHICHT.items():
             rest &= ~m
         t = ton(np.where(g[..., None] > 0, voll, fuell))
         deck = a
-        if name == "boden":                                     # Deckung sagt, wie tief der Punkt unter Wasser liegt: 0 nichts, 0.2 trocken, 0.2 bis 1 bis 60 cm tief
+        if name in ("boden", "vorn"):                           # Deckung sagt, wie tief der Punkt unter Wasser liegt: 0 nichts, 0.2 trocken, 0.2 bis 1 bis 60 cm tief
             hg, bg = dg.shape
             tief = WASSER - (AUGE + richtungen(hg, bg, lo, hi)[..., 2] * dg)
-            nass = np.where(dg > 0, np.clip(tief / .60, 0, 1), 0).astype(np.float32)
-            nass = cv2.resize(cv2.GaussianBlur(nass, (0, 0), 1.0), (b, h), interpolation=cv2.INTER_AREA if bg > b else cv2.INTER_LINEAR)
+            nass = np.where(dg > 0, np.clip(tief / .60, 0, 1), 0).astype(np.float32) * im_bett(richtungen(hg, bg, lo, hi) * dg[..., None])
+            if name == "vorn":                                  # neben den Steinen die Tiefe ihres Rands weiterführen, sonst bleibt unter Wasser ein trockener Umriss
+                from scipy.ndimage import distance_transform_edt
+                iy, ix = distance_transform_edt(dg <= 0, return_distances=False, return_indices=True)
+                nass = nass[iy, ix]
+            nass = cv2.resize(cv2.GaussianBlur(nass, (0, 0), .7 * bg / b), (b, h), interpolation=cv2.INTER_AREA if bg > b else cv2.INTER_LINEAR)
             deck = a * (.2 + .8 * nass[..., None])
         aus = np.concatenate([t, deck], -1)
     aus = (aus * 255 + .5).clip(0, 255).astype(np.uint8)
@@ -111,7 +127,7 @@ for name, (lo, hi, sp, ze) in SCHICHT.items():
         q = cv2.resize(q, (q.shape[1], q.shape[0] // 4 * 4), interpolation=cv2.INTER_AREA)
     cv2.imwrite(os.path.join(ZIEL, f"wald_{name}.webp"), q, [cv2.IMWRITE_WEBP_QUALITY, 92])
     # Tiefengitter: je Zelle der nahe Rand, Löcher vom Nachbarn, dann geglättet
-    lim = {"fern": (13, 60), "mitte": (4, 16), "boden": (.3, 16), "kraut": (.8, 7.5)}[name]
+    lim = {"fern": (13, 60), "mitte": (4, 16), "boden": (.3, 16), "kraut": (.8, 7.5), "vorn": (.3, 16)}[name]
     gut = ~leer & (a[..., 0] > .35)
     dd = np.where(gut, np.clip(d, *lim), np.nan)
     ze1, sp1 = ze + 1, sp + 1

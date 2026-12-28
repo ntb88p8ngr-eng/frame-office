@@ -395,7 +395,7 @@ def _boden(N, L):
 
 
 BODEN = stoff("boden", _boden)
-S = {n: bpy.data.collections.new(n) for n in ("fern", "mitte", "boden", "kraut", "immer")}
+S = {n: bpy.data.collections.new(n) for n in ("fern", "mitte", "boden", "vorn", "kraut", "immer")}   # vorn: was auf dem Boden steht oder liegt, als eigene Schicht. Sonst zieht sich sein Rand beim Vorbeischauen wie Gummi über den Boden
 for c in S.values():
     sc.collection.children.link(c)
 grenze = int(np.searchsorted(rr, NAH)) * SEKT                   # nah und fern getrennt, die fernen Bäume stehen auf dem fernen Teil
@@ -778,11 +778,11 @@ for i, um in ((0, 1), (st, 0)):
         a, b = i * seg + k, i * seg + (k + 1) % seg
         fs.append((c, b, a) if um else (c, a, b))
         mi.append(1)
-sitz = objekt("sitz", netz("sitz", vs, fs, [STAMMHOLZ, SCHNITT], mi, True), S["boden"])
+sitz = objekt("sitz", netz("sitz", vs, fs, [STAMMHOLZ, SCHNITT], mi, True), S["vorn"])
 
 # ------------------------------------------------------------------ Steine
 def stein(x, y, g, tief=.30, samml="boden", dreh=None):
-    o = objekt("stein", STEINE[rnd.randrange(len(STEINE))], S[samml])
+    o = objekt("stein", STEINE[rnd.randrange(len(STEINE))], S["vorn" if g >= .11 else samml])
     o.location = (x, y, h1(x, y) + g * (.62 - 2 * tief) * .5)
     o.rotation_euler = (rnd.uniform(-.25, .25), rnd.uniform(-.25, .25), rnd.uniform(0, 6.28) if dreh is None else dreh)
     o.scale = (g, g * rnd.uniform(.75, 1.1), g * rnd.uniform(.7, 1.05))
@@ -844,7 +844,7 @@ print("Bäume", len(plaetze), flush=True)
 
 # umgestürzter, bemooster Stamm am anderen Ufer
 me, _ = stamm(6.5, .23, 28, 60, False, .1, 77, 0)
-umgest = objekt("umgestuerzt", me, S["boden"])
+umgest = objekt("umgestuerzt", me, S["vorn"])
 umgest.location = (-3.9, 7.1, h1(-3.9, 7.1) + .18)
 umgest.rotation_euler = (0, math.radians(92), math.radians(14))
 
@@ -891,7 +891,7 @@ for _ in range(int(2600 * D)):
         continue
     n = V((0, math.cos(w), math.sin(w)))
     sitzmoos.append((V((x, -.03, .215)) + n * SITZ_R * 1.01, V((1, rnd.random(), .1)), n, rnd.uniform(.03, .075)))
-streuen("sitzmoos", POLSTER[0], sitzmoos, S["boden"])
+streuen("sitzmoos", POLSTER[0], sitzmoos, S["vorn"])
 um = []
 M = umgest.matrix_basis
 for _ in range(int(1500 * D)):
@@ -900,7 +900,7 @@ for _ in range(int(1500 * D)):
     if n.z < .05 or noise.noise((z * 1.2, w, 8)) < -.12:
         continue
     um.append((M @ V((math.cos(w) * .225 * (1 - z / 7.5) ** .85, math.sin(w) * .225 * (1 - z / 7.5) ** .85, z)), V((rnd.random(), 1, .2)), n, rnd.uniform(.05, .11)))
-streuen("stammmoos", POLSTER[1], um, S["boden"])
+streuen("stammmoos", POLSTER[1], um, S["vorn"])
 
 land = lambda x, y, r: am_wasser(x, y) > 1.25 and frei(x, y, .12)
 farnorte = saeen(int(330 * max(D, .7)), 1.7, 14, lambda x, y, r: land(x, y, r) and not (abs(math.atan2(x, y)) < .5 and r < 3.2) and noise.noise((x * .35, y * .35, 2)) > -.15, lambda r: rnd.uniform(.75, 1.35), .75)
@@ -1019,7 +1019,7 @@ if MODUS == "vorschau":
     sys.exit(0)
 
 # ------------------------------------------------------------------ Schichten rechnen
-B_ = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [4096, 5120, 6144, 6144]   # Breite, auf Wunsch je Schicht
+B_ = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [4096, 5120, 6144, 6144, 6144]   # Breite, auf Wunsch je Schicht
 SPP = int(sys.argv[4]) if len(sys.argv) > 4 else 40
 ko.rotation_euler = (math.pi / 2, 0, 0)
 cam.type = "PANO"
@@ -1038,9 +1038,10 @@ def _abstand(N, L):                                            # leuchtet mit de
 
 
 ABSTAND = stoff("abstand", _abstand)
-BT = 4096
+BT = 6144
 # sichtbar, ausgestanzt (steht davor und schneidet aus), Höhen in Grad
-SCHICHT = {"fern": (("fern", "boden"), (), -24, 90), "mitte": (("mitte",), ("boden",), -40, 90), "boden": (("boden",), (), -90, 14), "kraut": (("kraut",), ("boden", "mitte"), -84, 20)}
+SCHICHT = {"fern": (("fern", "boden", "vorn"), (), -24, 90), "mitte": (("mitte",), ("boden", "vorn"), -40, 90), "boden": (("boden",), (), -90, 14), "kraut": (("kraut",), ("boden", "vorn", "mitte"), -84, 20),
+           "vorn": (("vorn",), ("boden",), -90, 14)}
 STREIFEN = 4
 for nr, (name, (sichtbar, stanzen, lo, hi)) in enumerate(SCHICHT.items()):
     B = B_[min(nr, len(B_) - 1)]
