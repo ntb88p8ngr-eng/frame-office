@@ -13,6 +13,11 @@ const APPS := [
 	{"id": "claude", "name": "Claude", "icon": "claude", "farbe": Color(0.75, 0.35, 0.2)},
 	{"id": "ueberwachung", "name": "Überwachung", "icon": "ueberwachung", "farbe": Color(0.24, 0.28, 0.7)},
 	{"id": "programme", "name": "Programme", "icon": "programme", "farbe": Color(0.15, 0.16, 0.2)},
+	{"id": "desktop", "name": "Desktop", "icon": "desktop", "farbe": Color(0.1, 0.25, 0.5)},
+	{"id": "youtube", "name": "YouTube TV", "icon": "youtube", "farbe": Color(0.5, 0.08, 0.1)},
+	{"id": "spotify", "name": "Spotify", "icon": "spotify", "farbe": Color(0.08, 0.2, 0.15)},
+	{"id": "fruitbasket", "name": "FruitBasket", "icon": "fruitbasket", "farbe": Color(0.8, 0.4, 0.2)},
+	{"id": "finanzen", "name": "Finanzen", "icon": "finanzen", "farbe": Color(0.07, 0.38, 0.36)},
 	{"id": "aufgaben", "name": "Taskmanager", "icon": "aufgaben", "farbe": Color(0.1, 0.35, 0.3)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
@@ -24,12 +29,9 @@ const APPS := [
 	{"id": "schlange", "name": "Neon-Schlange", "icon": "schlange", "farbe": Color(0.05, 0.42, 0.3)},
 	{"id": "musik", "name": "Musik", "icon": "musik", "farbe": Color(0.8, 0.15, 0.3)},
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
-	{"id": "spotify", "name": "Spotify", "icon": "spotify", "farbe": Color(0.08, 0.2, 0.15)},
-	{"id": "finanzen", "name": "Finanzen", "icon": "finanzen", "farbe": Color(0.07, 0.38, 0.36)},
-	{"id": "fruitbasket", "name": "FruitBasket", "icon": "fruitbasket", "farbe": Color(0.8, 0.4, 0.2)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
-const DOCK := ["steamlink", "claude", "ueberwachung", "musik", "licht", "einstellungen"]
+const DOCK := ["steamlink", "claude", "ueberwachung", "fruitbasket", "musik", "licht", "einstellungen"]
 const JE_SEITE := 15
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
@@ -37,6 +39,8 @@ const PALETTEN := [
 	[Color(0.045, 0.025, 0.08), Color(0.42, 0.10, 0.36), Color(0.13, 0.12, 0.44)],
 	[Color(0.03, 0.03, 0.035), Color(0.16, 0.16, 0.18), Color(0.08, 0.085, 0.1)],
 ]
+
+signal tastatur_gewuenscht(an: bool)
 
 var nebenan := false            ## Monitor am Studio-Schreibtisch
 var offen: AppBasis
@@ -246,6 +250,12 @@ func _raster_bauen() -> void:
 			_punkte.add_child(b)
 
 
+## Seite, auf der ein Symbol liegt; -1 für das Dock
+func seite_von(id: String) -> int:
+	var k: Control = _icons.get(id)
+	return floori((k.global_position.x - _band.global_position.x) / 1200.0) if k and _band.is_ancestor_of(k) else -1
+
+
 func blaettern(s: int) -> void:
 	_seite = clampi(s, 0, _seitenzahl - 1)
 	_bewegt()
@@ -370,6 +380,7 @@ func programm(p: Dictionary, schwebend: bool) -> void:
 		Programme.schweben_gewuenscht.emit(f, p)
 	else:
 		oeffnen("fenster", f)
+		Steuerung.jetzt.wie_immer(fenster, p)
 
 
 func info(id: String) -> Dictionary:
@@ -553,7 +564,14 @@ func _fokus(k: Control) -> void:
 	_tastatur_zeigen(feld and Time.get_ticks_msec() - _letzter_zeiger < 1500)
 
 
+static func schwebende_tastatur() -> bool:
+	return Einst.hole("tastatur_art") == "schwebend" and SchwebeTastatur.jetzt != null and SchwebeTastatur.jetzt.spieler.vr
+
+
 func _tastatur_zeigen(an: bool) -> void:
+	if schwebende_tastatur():
+		tastatur_gewuenscht.emit(an)
+		return
 	if an == _tast_an:
 		return
 	_tast_an = an

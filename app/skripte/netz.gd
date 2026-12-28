@@ -110,7 +110,7 @@ static func bildfeld(url: String, breite: int, ersatz: Texture2D = null) -> Text
 	var t := UI.bildflaeche(ersatz)
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if url:
-		var wer := weakref(t)
+		var wer: WeakRef = weakref(t)
 		bild(url, breite, func(x: Texture2D) -> void:
 			var ziel: TextureRect = wer.get_ref()
 			if x and ziel:

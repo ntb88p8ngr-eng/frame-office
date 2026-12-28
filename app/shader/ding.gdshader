@@ -54,19 +54,17 @@ void fragment() {
 	float stadt = clamp(dot(n, stadt_richtung) * 0.55 + 0.45, 0.0, 1.0);
 	vec3 licht = licht_a * warm * mix(0.30, 1.15, oben * oben) + licht_b * akzent * mix(1.0, 0.7, oben) + licht_c * (0.35 + 1.5 * stadt * stadt) + zusatz;
 
-	vec3 r = mat3(nach_lokal) * reflect(-v, n) + vec3(1e-5);
-	vec3 o = (nach_lokal * vec4(ort, 1.0)).xyz;
-	vec3 t = max((kasten_max - o) / r, (kasten_min - o) / r);
-	vec3 d = normalize(o + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
-	float knick = min(length(fwidth(norm)) * 0.6, 0.6);
-	float rau = clamp(UV.x + knick, 0.03, 1.0);
-	vec2 uv = richtung_uv(d);
-	vec3 bild = textureLod(spiegel_a, uv, rau * 6.5).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, rau * 6.5).rgb * akzent;
-	bild = min(bild, vec3(mix(9.0, 0.6, smoothstep(0.08, 0.36, rau)))) + zusatz * (1.0 - rau) * 0.25;
+	// Glanz nach der Flächennormale statt Spiegelbild: bleibt ruhig, wenn sich der Kopf bewegt
+	float rau = clamp(UV.x, 0.03, 1.0);
+	vec2 uv = richtung_uv(normalize(mat3(nach_lokal) * n + vec3(1e-4)));
+	float lod = 4.4 + 1.4 * rau;
+	vec3 bild = textureLod(spiegel_a, uv, lod).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, lod).rgb * akzent;
+	bild = min(bild, vec3(0.9)) + zusatz * (1.0 - rau) * 0.25;
 	float nv = clamp(dot(n, v), 0.0, 1.0);
-	float f = 0.045 + (max(1.0 - rau, 0.045) - 0.045) * pow(1.0 - nv, 5.0) * (1.0 - knick);
-	vec3 matt = grund * licht + bild * f;
-	vec3 blank = bild * grund + grund * licht * 0.12;
+	vec3 matt = grund * licht + bild * mix(0.045, 0.015, rau);
+	vec3 schein = bild * 0.5 + licht * 0.3;
+	schein = mix(vec3(dot(schein, vec3(0.30, 0.59, 0.11))), schein, 0.5) * (0.75 + 0.25 * n.y);
+	vec3 blank = schein * grund;
 	vec3 c = mix(matt, blank, UV.y) + leucht * 1.7;
 	c += hervor * vec3(1.0, 0.72, 0.45) * (0.05 + 0.75 * pow(1.0 - nv, 3.0));
 	ALBEDO = tonwert(c);

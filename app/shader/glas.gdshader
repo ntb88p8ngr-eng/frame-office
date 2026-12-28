@@ -21,14 +21,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 v = normalize((nach_lokal * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - ort);
-	vec3 n = normalize(norm);
-	n *= sign(dot(n, v) + 1e-6);
-	vec3 r = reflect(-v, n) + vec3(1e-5);
-	vec3 t = max((kasten_max - ort) / r, (kasten_min - ort) / r);
-	vec3 d = normalize(ort + r * max(min(min(t.x, t.y), t.z), 0.0) - kasten_ort);
-	vec2 uv = richtung_uv(d);
-	vec3 bild = textureLod(spiegel_a, uv, 0.5).rgb * max(warm_staerke * schalter.x, 0.08) + textureLod(spiegel_b, uv, 0.5).rgb * akzent_licht * schalter.y;
-	float f = glanz + (0.8 - glanz) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-	ALBEDO = tonwert(bild * f);
+	// Glas ist nur ein Hauch Licht auf der Scheibe, ohne Spiegelbild
+	vec3 licht = vec3(0.010, 0.011, 0.014) + vec3(0.010, 0.008, 0.006) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.004;
+	ALBEDO = tonwert(licht * (0.6 + glanz * 4.0));
 }

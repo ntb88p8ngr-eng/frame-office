@@ -8,15 +8,15 @@ signal licht_geaendert(raum: String)
 
 const RAUHEIT := {
 	"matt": [0.9, 0.0, 0.02, "glatt", 0.0, 1.0], "satin": [0.42, 0.0, 0.04, "glatt", 0.0, 1.0],
-	"gloss": [0.05, 0.0, 0.06, "glatt", 0.0, 1.0], "leder": [0.38, 0.0, 0.045, "leder", 0.5, 2.2],
+	"gloss": [0.17, 0.0, 0.06, "glatt", 0.0, 1.0], "leder": [0.38, 0.0, 0.045, "leder", 0.5, 2.2],
 	"stoff": [0.95, 0.0, 0.02, "stoff", 0.55, 1.6], "holz": [0.34, 0.0, 0.045, "holz", 0.75, 1.3],
 	"beton": [0.72, 0.0, 0.03, "beton", 0.8, 0.35], "stahl": [0.42, 0.0, 0.05, "glatt", 0.0, 1.0],
-	"metall": [0.30, 0.85, 0.05, "beton", 0.25, 1.0], "chrom": [0.06, 1.0, 0.05, "glatt", 0.0, 1.0],
+	"metall": [0.36, 0.85, 0.05, "beton", 0.25, 1.0], "chrom": [0.24, 1.0, 0.05, "glatt", 0.0, 1.0],
 	"tischholz": [0.62, 0.0, 0.022, "holz", 0.8, 1.1],
 	"stamm": [0.8, 0.0, 0.02, "holz", 0.5, 4.0],
 	"estrich": [0.62, 0.0, 0.035, "boden", 0.18, 0.12, 0.0], "parkett": [0.55, 0.0, 0.03, "holz", 0.6, 0.55, 0.0], "gummi": [0.75, 0.0, 0.02, "beton", 0.35, 1.4],
 	"fliese": [0.36, 0.0, 0.04, "glatt", 0.0, 1.0, 0.3], "bild": [0.6, 0.0, 0.03, "glatt", 0.0, 1.0], "spiegel": [0.0, 1.0, 0.05, "glatt", 0.0, 1.0],
-	"wasser": [0.03, 0.0, 0.08, "glatt", 0.0, 1.0],
+	"wasser": [0.12, 0.0, 0.08, "glatt", 0.0, 1.0],
 }
 const OST := Vector3(14.4, 0, 22.0)
 ## Modell: Datei, Lichtname, Kasten für Spiegelungen, Bildmitte, Lichtschalter, sichtbar wenn eines dieser Zimmer zu sehen ist

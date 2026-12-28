@@ -26,16 +26,26 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 | Laufen | linker Stick | W A S D |
 | Teleport | rechten Stick nach vorn halten, zielen, loslassen; Stick drehen bestimmt die Blickrichtung | Reisemenü |
 | Drehen, ein Schritt zurück | rechter Stick zur Seite, nach hinten | rechte Maustaste halten |
-| Reisemenü mit allen Orten | A oder X | F2 |
-| Schwebendes Fenster packen | Greiftaste | Leiste unter dem Fenster |
-| Augenhöhe | im Reisemenü oder unter Einstellungen → Bewegung | ebenso |
+| Handmenü | A oder X | F2 |
+| Dinge nehmen, werfen, heranholen | Greiftaste, Abzug benutzt das Gehaltene | Maus auf dem Ding, gedrückt halten |
+| Schwebendes Fenster, Tastatur, Handmenü packen | Greiftaste | Leiste am Fenster |
+| Controller aus einem Programm zurückholen | beide Greiftasten kurz halten | – |
 | Startseite | B, Y oder Menütaste | F1 |
 
-Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Das und die Belegung der Sticks steht unter Einstellungen → Bewegung.
+Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Augenhöhe, Sticks und der Startpunkt stehen in den Einstellungen.
+
+**Handmenü:** Schnellzugriffe, alle Orte und eigene Teleportpunkte, schwebende Fenster (auch ein zweites Chef-OS oder der Linux-Desktop), Bilder an die Wand hängen, Foto machen, Lautstärke, Licht, Augenhöhe.
+
+**Schwebende Tastatur:** erscheint bei Textfeldern oder über das Handmenü. Beide Hände tippen gleichzeitig, mit Strahl oder Finger. Belegung: Deutsch, US, UK, Französisch, Schweiz. Zweite Seite: Fernbedienung für TV-Oberflächen.
+
+## Räume
+
+Chefbüro mit Studio-Tisch und Flipper, Lobby mit Aufzügen, zwei Teamräume, Büroleitung, Archiv mit Leinwand, Besprechung, Fitness, Cafeteria, Toiletten und ein zweites Chefbüro für später.
+Fast alles darin lässt sich nehmen, werfen und zerbrechen. Aufräumen geht im Handmenü oder macht der Putzroboter. Jeder Raum hat eigene Lichtschalter.
 
 ## Chef-PC
 
-Apps: Steam Link, Claude, Überwachung, Fenster, Programme, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Spotify, Finanzen, FruitBasket, Licht, Einstellungen.
+Apps: Steam Link, Claude, Überwachung, Fenster, Desktop, YouTube TV, Programme, Taskmanager, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Spotify, Finanzen, FruitBasket, Einstellungen.
 
 **PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
 Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, beide in der App Steam Link:
@@ -48,6 +58,10 @@ Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, bei
 
 **Claude** chattet über deinen API-Key von Anthropic oder öffnet claude.ai. Mit „Zugriff auf die Brille“ bedient Claude auch das Chef-OS und das Linux der Brille.
 Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach „Erlauben“. API-Keys liegen nur auf der Brille in `~/.config/frame-office/schluessel.cfg`.
+
+**Controller im Programm:** An jedem Fenster schaltet „Controller“ um. *Fernbedienung* macht aus Stick und Tasten Pfeiltasten, Enter und Zurück, ideal für YouTube TV. *Gamepad* meldet einen virtuellen Controller an, den Spiele erkennen. Die Wahl wird je Programm gemerkt.
+
+**Schärfe:** Die nächsten Bildschirme zeigt SteamVR direkt auf den Linsen an, ohne Umweg über das gerenderte Bild. Bleibt einer schwarz, unter Einstellungen → Bildschirme ausschalten.
 
 **Programme** listet alle Linux-Programme. Sie öffnen sich auf dem Monitor oder schwebend im Raum: verschieben, Größe, Wölbung, an die Hand heften, Kino.
 Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
