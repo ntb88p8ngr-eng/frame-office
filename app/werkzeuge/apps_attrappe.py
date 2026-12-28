@@ -1,6 +1,6 @@
-"""Nachgebaute Dienste für Finanzen, FruitBasket und Spotify im Selbsttest. Aufruf: python3 apps_attrappe.py PORT [PID, mit der sie endet]
+"""Nachgebaute Dienste für Finanzen, FruitBasket, Spotify und GitHub im Selbsttest. Aufruf: python3 apps_attrappe.py PORT [PID, mit der sie endet]
 
-Antwortet unter /yahoo, /gecko, /ezb, /flathub, /fdroid, /katalog, /konto und /spotify. Die Kurse sind erfunden.
+Antwortet unter /yahoo, /gecko, /ezb, /flathub, /fdroid, /katalog, /konto, /spotify, /gh und /ghseite. Die Kurse sind erfunden.
 Aufbau der Antworten wie bei den echten Diensten (Stand Dezember 2026). Kein echter Anbieter, kein Konto nötig.
 """
 import hashlib
@@ -136,22 +136,109 @@ spieler = {"is_playing": True, "progress_ms": 42000, "shuffle_state": False, "re
            "item": {"name": "Nachtfahrt", "type": "track", "uri": "spotify:track:abc", "duration_ms": 214000, "artists": [{"name": "Die Probe"}], "album": {"name": "Testlauf", "images": []}}}
 
 
+def vor(s):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))
+
+
+def gh_commit(nr, wer, rolle, titel, alter, text=""):
+    m = titel + ("\n\n" + text if text else "") + (f"\n\nAgent: {wer}\nAgent-Rolle: {rolle}" if rolle else "")
+    return {"sha": hashlib.sha1(str(nr).encode()).hexdigest(), "commit": {"message": m, "author": {"name": wer + (" (Frame Office)" if rolle else ""), "email": "x@example.invalid", "date": vor(alter)}}}
+
+
+GH_ZWEIG = [gh_commit(1, "Mira", "Gameplay-Programmierung", "Sprung fühlt sich weicher an", 900, "Koyotenzeit 0,1 s und ein Puffer für die Sprungtaste."), gh_commit(2, "Emil", "3D mit Blender", "Leuchtturm als GLB", 5400),
+            gh_commit(3, "Mira", "Gameplay-Programmierung", "Gegner patrouillieren zwischen zwei Punkten", 9000), gh_commit(4, "Lea", "2D- und Pixelkunst", "Kacheln für die Höhle", 86400 * 1.2), gh_commit(5, "Emil", "3D mit Blender", "Palmen mit weniger Dreiecken", 86400 * 2)]
+GH_HAUPT = [gh_commit(9, "Fk", "", "README: Steuerung erklärt [b]fett[/b]", 7200)]
+GH_REPOS = [{"full_name": "fk/inselflucht", "private": True, "default_branch": "main", "pushed_at": vor(900), "permissions": {"push": True}}, {"full_name": "fk/werkzeuge", "private": False, "default_branch": "main", "pushed_at": vor(90000), "permissions": {"push": True}},
+            {"full_name": "verein/webseite", "private": True, "default_branch": "develop", "pushed_at": vor(400000), "permissions": {"push": False}}]
+GH_DIFF = """@@ -12,7 +12,10 @@ func _physics_process(dt):
+ \tvar boden := is_on_floor()
+-\tif Input.is_action_just_pressed("springen") and boden:
++\t# kurz nach der Kante darf man noch springen
++\t_kante = 0.1 if boden else _kante - dt
++\tif Input.is_action_just_pressed("springen") and _kante > 0:
+ \t\tvelocity.y = -SPRUNG
++\t\t_kante = 0.0
+ \tmove_and_slide()"""
+gh = {"abfragen": 0, "prs": [], "zweige": {"main": "a1", "frame-office/inselflucht": "b1"}, "token": "ghu_probeprobeprobe01"}
+
+
+def github(h, m, pfad, q, inhalt):
+    """Ausschnitt der GitHub-REST-Schnittstelle"""
+    if h.headers.get("Authorization") not in ("Bearer " + gh["token"], "Bearer github_pat_probeprobeprobe"):
+        return h.antwort(401, {"message": "Bad credentials"})
+    d = json.loads(inhalt) if inhalt else {}
+    if pfad == "/user":
+        return h.antwort(200, {"login": "fk-probe", "name": "Fk"})
+    if pfad == "/user/repos":
+        return h.antwort(200, GH_REPOS)
+    p = pfad.split("/")[2:]
+    if p[0] != "fk":
+        return h.antwort(404, {"message": "Not Found"})
+    rest = p[2:]
+    if not rest:
+        return h.antwort(200, {"default_branch": "main"})
+    if rest == ["branches"]:
+        marke = '"zweige%d"' % len(gh["zweige"])
+        if h.headers.get("If-None-Match") == marke:
+            return h.roh(304, "application/json", b"")
+        return h.antwort(200, [{"name": z, "protected": z == "main"} for z in gh["zweige"]] + [{"name": "fremder-zweig", "protected": False}], {"ETag": marke})
+    if rest == ["commits"]:
+        return h.antwort(200, (GH_HAUPT if q["sha"][0] == "main" else GH_ZWEIG + GH_HAUPT) if p[1] == "inselflucht" else [])
+    if rest[0] == "commits":
+        return h.antwort(200, {"files": [{"filename": "skripte/spieler.gd", "status": "modified", "additions": 4, "deletions": 1, "patch": GH_DIFF}, {"filename": "bilder/hoehle.png", "status": "added", "additions": 0, "deletions": 0}]})
+    if rest[0] == "compare":
+        return h.antwort(200, {"ahead_by": 5}) if p[1] == "inselflucht" else h.antwort(404, {"message": "Not Found"})
+    if rest == ["pulls"]:
+        if m == "POST":
+            gh["prs"].append({"number": len(gh["prs"]) + 7, "title": d["title"], "head": {"ref": d["head"]}, "base": {"ref": d["base"]}, "created_at": vor(5), "user": {"login": "fk-probe"}})
+            return h.antwort(201, gh["prs"][-1])
+        return h.antwort(200, gh["prs"] if p[1] == "inselflucht" else [])
+    if rest[:3] == ["git", "ref", "heads"]:
+        z = "/".join(rest[3:])
+        return h.antwort(200, {"object": {"sha": gh["zweige"][z]}}) if z in gh["zweige"] else h.antwort(404, {"message": "Not Found"})
+    if rest == ["git", "refs"]:
+        gh["zweige"][d["ref"].removeprefix("refs/heads/")] = d["sha"]
+        return h.antwort(201, d)
+    if rest[0] == "contents":
+        return h.antwort(201, {"content": {}}) if m == "PUT" else h.antwort(404, {"message": "Not Found"})
+    h.antwort(404, {"message": "Not Found"})
+
+
+def github_seite(h, pfad, f):
+    if f.get("client_id") != ["Iv23probeprobeprobe1"]:
+        return h.antwort(404, {"error": "Not Found"})
+    if pfad == "/login/device/code":
+        gh["abfragen"] = 0
+        return h.antwort(200, {"device_code": "geheim", "user_code": "WDJB-MJHT", "verification_uri": "https://github.com/login/device", "expires_in": 900, "interval": 1})
+    if f.get("grant_type") == ["refresh_token"]:
+        if f.get("refresh_token") != ["ghr_probe"]:
+            return h.antwort(200, {"error": "bad_refresh_token"})
+        gh["token"] = "ghu_probeprobeprobe02"
+        return h.antwort(200, {"access_token": gh["token"], "expires_in": 28800, "refresh_token": "ghr_probe2"})
+    gh["abfragen"] += 1
+    if gh["abfragen"] < 2:
+        return h.antwort(200, {"error": "authorization_pending"})
+    return h.antwort(200, {"access_token": gh["token"], "expires_in": 28800, "refresh_token": "ghr_probe", "token_type": "bearer"})
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
         pass
 
-    def roh(self, code, art, b):
+    def roh(self, code, art, b, kopf=None):
         self.send_response(code)
         self.send_header("Content-Type", art)
         self.send_header("Content-Length", str(len(b)))
+        for k, w in (kopf or {}).items():
+            self.send_header(k, w)
         self.end_headers()
-        if code != 204:
+        if code not in (204, 304):
             self.wfile.write(b)
 
-    def antwort(self, code, d):
-        self.roh(code, "application/json", b"" if d is None else json.dumps(d).encode())
+    def antwort(self, code, d, kopf=None):
+        self.roh(code, "application/json", b"" if d is None else json.dumps(d).encode(), kopf)
 
     def spotify(self, m, pfad, q, d):
         if self.headers.get("Authorization") != "Bearer zugang-2":
@@ -208,6 +295,10 @@ class H(BaseHTTPRequestHandler):
             if rest == "/index-v2.json":
                 return self.roh(200, "application/json", VERZEICHNIS)
             return self.roh(200, "application/octet-stream", APK)
+        if teil == "gh":
+            return github(self, m, rest, q, inhalt)
+        if teil == "ghseite":
+            return github_seite(self, rest, urllib.parse.parse_qs(inhalt))
         if teil == "konto":
             f = urllib.parse.parse_qs(inhalt)
             if f.get("grant_type") == ["authorization_code"] and f.get("code") == ["gut"]:

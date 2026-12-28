@@ -34,6 +34,7 @@ func vorbereiten() -> void:
 	o.nachschub = BASIS + "/nichts"
 	SpotifyDienst.api = BASIS + "/spotify"
 	SpotifyDienst.konto = BASIS + "/konto"
+	(Github.get_script() as GDScript).seite = BASIS + "/ghseite"
 	bereit = true
 
 
@@ -44,7 +45,7 @@ func lauf(wer: Node) -> void:
 		print("  –       Apps: Prüfung mit Attrappe übersprungen (python3 fehlt)")
 		return
 	p._haupt.spieler.setzen("chef")
-	for t: Array in [["Widgets", _widgets], ["Musik", _musik], ["Spotify", _spotify], ["Finanzen", _finanzen], ["FruitBasket", _laden], ["Android", _android]]:
+	for t: Array in [["Widgets", _widgets], ["Musik", _musik], ["Spotify", _spotify], ["Finanzen", _finanzen], ["FruitBasket", _laden], ["Android", _android], ["Insight", _insight], ["Start-App", _startapp], ["GitHub", _github]]:
 		await t[1].call()
 		p._os.nach_hause()
 		await p._warte(0.4)
@@ -319,3 +320,146 @@ func _android() -> void:
 	Obstladen.auftrag(w, "entfernen")
 	p._soll("Android: entfernt", await p._warte_auf(func() -> bool: return not Obstladen.ist_da(w) and not Obstladen.arbeitet()))
 	OS.set_environment("PATH", alt)
+
+
+# ------------------------------------------------------------------ Insight
+func _insight() -> void:
+	var v := Verlauf.new()
+	v.jetzt = int(Time.get_unix_time_from_datetime_string("2026-12-28T12:00:00")) - Verlauf._versatz()
+	var tag := 86400
+	v.leute = {"a": {"name": "Mira", "farbe": "ff8a4c", "von": v.jetzt - 70 * tag, "bis": 0}, "b": {"name": "Emil", "farbe": "ffcf4d", "von": v.jetzt - 60 * tag, "bis": v.jetzt - 40 * tag}, "c": {"name": "Lea", "farbe": "5fd38a", "von": v.jetzt - 3 * tag, "bis": 0}}
+	v.projekte = {"p1": "Insel"}
+	var t := v.tag()
+	t.usd = 3.0
+	t.agent = {"Mira": [2.0, 100], "Emil": [0.5, 50]}
+	t.projekt = {"p1": [3.0, 150]}
+	t.antwort = [240, 2]
+	v.tag(v.jetzt - 8 * tag).usd = 1.5
+	var r := v.verbrauch("usd", "14t", "agent")
+	p._soll("Ausgaben je Person mit Rest", r.map(func(x: Dictionary) -> String: return "%s %.2f" % [x.name, Insight_summe(x)]) == ["Mira 2.00", "Emil 0.50", "Andere 2.00"] and r[0].farbe == Color("ff8a4c"), r)
+	p._soll("Wochen und Monate", Insight_summe(v.verbrauch("usd", "12w", "gesamt")[0]) == 4.5 and v.verbrauch("usd", "12m", "gesamt")[0].werte[-1] == 4.5 and v.abschnitte("12m")[-1].titel == "Dez" and v.abschnitte("12w")[-1].titel == "28.12.", v.abschnitte("12w")[-1])
+	var b := v.belegschaft()
+	p._soll("Leute je Monat", Array(b[0].werte.slice(-3)) == [2.0, 0.0, 1.0] and Array(b[1].werte.slice(-3)) == [2.0, 2.0, 2.0], [b[0].werte, b[1].werte])
+	p._soll("Antwortzeit in Minuten", v.antwortzeit("14t")[-1] == 2.0 and is_nan(v.antwortzeit("14t")[0]))
+	v.arbeit = [["Mira", v.jetzt - 3000, 0, "Baut", "p1"], ["Emil", v.jetzt - 9000, v.jetzt - 8000, "Malt", "p1"]]
+	var z := v.zeilen(v.jetzt - 7200, v.jetzt)
+	p._soll("Zeitleiste zeigt nur den Zeitraum", z.size() == 1 and z[0].laeuft and z[0].dauer == 3000, z)
+	var w := Verlauf.new()
+	w.laden(JSON.parse_string(JSON.stringify(v.als_daten())))
+	p._soll("Verlauf übersteht einen Neustart", w.verbrauch("usd", "14t", "agent").size() == 3 and w.arbeit[0][2] == v.jetzt, w.arbeit)
+	p._soll("Runde Achsen", Diagramm.schritt(4.69, 4) == 2.0 and Diagramm.schritt(0.9, 4) == 0.25, [Diagramm.schritt(4.69, 4), Diagramm.schritt(0.9, 4)])
+	var o: ChefOS = p._os
+	o.oeffnen("insight", "fragen")
+	await p._warte(0.4)
+	var app: AppBasis = o.offen
+	p._soll("Insight öffnet eine Ansicht direkt", app._ansicht == "fragen")
+	app._ansicht = "ausgaben"
+	app._beispiel = Verlauf.beispiel()
+	for a: Array in app.ZIELE:
+		app._ansicht = a[0]
+		for bedienung: bool in [false, true]:
+			app._bedienung = bedienung
+			app._letzte = Time.get_ticks_msec()
+			app._abdruck = ""
+			app._neu()
+			await p.get_tree().process_frame
+			var titel: Array = app._inhalt.find_children("*", "Label", true, false)
+			if not titel.any(func(l: Label) -> bool: return "BEISPIEL" in l.text):
+				p._soll("Beispiel ist beschriftet: " + a[1], false)
+	app._ansicht = "tokens"
+	app._abdruck = ""
+	app._neu()
+	await p._klick(p._knopf(app, "Art: Balken"))
+	p._soll("Diagrammart je Bildschirm gemerkt", Einst.hole("insight").get("chef", {}).get("tokens", {}).get("art") == "linie", Einst.hole("insight"))
+	await p._klick(p._knopf(app, "Beispiel beenden"))
+	p._soll("Beispiel lässt sich beenden", app._beispiel == null)
+	Einst.setze("insight", {})
+
+
+static func Insight_summe(r: Dictionary) -> float:
+	return Array(r.werte).reduce(func(a: float, b: float) -> float: return a + b, 0.0)
+
+
+# ------------------------------------------------------------------ App beim Start
+func _startapp() -> void:
+	p._soll("Start-App: Vorgaben", ChefOS.start_app("chef").is_empty() and ChefOS.start_app("statistik1") == ["insight", "ausgaben"] and ChefOS.start_app("statistik10") == ["github", "commits"] and ChefOS.start_app("statistik12") == ["insight", "ausgaben"], ChefOS.start_app("statistik12"))
+	ChefOS.setze_start_app("statistik1", "", "")
+	p._soll("Start-App: Startseite wählbar", ChefOS.start_app("statistik1").is_empty())
+	ChefOS.setze_start_app("statistik1", "insight", "tokens")
+	var s := Schirm.new(Vector2i(1920, 1080), Vector2(1.0, 0.5625))
+	var o := ChefOS.new()
+	o.nebenan = true
+	o.schlicht = true
+	o.kennung = "statistik1"
+	s.ansicht.add_child(o)
+	p.add_child(s)
+	s.rate = o.bildrate
+	await p._warte(1.5)
+	p._soll("Monitor startet mit seiner App", o.offen != null and o.offen.info.id == "insight" and o.offen._ansicht == "tokens" and o._start == null)
+	var n: int = s.gezeichnet
+	await p._warte(2.5)
+	p._soll("Ruhige Anzeige zeichnet nicht", s.gezeichnet - n <= 2, s.gezeichnet - n)
+	o.nach_hause()
+	await p._warte(0.5)
+	p._soll("Startseite entsteht erst beim Heimgehen", o.offen == null and o._start != null and o._start.visible and o.widgets.widgets.size() > 0)
+	s.queue_free()
+	Einst.setze("start_apps", {})
+
+
+# ------------------------------------------------------------------ GitHub
+func _github() -> void:
+	var alt := Projekt.github
+	Projekt.github = BASIS + "/gh"
+	Einst.setze("github_repos", {})
+	Ki.setze_github_token("")
+	var o: ChefOS = p._os
+	o.oeffnen("github")
+	await p._warte(0.5)
+	var app: AppBasis = o.offen
+	p._soll("GitHub fragt nach der Anmeldung", app._seite == "konto" and p._knopf(app, "Code holen") != null)
+	p._soll("Token und Client-ID werden geprüft", not Github.token_gueltig("hallo") and Github.token_gueltig("github_pat_probeprobeprobe") and not Github.id_gueltig("https://x") and "gh" in Github.tokenseite())
+	p._soll("Falscher Token fällt auf", "nimmt die Anmeldung" in await Github.mit_token("github_pat_falschfalschfalsch"), Github.fehler)
+	Github.abmelden()
+	Ki.setze_geheimnisse("github", {"client_id": "Iv23probeprobeprobe1"})
+	Github.anmelden()
+	p._soll("Code erscheint groß", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "WDJB-MJHT")))
+	p._soll("Anmeldung mit Code", await p._warte_auf(func() -> bool: return Github.nutzer.get("login") == "fk-probe", 8.0), Github.fehler)
+	p._soll("Token nur für den Benutzer lesbar", FileAccess.get_unix_permissions(Ki._datei()) == (FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER))
+	Ki.setze_geheimnisse("github", {"ablauf": "1"})
+	await Github.pruefen()
+	p._soll("Abgelaufener Token wird erneuert", Ki.github_token().ends_with("02") and Ki.geheimnis("github", "refresh") == "ghr_probe2", Github.fehler)
+	p._soll("Repos geladen", await p._warte_auf(func() -> bool: return Github.repos.size() == 3), Github.repos)
+	p._soll("Voreinstellung: nichts erlaubt", Github.freigegebene().is_empty() and not Github.erlaubt("fk/inselflucht"))
+	var q := {"id": "inselflucht", "name": "Inselflucht", "repo": "fk/inselflucht"}
+	p._soll("Ohne Freigabe kein Schreiben", "nicht freigegeben" in await Projekt.gh_schreiben(q, "a.txt", "x".to_utf8_buffer(), "Mira", "Leveldesign"))
+	Github.freigeben("fk/inselflucht", "schreiben", true)
+	p._soll("Eigener Zweig, nie der Hauptzweig", Projekt.zweig(q) == "frame-office/inselflucht")
+	p._soll("Freigegeben: Schreiben geht", "gesichert" in await Projekt.gh_schreiben(q, "a.txt", "x".to_utf8_buffer(), "Mira", "Leveldesign"))
+	var gesehen: Array = Netz.lesen((await Netz.rufen(BASIS + "/gesehen")).text)
+	var put: Dictionary = Netz.lesen(gesehen.filter(func(x: Array) -> bool: return x[0] == "PUT" and "/contents/a.txt" in x[1])[-1][2])
+	p._soll("Commit trägt den Namen des Agents", put.branch == "frame-office/inselflucht" and put.author.name == "Mira (Frame Office)" and "\n\nAgent: Mira\nAgent-Rolle: Leveldesign" in put.message, put)
+	Github.freigeben("fk/inselflucht", "haupt", true)
+	p._soll("Hauptzweig nur nach eigenem Schalter", Projekt.zweig(q) == "main")
+	Github.freigeben("fk/inselflucht", "haupt", false)
+	p._soll("Namen können keinen Befehl einschmuggeln", Github.sauber("Mi\"ra'; rm $(x)\n`y`") == "Mira rm x y", Github.sauber("Mi\"ra'; rm $(x)\n`y`"))
+	await Github.laden(true)
+	p._soll("Commits beider Zweige, ohne Doppelte und fremde Zweige", await p._warte_auf(func() -> bool: return Github.commits.size() == 6), Github.commits)
+	var c: Dictionary = Github.commits.filter(func(x: Dictionary) -> bool: return x.agent == "Mira")[0]
+	p._soll("Wer war es?", c.rolle == "Gameplay-Programmierung" and c.zweig == "frame-office/inselflucht" and not "Agent" in c.text and Github.commits.any(func(x: Dictionary) -> bool: return x.agent == "" and x.wer == "Fk" and x.zweig == "main"), c)
+	p._soll("Hauptzweig ist geschützt", Github.schutz.get("fk/inselflucht") == true)
+	p._soll("Commits zählen im Verlauf", int(Chronik.v.tag(c.zeit).commits.get("Mira", 0)) >= 1)
+	var summe := Insight_summe({"werte": Chronik.v.commits("14t").map(func(x: Dictionary) -> float: return Insight_summe(x))})
+	Chronik.commits(Github.commits)
+	p._soll("… und jeder nur einmal", Insight_summe({"werte": Chronik.v.commits("14t").map(func(x: Dictionary) -> float: return Insight_summe(x))}) == summe and summe >= 5.0, summe)
+	app._zeige("commits")
+	p._soll("Diff mit Vorzeichen", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "RichTextLabel", true, false).any(func(l: RichTextLabel) -> bool: return "\n+    _kante = 0.1" in l.get_parsed_text() and "−    if Input" in l.get_parsed_text())))
+	await p._klick(p._knopf(app, "      Emil  2"))
+	p._soll("Filter nach Agent", app._wer == "Emil" and app._wahl == Github.commits.filter(func(x: Dictionary) -> bool: return x.agent == "Emil")[0].sha)
+	p._soll("Zweig ist voraus", await Github.voraus("fk/inselflucht", "frame-office/inselflucht") == 5)
+	p._soll("Pull Request angelegt", await Github.pull_request("fk/inselflucht", "frame-office/inselflucht", "Sprung", "Text") == "" and await p._warte_auf(func() -> bool: return Github.prs.size() == 1 and Github.prs[0].nach == "main"), Github.prs)
+	p._soll("Kein Pull Request ohne Freigabe", await Github.pull_request("fk/werkzeuge", "frame-office/x", "Nein", "") != "")
+	Github.abmelden()
+	p._soll("Abmelden vergisst alles", not Github.verbunden() and Github.commits.is_empty() and Ki.geheimnis("github", "refresh") == "")
+	Ki.setze_geheimnisse("github", {"client_id": ""})
+	Einst.setze("github_repos", {})
+	Projekt.github = alt

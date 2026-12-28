@@ -24,6 +24,7 @@ var bis := 1.0
 var schriftgrad := 26
 var grenze := NAN                        ## waagrechte Linie mit Namen, z. B. ein Budget
 var grenze_name := ""
+var namen_immer := false                 ## Legende auch bei einer einzigen Reihe
 var _zeiger := -1
 
 
@@ -225,25 +226,49 @@ func _kurz(t: String, b: float, g: int, gewicht := 520) -> String:
 
 
 func _legende_hoch() -> float:
-	return schriftgrad * 2.0 if reihen.size() > 1 else 0.0
+	return schriftgrad * 2.0 if _mit_legende() else 0.0
+
+
+func _mit_legende() -> bool:
+	return reihen.size() > 1 or (namen_immer and not reihen.is_empty())
+
+
+## Größter Wert, bei gestapelten Reihen die größte Summe; die Grenze zählt mit, wenn sie das Bild nicht zusammendrückt
+func _hoechster() -> float:
+	var hoch := 0.0
+	for i in titel.size():
+		var s := 0.0
+		for q in reihen:
+			var w: float = 0.0 if is_nan(q.werte[i]) else q.werte[i]
+			s += w
+			hoch = maxf(hoch, w)
+		if modus in ["balken", "flaeche"]:
+			hoch = maxf(hoch, s)
+	return maxf(hoch, grenze) if _grenze_zeigen(hoch) else hoch
+
+
+func _grenze_zeigen(hoch: float) -> bool:
+	return not is_nan(grenze) and grenze > 0 and grenze <= hoch * 2.5
 
 
 func _reihenfeld() -> Rect2:
-	var links := schriftgrad * 3.4
+	var hoch := _hoechster()
+	var st := schritt(hoch if hoch > 0 else 1.0, 4)
+	var links := schriftgrad * 1.2 + maxf(_breite(_achse(ceilf(hoch / st) * st, st), roundi(schriftgrad * 0.88)), _breite(_achse(st, st), roundi(schriftgrad * 0.88)))
 	var oben := _legende_hoch() + schriftgrad * 1.7
 	return Rect2(links, oben, maxf(size.x - links - 8, 10), maxf(size.y - oben - schriftgrad * 1.9, 10))
 
 
 ## Namen aller Reihen mit Summe, darunter bleibt Platz für die Werte
 func _legende() -> void:
-	if reihen.size() < 2:
+	if not _mit_legende():
 		return
 	var x := 0.0
 	var platz := size.x / reihen.size()
 	for r in reihen:
 		draw_style_box(UI.box(r.farbe, 5), Rect2(x, schriftgrad * 0.25, schriftgrad * 0.8, schriftgrad * 0.8))
 		var w: String = "" if r.has("ohne_summe") else format.call(_summe(r))
-		var n := _kurz(r.name, minf(platz, 460) - schriftgrad * 1.6 - _breite(w, schriftgrad, 660) - schriftgrad, schriftgrad)
+		var n := _kurz(r.name, platz - schriftgrad * 1.6 - _breite(w, schriftgrad, 660) - schriftgrad, schriftgrad)
 		_text(n, Vector2(x + schriftgrad * 1.1, schriftgrad), schriftgrad)
 		_text(w, Vector2(x + schriftgrad * 1.6 + _breite(n, schriftgrad), schriftgrad), schriftgrad, UI.LEISE, 660)
 		x += schriftgrad * 2.6 + _breite(n, schriftgrad) + _breite(w, schriftgrad, 660)
@@ -255,22 +280,14 @@ func _reihen_malen() -> void:
 	_legende()
 	var r := _reihenfeld()
 	var n := titel.size()
-	var gestapelt := modus in ["balken", "flaeche"]
-	var hoch := 0.0
+	var hoch := _hoechster()
 	var summen := PackedFloat64Array()
 	for i in n:
 		var s := 0.0
 		for q in reihen:
-			var w: float = 0.0 if is_nan(q.werte[i]) else q.werte[i]
-			hoch = maxf(hoch, w)
-			s += w
+			s += 0.0 if is_nan(q.werte[i]) else q.werte[i]
 		summen.append(s)
-		if gestapelt:
-			hoch = maxf(hoch, s)
-	# Die Grenze nur zeigen, wenn sie das Bild nicht zusammendrückt
-	var mit_grenze := not is_nan(grenze) and grenze > 0 and grenze <= maxf(hoch, 0.0001) * 2.5
-	if mit_grenze:
-		hoch = maxf(hoch, grenze)
+	var mit_grenze := _grenze_zeigen(hoch)
 	if hoch <= 0.0:
 		hoch = 1.0
 	var st := schritt(hoch, 4)
@@ -293,7 +310,7 @@ func _reihen_malen() -> void:
 	var jeder := maxi(1, ceili((breit + g) / feld))
 	for i in n:
 		if (n - 1 - i) % jeder == 0:
-			_text(titel[i], Vector2(clampf(r.position.x + (i + 0.5) * feld - breit, 0, size.x - breit * 2), size.y - g * 0.4), g, UI.TEXT if i == n - 1 else UI.LEISE, 500, breit * 2, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(titel[i], Vector2(clampf(r.position.x + (i + 0.5) * feld - breit, -breit / 2, size.x - breit * 1.5), size.y - g * 0.4), g, UI.TEXT if i == n - 1 else UI.LEISE, 500, breit * 2, HORIZONTAL_ALIGNMENT_CENTER)
 	match modus:
 		"balken":
 			var b := minf(feld * 0.72, 120)
@@ -346,7 +363,9 @@ func _reihen_malen() -> void:
 	if mit_grenze:
 		var py: float = y.call(grenze)
 		draw_dashed_line(Vector2(r.position.x, py), Vector2(r.end.x, py), Color(1, 0.82, 0.55, 0.8), 3, 14)
-		_text(grenze_name, Vector2(r.position.x + 12, py - 10), g, Color(1, 0.88, 0.7), 620)
+		var b := _breite(grenze_name, g, 620) + 24
+		draw_style_box(UI.box(Color(0.10, 0.09, 0.08, 0.92), 10), Rect2(r.end.x - b - 6, py - g * 0.85, b, g * 1.7))
+		_text(grenze_name, Vector2(r.end.x - b + 6, py + g * 0.35), g, Color(1, 0.88, 0.7), 620)
 	if _zeiger >= 0 and _zeiger < n:
 		_hinweis(r, feld)
 
@@ -391,7 +410,7 @@ func _werte_zeigen(r: Rect2, w: PackedFloat64Array, y: Callable, feld: float) ->
 		if is_nan(w[i]) or w[i] <= 0.0:
 			continue
 		if breit + 8 < feld or i == gross or (i == w.size() - 1 and (i - gross) * feld > breit + 20):
-			var x := clampf(r.position.x + (i + 0.5) * feld - breit, r.position.x - 40, size.x - breit * 2 + 20)
+			var x := clampf(r.position.x + (i + 0.5) * feld - breit, r.position.x - breit, size.x - breit * 1.5)
 			_text(format.call(w[i]), Vector2(x, y.call(w[i]) - 12), g, UI.TEXT, 660, breit * 2, HORIZONTAL_ALIGNMENT_CENTER)
 
 

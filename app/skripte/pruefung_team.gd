@@ -472,6 +472,8 @@ func _github() -> void:
 	Ki.setze_github_token(TOKEN)
 	_soll("Repo gesetzt", Team.projekt_repo("https://github.com/fk/spiel") and Team.projekt.repo == "fk/spiel" and not Team.projekt_repo("quatsch"))
 	var q := Team.projekt
+	_soll("Ohne Freigabe schreibt niemand auf GitHub", not Projekt.mit_github(q) and "nicht freigegeben" in await Projekt.gh_schreiben(q, "skripte/spieler.gd", "null".to_utf8_buffer(), "Emil"))
+	Github.freigeben("fk/spiel", "schreiben", true)
 	var r := await Projekt.gh_schreiben(q, "skripte/spieler.gd", "eins".to_utf8_buffer(), "Emil")
 	_soll("Schreiben auf GitHub", "gesichert" in r, r)
 	r = await Projekt.gh_schreiben(q, "skripte/spieler.gd", "zwei".to_utf8_buffer(), "Emil")
@@ -484,7 +486,22 @@ func _github() -> void:
 	var s: Dictionary = (await _sitzungen())[alt]
 	_soll("Claude bekommt das Repo", s.d.resources[0].type == "github_repository" and s.d.resources[0].url == "https://github.com/fk/spiel" and "frame-office/" in m.prompt, s.d)
 	_soll("Token nicht im Auftrag", TOKEN not in m.prompt and TOKEN not in JSON.stringify(m.als_daten()))
+	_soll("Claude committet unter seinem Namen", "%s (Frame Office)" % m.name in m.prompt and "Agent: %s" % m.name in m.prompt and "Agent-Rolle: Tests und Qualität" in m.prompt, m.prompt)
+	Github.freigeben("fk/spiel", "schreiben", false)
+	alt = (await _sitzungen()).size()
+	Team.projekt_neu("Ohne Freigabe")
+	Team.projekt_repo("fk/spiel")
+	Team.auftrag(m.id, "Lies nur")
+	await _bis(func() -> bool: return m.zustand == "bereit")
+	s = (await _sitzungen())[alt]
+	_soll("Ohne Freigabe geht der Token nicht mit", s.d.resources[0].type == "github_repository" and not s.d.resources[0].has("authorization_token"), s.d)
+	Einst.setze("github_repos", {})
 	Projekt.github = "https://api.github.com"
+	# Was hier alles passiert ist, muss im Verlauf stehen
+	var t: Dictionary = Chronik.v.tag()
+	_soll("Verlauf zählt mit", t.auftraege[0] > 3 and t.auftraege[1] > 2 and t.tokens > 0 and t.agent.size() > 1 and not t.projekt.is_empty(), t)
+	_soll("Verlauf kennt Leute und Arbeitszeiten", Chronik.v.leute.size() >= 3 and Chronik.v.arbeit.size() >= 3 and Chronik.v.leute.values().any(func(l: Dictionary) -> bool: return int(l.bis) > 0), [Chronik.v.leute.size(), Chronik.v.arbeit.size()])
+	_soll("Fragen und Antwortzeiten im Verlauf", t.fragen > 0 and int(t.antwort[1]) > 0, [t.fragen, t.antwort])
 
 
 ## Keys und Token dürfen nur in der Schlüsseldatei stehen

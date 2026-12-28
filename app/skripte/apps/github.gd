@@ -39,6 +39,9 @@ func bauen() -> void:
 	Github.geaendert.connect(func() -> void:
 		if is_visible_in_tree():
 			_zeige(_seite, false))
+	Team.projekt_geaendert.connect(func() -> void:
+		if is_visible_in_tree():
+			_zeige(_seite, false))
 	Github.geraetecode.connect(func(s: Dictionary) -> void:
 		_code = s if s.art == "code" else {}
 		if s.art == "fertig":

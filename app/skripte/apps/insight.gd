@@ -3,7 +3,7 @@ extends AppBasis
 ## Jeder Monitor merkt sich seine Ansicht (Einst-Schlüssel "insight"). Ohne Eingabe wird daraus eine reine Anzeige.
 ## Neu gezeichnet wird nur, wenn sich Zahlen ändern.
 
-const ZIELE := [["ausgaben", "Ausgaben"], ["projekte", "Projekte"], ["arbeiter", "Leute"], ["tokens", "Tokens"], ["auftraege", "Aufträge"], ["fragen", "Fragen"], ["commits", "Commits"], ["dateien", "Dateien"], ["zeitleiste", "Wer arbeitet"]]
+const ZIELE := [["ausgaben", "Ausgaben"], ["projekte", "Projekte"], ["arbeiter", "Leute"], ["tokens", "Tokens"], ["auftraege", "Aufträge"], ["fragen", "Fragen"], ["commits", "Commits"], ["dateien", "Dateien"], ["zeitleiste", "Zeitleiste"]]
 const RUHE := 15000                ## ms ohne Eingabe bis zur reinen Anzeige
 const ARTEN := {"balken": "Balken", "linie": "Linien", "flaeche": "Fläche", "ring": "Ring", "rang": "Rangliste", "gruppen": "Balken"}
 const GRUPPEN := {"gesamt": "Gesamt", "agent": "je Person", "projekt": "je Projekt"}
@@ -29,6 +29,7 @@ var _rand: MarginContainer
 var _inhalt: VBoxContainer
 var _bild: Diagramm
 var _abdruck := ""
+var _faellig := false
 var _wache: Timer
 
 
@@ -41,7 +42,9 @@ func bauen() -> void:
 	_wache.wait_time = 1.0
 	_wache.timeout.connect(func() -> void:
 		if _bedienung and Time.get_ticks_msec() - _letzte > RUHE:
-			_bedienen(false))
+			_bedienen(false)
+		elif _faellig and WidgetBasis.gesehen(self):
+			_neu())
 	add_child(_wache)
 	Chronik.geaendert.connect(_neu)
 	Team.projekt_geaendert.connect(_neu)
@@ -124,7 +127,9 @@ func _v() -> Verlauf:
 
 
 func _neu() -> void:
-	if not is_visible_in_tree():
+	# Schaut gerade niemand hin, wird erst gerechnet, wenn der Monitor wieder in den Blick kommt
+	_faellig = not WidgetBasis.gesehen(self)
+	if _faellig:
 		return
 	var v := _v()
 	var daten := _daten(v)
@@ -200,6 +205,7 @@ func _schaubild(d: Dictionary) -> void:
 		else:
 			s.grenze = b.get("grenze", NAN)
 			s.grenze_name = b.get("grenze_name", "")
+			s.namen_immer = _wert("gruppe") in ["agent", "projekt"] or _ansicht == "commits"
 			s.setze_reihen(b.modus, b.titel, b.reihen, b.lang)
 		_inhalt.add_child(s)
 		_bild = s
