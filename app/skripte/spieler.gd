@@ -277,7 +277,7 @@ func _stehhoehe(h: float) -> float:
 
 
 func _flach_kamera() -> void:
-	kamera.position.y = _hoehe + float(Einst.hole("kopfhoehe"))
+	kamera.position.y = _hoehe + float(Einst.hole("kopfhoehe")) + boden
 	kamera.rotation = Vector3(_blick.y, _blick.x, 0)
 
 

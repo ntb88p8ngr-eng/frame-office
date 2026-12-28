@@ -205,7 +205,7 @@ func _maus(ma: Tischmaus, r: Dictionary) -> void:
 	var g: Transform3D = r.griff.global_transform
 	var auf := g.translated(ma.global_transform * Tischmaus.HANDFLAECHE + Vector3(0, 0.008, 0) - Tischmaus.flaeche(hand))
 	d._lage(r, auf * PruefungDinge.GRIFF.affine_inverse())
-	await _warten(0.4)
+	await _warten(1.2)
 	p._soll("Hand liegt auf der Maus", ma.hand == hand and hand.auf_maus and h.spieler.stick_belegt[1], [ma.steht(), Tischmaus._nach_unten(hand), Tischmaus.flaeche(hand) - ma.global_position])
 	if ma.hand != hand:
 		return

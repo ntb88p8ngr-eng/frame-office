@@ -26,10 +26,10 @@ func _warte(s: float) -> void:
 ## Klick über den echten Weg: Strahl von der Kamera auf die Bildfläche
 func _klick(k: Control) -> void:
 	# Liegt ein Symbol auf einer anderen Seite der Startseite, erst dorthin blättern
-	if _os.offen == null and _os._band and _os._band.is_ancestor_of(k):
-		var s := floori((k.global_position.x - _os._band.global_position.x) / 1200.0)
-		if s != _os._seite:
-			_os.blaettern(s)
+	if _os.offen == null and _os._start and _os._start.band.is_ancestor_of(k):
+		var s := floori((k.global_position.x - _os._start.band.global_position.x) / _os._start.seiten_feld.size.x)
+		if s != _os._start.seite:
+			_os._start.blaettern(s)
 			await _warte(0.5)
 	var px: Vector2 = k.get_global_rect().get_center()
 	var m: Schirm = _haupt.monitor
@@ -248,7 +248,7 @@ func _lauf() -> void:
 
 	# FO_NUR=team,dinge prüft nur diese Teile
 	var teile := {"claude": _claude, "team": func() -> void: await load("res://skripte/pruefung_team.gd").new().lauf(self),
-		"etage": func() -> void: await load("res://skripte/pruefung_etage.gd").new().laufen(self), "oben": func() -> void: await load("res://skripte/pruefung_oben.gd").new().lauf(self), "programme": _programme, "aufgaben": _aufgaben, "apps": func() -> void: await apps.lauf(self),
+		"etage": func() -> void: await load("res://skripte/pruefung_etage.gd").new().laufen(self), "oben": func() -> void: await load("res://skripte/pruefung_oben.gd").new().lauf(self), "menue": func() -> void: await load("res://skripte/pruefung_menue.gd").new().lauf(self), "programme": _programme, "aufgaben": _aufgaben, "apps": func() -> void: await apps.lauf(self),
 		"eingaben": _eingaben_neu, "teleport": _teleport, "dinge": func() -> void: await PruefungDinge.new().lauf(self, _haupt)}
 	for t: String in teile:
 		if not OS.get_environment("FO_NUR") or t in OS.get_environment("FO_NUR").split(","):
@@ -361,8 +361,8 @@ func _programme() -> void:
 		Programme.hinzufuegen({"id": "x%d" % i, "name": "Programm %d" % i, "befehl": "true", "symbol": "", "terminal": false})
 	Programme.hinzufuegen(p)
 	await _warte(0.2)
-	_soll("Startseite bekommt eine zweite Seite", _os._seitenzahl == 2, _os._seitenzahl)
-	_os.blaettern(1)
+	_soll("Startseite bekommt eine zweite Seite", _os._start.seitenzahl == 2, _os._start.seitenzahl)
+	_os._start.blaettern(1)
 	await _warte(0.5)
 	await _klick(_os._icons["linux:probe-uhr.desktop"])
 	_soll("Programm läuft auf dem Monitor", await _warte_auf(func() -> bool: return _os.offen != null and _os.fenster.laeuft() and _os.fenster.textur.get_width() == 640, 12.0))

@@ -277,9 +277,9 @@ func _chef(c: String, lage: Transform3D) -> void:
 	stelle("maus", c, Vector3(2.58, t, 1.19))
 	stelle("wuerfel", c, Vector3(-0.83, t, 0.66), 0.4)
 	stelle("wuerfel", c, Vector3(-0.87, t, 0.71), 1.1)
-	stelle("papierball", c, Vector3(-0.86, t + 0.031, 0.92))
-	stelle("papierball", c, Vector3(-0.95, t + 0.031, 0.98), 2.0)
-	stelle("papierball", c, Vector3(-1.05, t + 0.031, 0.92), 4.0)
+	stelle("papierball", c, Vector3(-1.12, t + 0.031, 0.91))
+	stelle("papierball", c, Vector3(-1.05, t + 0.031, 1.01), 2.0)
+	stelle("papierball", c, Vector3(-1.19, t + 0.031, 1.01), 4.0)
 	stelle("papierkorb", c, Vector3(-0.55, 0.001, 1.72))
 	_dann(c, func() -> void:
 		pendel = Spielereien.Kugelpendel.new(c)

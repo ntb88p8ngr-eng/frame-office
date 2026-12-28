@@ -10,8 +10,10 @@ var _zoll_regler: HSlider
 var _waehler: Array[Callable] = []
 
 
+const FARBEN := ["ff8533", "ff5a5f", "e0608a", "a06bff", "4d8dff", "20b8c8", "35c26b", "f2c033", "d8dce6"]
 const BEREICHE := [
 	["allgemein", "Allgemein", "Start, Updates, Version", "#8a93a5"],
+	["menue", "Hauptmenü", "Symbole, Leiste, Widgets, Farbe", "#e0608a"],
 	["schirme", "Bildschirme", "Größe, Schärfe, App beim Start", "#3f8cff"],
 	["bewegung", "Bewegung und Körper", "Höhe, Laufen, Teleport, Drehen", "#35c26b"],
 	["controller", "Controller", "Was welche Taste macht", "#7c6bff"],
@@ -94,7 +96,7 @@ func _eintrag(a: Array, an: bool) -> Button:
 	f.custom_minimum_size = Vector2(56, 56)
 	f.size_flags_vertical = SIZE_SHRINK_CENTER
 	f.mouse_filter = MOUSE_FILTER_IGNORE
-	var i := UI.bildflaeche(load("res://icons/z_%s.svg" % {"allgemein": "neu", "schirme": "voll", "bewegung": "hand", "controller": "griff", "tastatur": "tastatur", "ton": "lautsprecher", "leistung": "play", "programme": "plus", "zugaenge": "senden"}[a[0]]))
+	var i := UI.bildflaeche(load("res://icons/z_%s.svg" % {"allgemein": "neu", "schirme": "voll", "bewegung": "hand", "controller": "griff", "tastatur": "tastatur", "ton": "lautsprecher", "leistung": "play", "programme": "plus", "zugaenge": "senden", "helfer": "mikro", "menue": "groesse"}[a[0]]))
 	i.custom_minimum_size = Vector2(38, 38)
 	i.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var m := CenterContainer.new()
@@ -182,8 +184,105 @@ func _schirme() -> void:
 		["Direkt auf die Linsen", _an_aus("schirm_ebenen")],
 	])
 	_inhalt.add_child(UI.text("Direkt auf die Linsen ist am schärfsten. Bleibt ein Bildschirm schwarz, schalte es aus.", 24, 430, UI.LEISE))
-	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
 	_startapp()
+
+
+## Aussehen der Startseite. Gilt für alle Monitore, oder nur für diesen, wenn er ein eigenes Menü hat.
+func _menue() -> void:
+	var k := os.kennung
+	var d := Startseite.laden(k)
+	var neu := func(was: String, wert: Variant) -> void:
+		Startseite.setze(k, was, wert)
+		_nochmal("menue")
+	var wahl := func(namen: Array, was: String, werte: Array, breite := 130) -> HBoxContainer:
+		var z := UI.zeile(10)
+		for i in namen.size():
+			var b := UI.knopf(namen[i], func() -> void: neu.call(was, werte[i]), d[was] == werte[i], 26)
+			b.custom_minimum_size.x = breite
+			z.add_child(b)
+		return z
+	_gruppe("Symbole", [
+		["Apps verschieben, Ordner, ausblenden", UI.knopf("Jetzt anordnen", func() -> void:
+			os.nach_hause()
+			os._start.setze_anordnen(true), true, 26)],
+		["Spalten", wahl.call(["4", "5", "6", "7", "8"], "spalten", [4, 5, 6, 7, 8], 84)],
+		["Zeilen", wahl.call(["2", "3", "4", "5"], "zeilen", [2, 3, 4, 5], 84)],
+		["Größe", UI.regler(0.45, 1.1, d.symbol, func(w: float) -> void: Startseite.setze(k, "symbol", w))],
+		["Namen unter den Symbolen", UI.schalter(d.namen, func(w: bool) -> void: Startseite.setze(k, "namen", w))],
+	])
+	_gruppe("Leiste", [
+		["Platz", wahl.call(["Unten", "Oben", "Links", "Rechts", "Aus"], "leiste_ort", ["unten", "oben", "links", "rechts", "aus"], 104)],
+		["Größe", UI.regler(0.5, 1.4, d.leiste_symbol, func(w: float) -> void: Startseite.setze(k, "leiste_symbol", w))],
+		["Namen", UI.schalter(d.leiste_namen, func(w: bool) -> void: Startseite.setze(k, "leiste_namen", w))],
+		["Hintergrund", UI.schalter(d.leiste_flaeche, func(w: bool) -> void: Startseite.setze(k, "leiste_flaeche", w))],
+	])
+	_gruppe("Widgets", [["Platz", wahl.call(["Links", "Rechts", "Aus"], "widgets", ["links", "rechts", "aus"])]])
+	var f := UI.zeile(12)
+	for c: String in FARBEN:
+		var an := String(Einst.hole("os_farbe")).to_lower() == c
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.custom_minimum_size = Vector2(60, 60)
+		for z in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(z, UI.box(Color(c), 30, 0, Color.WHITE if an else Color(0, 0, 0, 0)))
+		b.pressed.connect(func() -> void:
+			Einst.setze("os_farbe", c)
+			_nochmal("menue"))
+		f.add_child(b)
+	_gruppe("Farben", [["Akzent", f], ["Hintergrund", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
+	_gruppe(ChefOS.monitorname(k), [
+		["Eigenes Hauptmenü nur für diesen Monitor", UI.schalter(Startseite.eigenes(k), func(w: bool) -> void:
+			var e: Dictionary = (Einst.hole("menue_eigen") as Dictionary).duplicate(true)
+			if w:
+				e[k] = Startseite.laden(k)
+			else:
+				e.erase(k)
+			Einst.setze("menue_eigen", e)
+			_nochmal("menue"))],
+		["Alles zurücksetzen", UI.knopf("Zurücksetzen", func() -> void:
+			Startseite.speichern(k, {})
+			_nochmal("menue"), false, 26)],
+	])
+	_handmenue()
+
+
+## Schnellzugriffe im Handmenü: welche und in welcher Reihenfolge
+func _handmenue() -> void:
+	_inhalt.add_child(UI.text("Schnellzugriffe im Handmenü", 27, 640, UI.LEISE))
+	var k := UI.karte(24, UI.KARTE, 32)
+	_inhalt.add_child(k)
+	var v := UI.spalte(8)
+	k.add_child(v)
+	var l := HandMenue.reihe()
+	var aus: Array = Einst.hole("handmenue_aus")
+	for i in l.size():
+		var id: String = l[i]
+		var z := UI.zeile(12)
+		z.add_child(UI.dehnen(UI.text(HandMenue.name_von(id), 28, 500)))
+		for w: Array in [["Hoch", -1], ["Runter", 1]]:
+			var b := UI.knopf(w[0], func() -> void:
+				var n := l.duplicate()
+				n.remove_at(i)
+				n.insert(clampi(i + w[1], 0, n.size()), id)
+				Einst.setze("handmenue_reihe", n)
+				_nochmal("menue"), false, 24)
+			b.disabled = i + w[1] < 0 or i + w[1] >= l.size()
+			z.add_child(b)
+		z.add_child(UI.schalter(id not in aus, func(an: bool) -> void:
+			var n := (Einst.hole("handmenue_aus") as Array).filter(func(x: Variant) -> bool: return x != id)
+			if not an:
+				n.append(id)
+			Einst.setze("handmenue_aus", n)))
+		v.add_child(z)
+
+
+## Bereich neu aufbauen, ohne dass die Rolle nach oben springt
+func _nochmal(b: String) -> void:
+	var wo := _rolle.scroll_vertical
+	zeigen(b)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_rolle.scroll_vertical = wo
 
 
 ## Welche App dieser Monitor beim Start zeigt. Gilt nur für den Monitor, an dem man es einstellt.

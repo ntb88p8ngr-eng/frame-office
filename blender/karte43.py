@@ -31,6 +31,7 @@ for r in ("foyer", "statistik", "medi", "kammer"):
     for n, ps in netze.lesen(os.path.join(RAEUME, f"raum_{r}.glb")).items():
         if not n.startswith("pfl_"):
             eintragen(ps)
+voll[int((63.85 - Z0) * S):int((64.65 - Z0) * S), int((6.70 - X0) * S):int((7.70 - X0) * S)] = 0        # durch den Perlenvorhang geht man einfach durch
 frei = (voll == 0).astype(np.uint8)
 frei[:int((54 - Z0) * S)] = 0
 abst = cv2.distanceTransform(frei, cv2.DIST_L2, 5) / S

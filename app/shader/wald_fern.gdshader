@@ -74,9 +74,9 @@ void fragment() {
 			f = mix(unten, oben, clamp(fr, 0.0, 0.85));
 			// Schaum an Ufer und Steinen, Glitzer zur Sonne hin
 			float saum = smoothstep(0.16, 0.02, tief) * smoothstep(0.52, 0.80, rausch(q * vec2(9.0, 15.0) - vec2(TIME * 1.6, 0.0)));
-			float strahn = smoothstep(0.70, 0.86, rausch(q * vec2(2.2, 9.0) - vec2(TIME * 1.1, 0.0))) * 0.16;
+			float strahn = smoothstep(0.70, 0.86, rausch(q * vec2(2.2, 9.0) - vec2(TIME * 1.1, 0.0))) * 0.07;
 			f += vec3(0.62, 0.66, 0.64) * (saum * 0.55 + strahn) * clamp(6.0 / fern, 0.2, 1.0);
-			f += vec3(1.0, 0.82, 0.55) * pow(clamp(dot(r, normalize(vec3(-0.33, 0.62, -0.70))), 0.0, 1.0), 90.0) * 1.3;
+			f += vec3(1.0, 0.82, 0.55) * pow(clamp(dot(r, normalize(vec3(-0.33, 0.62, -0.70))), 0.0, 1.0), 90.0) * 0.9;
 		}
 	}
 	if (art >= 2) {                         // das Blätterdach bewegt die Lichtflecken

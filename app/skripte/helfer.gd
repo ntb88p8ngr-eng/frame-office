@@ -146,7 +146,7 @@ func _teil(szene: Node, n: String, eltern: Node3D) -> MeshInstance3D:
 
 ## Freie Stelle auf dem Chef-Schreibtisch, rechts vom Monitor
 func _tischplatz() -> Vector3:
-	return _haupt.welt.ort("helfer") if (_haupt.welt.anker as Dictionary).has("helfer") else Vector3(-1.02, 0.752 + HOCH, 0.62)
+	return _haupt.welt.ort("helfer") if (_haupt.welt.anker as Dictionary).has("helfer") else Vector3(-0.86, 0.752 + HOCH, 0.90)
 
 
 func _modus() -> void:

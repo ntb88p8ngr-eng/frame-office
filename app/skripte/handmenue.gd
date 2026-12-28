@@ -137,21 +137,36 @@ func _dann(tun: Callable) -> Callable:
 		tun.call()
 
 
+## Alle Schnellzugriffe. Welche erscheinen und in welcher Reihenfolge, steht in den Einstellungen; Apps sind auch möglich.
+const SCHNELL := {"os": "Chef-OS schwebend", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "bild": "Bild aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
+	"app:claude": "Claude", "app:spotify": "Spotify", "app:ueberwachung": "Überwachung", "app:insight": "Insight", "app:fenster": "Fenster", "app:einstellungen": "Einstellungen", "ort:statistik": "Zum Statistikraum", "ort:medi": "Zum Meditationsraum", "ort:kammer": "Zur Gaming-Kammer"}
+
+
+static func name_von(id: String) -> String:
+	return SCHNELL.get(id, id)
+
+
+static func reihe() -> Array:
+	var l := (Einst.hole("handmenue_reihe") as Array).filter(func(x: Variant) -> bool: return x is String and x in SCHNELL)
+	for id: String in SCHNELL:
+		if id not in l:
+			l.append(id)
+	return l
+
+
+func _schnelltaste(id: String) -> Callable:
+	if id.begins_with("app:"):
+		return _dann(func() -> void: haupt.os_fenster(id.trim_prefix("app:")))
+	if id.begins_with("ort:"):
+		return _dann(func() -> void: reisen.emit(id.trim_prefix("ort:")))
+	return {"os": _dann(func() -> void: haupt.os_fenster()), "tastatur": func() -> void: SchwebeTastatur.jetzt.umschalten(), "desktop": _dann(func() -> void: haupt.desktop()),
+		"platz": _dann(func() -> void: _spieler.setzen("chef")), "licht": func() -> void: haupt.licht_umschalten(), "foto": _dann(func() -> void: haupt.foto()),
+		"bild": func() -> void: _zeigen("bilder"), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
+
+
 func _schnell() -> void:
-	_kacheln([
-		["Chef-OS schwebend", _dann(func() -> void: haupt.os_fenster()), true],
-		["Tastatur", func() -> void: SchwebeTastatur.jetzt.umschalten()],
-		["Linux-Desktop", _dann(func() -> void: haupt.desktop())],
-		["Zurück an den Platz", _dann(func() -> void: _spieler.setzen("chef"))],
-		["Licht an / aus", func() -> void: haupt.licht_umschalten()],
-		["Foto machen", func() -> void:
-			visible = false
-			haupt.foto()],
-		["Bild aufhängen", func() -> void: _zeigen("bilder")],
-		["ChefAI rufen", _dann(func() -> void: haupt.helfer.rufen())],
-		["Fernbedienung", func() -> void: SchwebeTastatur.jetzt.fern()],
-		["Taskmanager", _dann(func() -> void: haupt.os_fenster("aufgaben"))],
-	])
+	var aus: Array = Einst.hole("handmenue_aus")
+	_kacheln(reihe().filter(func(id: String) -> bool: return id not in aus).map(func(id: String) -> Array: return [name_von(id), _schnelltaste(id), id == "os"]))
 	_inhalt.add_child(UI.trenner())
 	var z := UI.zeile(16)
 	var l := UI.text("Lautstärke", 28, 500)

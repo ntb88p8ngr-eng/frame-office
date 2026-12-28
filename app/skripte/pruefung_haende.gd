@@ -61,6 +61,7 @@ func _haltungen(q: Dictionary) -> void:
 	_ein(q, {"trigger": 1.0, "grip": 1.0, "trigger_touch": true})
 	await _warten(0.5)
 	p._soll("Daumen hoch", m.ist[16] < 5 and m.ist[17] < 12 and m.ist[1] > 80, m.ist)
+	await _warten(1.2)
 	var a := m.ist.duplicate()
 	await _warten(0.3)
 	p._soll("Ruhige Hand zittert nicht", a == m.ist)

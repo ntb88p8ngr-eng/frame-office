@@ -8,12 +8,13 @@ const GRUND := Color(0.047, 0.052, 0.068)
 const KARTE := Color(1, 1, 1, 0.075)
 const KARTE_HELL := Color(1, 1, 1, 0.14)
 const LINIE := Color(1, 1, 1, 0.09)
-const AKZENT := Color(1.0, 0.52, 0.20)
+static var AKZENT := Color(1.0, 0.52, 0.20)        ## einstellbar, siehe farbe()
 const GRUEN := Color(0.20, 0.80, 0.50)
 const ROT := Color(0.98, 0.33, 0.30)
 
 static var _schriften := {}
 static var _thema: Theme
+static var _haupt := {}              ## Flächen der Hauptknöpfe, geteilt: eine neue Farbe wirkt überall sofort
 
 
 static func schrift(gewicht := 400) -> Font:
@@ -89,6 +90,29 @@ static func thema() -> Theme:
 	return t
 
 
+## Neue Akzentfarbe für alle Oberflächen, als Farbtext wie "ff8533"
+static func farbe(t: String) -> void:
+	var c := Color.from_string(t, Color(1.0, 0.52, 0.20))
+	if c.is_equal_approx(AKZENT):
+		return
+	AKZENT = c
+	_faerben()
+
+
+static func _faerben() -> void:
+	if _haupt:
+		(_haupt.normal as StyleBoxFlat).bg_color = AKZENT.darkened(0.06)
+		(_haupt.hover as StyleBoxFlat).bg_color = AKZENT.lightened(0.1)
+		(_haupt.pressed as StyleBoxFlat).bg_color = AKZENT.darkened(0.2)
+	var t := thema()
+	(t.get_stylebox("grabber_area", "HSlider") as StyleBoxFlat).bg_color = AKZENT
+	(t.get_stylebox("grabber_area_highlight", "HSlider") as StyleBoxFlat).bg_color = AKZENT.lightened(0.15)
+	for k in ["LineEdit", "TextEdit"]:
+		(t.get_stylebox("focus", k) as StyleBoxFlat).border_color = Color(AKZENT, 0.8)
+		t.set_color("caret_color", k, AKZENT)
+		t.set_color("selection_color", k, Color(AKZENT, 0.35))
+
+
 static func kreis(d: int, f: Color) -> Texture2D:
 	var b := Image.create_empty(d, d, false, Image.FORMAT_RGBA8)
 	for y in d:
@@ -115,10 +139,12 @@ static func knopf(inhalt: String, tun: Callable, haupt := false, groesse := 28) 
 	b.add_theme_font_override("font", schrift(600))
 	b.add_theme_font_size_override("font_size", groesse)
 	if haupt:
-		for z: Array in [["normal", AKZENT.darkened(0.06)], ["hover", AKZENT.lightened(0.1)], ["pressed", AKZENT.darkened(0.2)]]:
-			var s: StyleBoxFlat = thema().get_stylebox(z[0], "Button").duplicate()
-			s.bg_color = z[1]
-			b.add_theme_stylebox_override(z[0], s)
+		if _haupt.is_empty():
+			for z in ["normal", "hover", "pressed"]:
+				_haupt[z] = thema().get_stylebox(z, "Button").duplicate()
+			_faerben()
+		for z: String in _haupt:
+			b.add_theme_stylebox_override(z, _haupt[z])
 		b.add_theme_color_override("font_color", Color(0.09, 0.04, 0.0))
 		b.add_theme_color_override("font_hover_color", Color(0.09, 0.04, 0.0))
 		b.add_theme_color_override("font_pressed_color", Color(0.09, 0.04, 0.0))

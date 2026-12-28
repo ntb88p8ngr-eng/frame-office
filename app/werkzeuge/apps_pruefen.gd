@@ -33,8 +33,8 @@ class Helfer extends Node:
 		if k == null:
 			_soll("Bedienelement ist da", false)
 			return
-		if _os.offen == null and _os._band and _os._band.is_ancestor_of(k):
-			_os.blaettern(floori((k.global_position.x - _os._band.global_position.x) / 1200.0))
+		if _os.offen == null and _os._start and _os._start.band.is_ancestor_of(k):
+			_os._start.blaettern(floori((k.global_position.x - _os._start.band.global_position.x) / _os._start.seiten_feld.size.x))
 			await _warte(0.4)
 		var px := k.get_global_rect().get_center()
 		_haupt.monitor.zeigen(px)

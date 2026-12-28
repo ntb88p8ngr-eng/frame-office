@@ -33,8 +33,6 @@ const APPS := [
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
-const DOCK := ["steamlink", "claude", "ueberwachung", "fruitbasket", "musik", "licht", "einstellungen"]
-const JE_SEITE := 15
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
 	[Color(0.02, 0.05, 0.07), Color(0.03, 0.34, 0.33), Color(0.05, 0.13, 0.32)],
@@ -49,13 +47,7 @@ var offen: AppBasis
 var fenster := Fensterspiegel.new()
 var _apps := {}
 var _icons := {}
-var _start: Control
-var _seiten: Control
-var _band: Control
-var _punkte: HBoxContainer
-var _seite := 0
-var _seitenzahl := 1
-var _wisch := 0.0
+var _start: Startseite
 var _startet := false
 var _ebene: Control
 var _rueck: ColorRect
@@ -67,7 +59,6 @@ var _uhr: Label
 var _akku: Label
 var _hinweise: VBoxContainer
 var widgets: WidgetLeiste
-var _widgetwahl: Control
 var kennung := ""               ## welcher Monitor das ist, z. B. "chef", "studio2", "statistik3"; vor add_child setzen
 var schlicht := false           ## für viele Monitore: ruhiger Hintergrund, Startseite erst beim Heimgehen, keine Mitteilungen des Teams
 var _pfeil: Control
@@ -76,6 +67,7 @@ var _bewegt_bis := 0
 
 
 func _ready() -> void:
+	UI.farbe(Einst.hole("os_farbe"))
 	theme = UI.thema()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var h := ColorRect.new()
@@ -91,8 +83,8 @@ func _ready() -> void:
 	Einst.geaendert.connect(func(n: String) -> void:
 		if n == "hintergrund" and not schlicht:
 			_faerben(m)
-		elif n == "programme" and _start:
-			_raster_bauen())
+		elif n == "os_farbe":
+			UI.farbe(Einst.hole("os_farbe")))
 	add_child(fenster)
 	if not schlicht:
 		_startseite()
@@ -232,133 +224,10 @@ func _bewegt(ms := 450) -> void:
 
 # ------------------------------------------------------------------ Startseite
 func _startseite() -> void:
-	_start = Control.new()
-	_start.set_anchors_preset(PRESET_FULL_RECT)
-	_start.mouse_filter = MOUSE_FILTER_IGNORE
+	_start = Startseite.new(self)
 	add_child(_start)
 	if _rueck:
 		move_child(_start, _rueck.get_index())    # später gebaut: trotzdem unter den Apps
-	widgets = WidgetLeiste.new(self)
-	widgets.position = Vector2(96, 96)
-	widgets.size = Vector2(500, 760)
-	widgets.bearbeiten.connect(_widgets_bearbeiten)
-	_start.add_child(widgets)
-	# App-Seiten rechts
-	_seiten = Control.new()
-	_seiten.position = Vector2(670, 100)
-	_seiten.size = Vector2(1200, 700)
-	_seiten.clip_contents = true
-	_seiten.gui_input.connect(_wischen)
-	_start.add_child(_seiten)
-	_punkte = UI.zeile(16)
-	_punkte.position = Vector2(670, 804)
-	_punkte.custom_minimum_size = Vector2(1200, 30)
-	_punkte.alignment = BoxContainer.ALIGNMENT_CENTER
-	_start.add_child(_punkte)
-	_raster_bauen()
-	# Dock
-	var dock := PanelContainer.new()
-	dock.add_theme_stylebox_override("panel", UI.box(Color(1, 1, 1, 0.13), 48, 20))
-	var z := UI.zeile(30)
-	dock.add_child(z)
-	for d in DOCK:
-		z.add_child(_appknopf(info(d), 128, false))
-	dock.position = Vector2(1920 / 2.0 - (128 * DOCK.size() + 30 * (DOCK.size() - 1) + 40) / 2.0, 862)
-	_start.add_child(dock)
-
-
-## Eigene Apps und hinzugefügte Linux-Programme, verteilt auf Seiten
-func _raster_bauen() -> void:
-	UI.leeren(_seiten)
-	UI.leeren(_punkte)
-	var alle := []
-	for a: Dictionary in APPS:
-		if a.id not in DOCK:
-			alle.append(_appknopf(a, 150, true))
-	for p: Dictionary in Programme.auf_startseite():
-		alle.append(_programmknopf(p, 150))
-	_seitenzahl = maxi(1, ceili(alle.size() / float(JE_SEITE)))
-	_seite = clampi(_seite, 0, _seitenzahl - 1)
-	_band = Control.new()
-	_band.mouse_filter = MOUSE_FILTER_IGNORE
-	_band.position.x = -_seite * 1200.0
-	_seiten.add_child(_band)
-	for s in _seitenzahl:
-		var g := GridContainer.new()
-		g.columns = 5
-		g.position = Vector2(s * 1200 + 20, 14)
-		g.mouse_filter = MOUSE_FILTER_IGNORE
-		g.add_theme_constant_override("h_separation", 56)
-		g.add_theme_constant_override("v_separation", 26)
-		_band.add_child(g)
-		for k: Control in alle.slice(s * JE_SEITE, (s + 1) * JE_SEITE):
-			g.add_child(k)
-		if _seitenzahl > 1:
-			var b := Button.new()
-			b.focus_mode = FOCUS_NONE
-			b.custom_minimum_size = Vector2(34, 34)
-			for z in ["normal", "hover", "pressed"]:
-				b.add_theme_stylebox_override(z, StyleBoxEmpty.new())
-			b.draw.connect(func() -> void: b.draw_circle(Vector2(17, 17), 8, Color(1, 1, 1, 0.95 if s == _seite else 0.35), true, -1, true))
-			b.pressed.connect(func() -> void: blaettern(s))
-			_punkte.add_child(b)
-
-
-func blaettern(s: int) -> void:
-	_seite = clampi(s, 0, _seitenzahl - 1)
-	_bewegt()
-	create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).tween_property(_band, "position:x", -_seite * 1200.0, 0.3)
-	for p: Control in _punkte.get_children():
-		p.queue_redraw()
-
-
-func _wischen(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed:
-				_wisch = e.position.x
-			elif absf(e.position.x - _wisch) > 90:
-				blaettern(_seite + (1 if e.position.x < _wisch else -1))
-		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
-			blaettern(_seite + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
-
-
-## Symbol eines Linux-Programms. Kurz tippen öffnet es, halten zeigt die Auswahl.
-func _programmknopf(p: Dictionary, d: int) -> Control:
-	var v := _appknopf({"id": "linux:" + String(p.id), "name": p.name, "icon": "fenster"}, d, true)
-	var b: TextureButton = v.get_child(0)
-	b.texture_normal = Programme.bild(p.symbol)
-	for c: Dictionary in b.pressed.get_connections():
-		b.pressed.disconnect(c.callable)
-	var seit := [0]
-	b.button_down.connect(func() -> void: seit[0] = Time.get_ticks_msec())
-	b.pressed.connect(func() -> void:
-		if Time.get_ticks_msec() - seit[0] > 550:
-			_programmwahl(p)
-		else:
-			programm(p, false))
-	return v
-
-
-func _programmwahl(p: Dictionary) -> void:
-	var g := ColorRect.new()
-	g.color = Color(0, 0, 0, 0.6)
-	g.set_anchors_preset(PRESET_FULL_RECT)
-	var m := CenterContainer.new()
-	m.set_anchors_preset(PRESET_FULL_RECT)
-	g.add_child(m)
-	var k := UI.karte(36, Color(0.13, 0.14, 0.18), 40)
-	k.custom_minimum_size.x = 640
-	m.add_child(k)
-	var v := UI.spalte(16)
-	k.add_child(v)
-	v.add_child(UI.text(p.name, 38, 700))
-	for a: Array in [["Auf diesem Monitor öffnen", programm.bind(p, false)], ["Im Raum schweben lassen", programm.bind(p, true)], ["Von der Startseite entfernen", Programme.entfernen.bind(p.id)], ["Abbrechen", Callable()]]:
-		v.add_child(UI.knopf(a[0], func() -> void:
-			g.queue_free()
-			if a[1].is_valid():
-				a[1].call(), false, 30))
-	add_child(g)
 
 
 ## Startet ein Linux-Programm und zeigt es hier oder schwebend
@@ -436,45 +305,6 @@ func info(id: String) -> Dictionary:
 		if a.id == id:
 			return a
 	return {}
-
-
-## Beim Anpassen liegt die Auswahl der Widgets über den App-Symbolen
-func _widgets_bearbeiten(an: bool) -> void:
-	_seiten.visible = not an
-	_punkte.visible = not an
-	if is_instance_valid(_widgetwahl):
-		_widgetwahl.queue_free()
-	if an:
-		_widgetwahl = widgets.auswahl()
-		_widgetwahl.position = Vector2(670, 96)
-		_widgetwahl.custom_minimum_size = Vector2(1180, 0)
-		_start.add_child(_widgetwahl)
-
-
-func _appknopf(a: Dictionary, d: int, mit_name: bool) -> Control:
-	var v := UI.spalte(10)
-	var b := TextureButton.new()
-	b.texture_normal = load("res://icons/%s.svg" % a.icon)
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_SCALE
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	b.custom_minimum_size = Vector2(d, d)
-	b.focus_mode = FOCUS_NONE
-	b.pivot_offset = Vector2(d, d) / 2
-	b.mouse_entered.connect(func() -> void: b.create_tween().tween_property(b, "scale", Vector2.ONE * 1.05, 0.1))
-	b.mouse_exited.connect(func() -> void: b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))
-	b.button_down.connect(func() -> void: b.modulate = Color(0.72, 0.72, 0.72))
-	b.button_up.connect(func() -> void: b.modulate = Color.WHITE)
-	b.pressed.connect(func() -> void: oeffnen(a.id))
-	b.size_flags_horizontal = SIZE_SHRINK_CENTER
-	_icons[a.id] = b
-	v.add_child(b)
-	if mit_name:
-		var l := UI.text(a.name, 25, 560)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.custom_minimum_size = Vector2(d + 24, 0)
-		v.add_child(l)
-	return v
 
 
 const MONATE := ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
@@ -565,7 +395,7 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		offen.gezeigt(ziel)
 		app_gewechselt.emit(id)
 		return
-	var k: Control = _icons[id]
+	var k: Control = _icons.get(id, _start)
 	var mitte := k.global_position + k.size / 2
 	r.pivot_offset = mitte
 	r.scale = Vector2.ONE * 0.12
@@ -604,7 +434,7 @@ func _schliessen(animiert: bool) -> void:
 	_balken.visible = false
 	_rueck.visible = false
 	_start.visible = true
-	var k: Control = _icons[a.info.id]
+	var k: Control = _icons.get(a.info.id, _start)
 	r.pivot_offset = k.global_position + k.size / 2
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(r, "scale", Vector2.ONE * 0.1, 0.28)

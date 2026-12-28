@@ -240,7 +240,8 @@ func betreten() -> void:
 	_haupt.lebendig.versetzt()
 	if _fenster == null or not is_instance_valid(_fenster):
 		_fenster = _haupt.os_fenster("", "wald")
-	_fenster.global_transform = Transform3D(Basis(Vector3.UP, 0.42), ORT + Vector3(-0.62, 1.22, -1.15))
+	_fenster._groesser(0.76)
+	_fenster.global_transform = Transform3D(Basis(Vector3.UP, 0.62), ORT + Vector3(-0.92, 1.12, -1.18))
 	Einst.setze("wald_gefunden", true)
 
 

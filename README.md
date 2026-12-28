@@ -36,6 +36,8 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Augenhöhe, Sticks 
 
 **Handmenü:** Schnellzugriffe, alle Orte und eigene Teleportpunkte, schwebende Fenster (auch ein zweites Chef-OS oder der Linux-Desktop), Bilder an die Wand hängen, Foto machen, Lautstärke, Licht, Augenhöhe.
 
+**Tastatur und Maus auf dem Tisch:** Sie funktionieren wirklich. Mit den Fingerkuppen tippen, die Maus greifen und schieben. Eingaben gehen an den Bildschirm des Tisches, auch in Linux-Programme. Die Belegung stellst du unter Einstellungen → Tastatur ein.
+
 **Schwebende Tastatur:** erscheint bei Textfeldern oder über das Handmenü. Beide Hände tippen gleichzeitig, mit Strahl oder Finger. Belegung: Deutsch, US, UK, Französisch, Schweiz. Zweite Seite: Fernbedienung für TV-Oberflächen.
 
 ## Räume

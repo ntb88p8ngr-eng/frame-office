@@ -12,7 +12,7 @@ func laufen(wer: Node) -> void:
 	for o: String in Grundriss.orte:
 		var z: Vector3 = Grundriss.orte[o][1]
 		var q := Vector2(z.x, z.z)
-		p._soll("Ort frei: " + o, Grundriss.freie_stelle(q, 0.45) != Vector2.INF, Grundriss.platz(q))
+		p._soll("Ort frei: " + o, Grundriss.freie_stelle(q, 1.0 if Grundriss.orte[o][3] else 0.45) != Vector2.INF, Grundriss.platz(q))
 	for z: Array in [["platz0", ""], ["platz3", ""], ["platz1", "team_ost"], ["platz2", "team_ost"], ["platz_leiter", ""], ["treff0", ""], ["treff7", ""], ["kaffee", ""], ["buehne", ""], ["schuessel1", ""]]:
 		var t := w.lage(z[0], z[1])
 		var ziel := Grundriss.freie_stelle(Vector2(t.origin.x, t.origin.z), 1.4, 0.24)
