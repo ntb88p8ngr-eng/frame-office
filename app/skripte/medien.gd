@@ -135,6 +135,7 @@ func tun(was: String, wert: Variant = null) -> void:
 			s.stelle = stelle()
 			s.wann = Time.get_ticks_msec()
 			s.laeuft = not s.laeuft
+			wert = s.laeuft                  # inzwischen kann ein neuer Stand gekommen sein
 			_gesperrt_bis = Time.get_ticks_msec() + 1200
 		"zufall":
 			wert = s.zufall != true

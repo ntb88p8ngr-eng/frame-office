@@ -241,7 +241,7 @@ func tun(was: String, wert: Variant = null) -> bool:
 	var p := HTTPClient.METHOD_PUT
 	var a := {}
 	match was:
-		"umschalten": a = await rufen("/me/player/play" if stand.get("laeuft") else "/me/player/pause", p)
+		"umschalten": a = await rufen("/me/player/play" if wert else "/me/player/pause", p)
 		"vor": a = await rufen("/me/player/next", HTTPClient.METHOD_POST)
 		"zurueck": a = await rufen("/me/player/previous", HTTPClient.METHOD_POST)
 		"springen": a = await rufen("/me/player/seek?position_ms=%d" % int(float(wert) * 1000), p)

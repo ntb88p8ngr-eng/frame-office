@@ -198,9 +198,14 @@ func _lauf() -> void:
 	_soll("Hand: Abzug öffnet App", _os.offen != null and _os.offen.info.id == "licht")
 	_os.nach_hause()
 	await _warte(0.4)
+	# Hier zählt der vorgegebene Punkt, nicht die Kuppe des Handmodells: Das steht im Test woanders
+	var modell: Variant = hand.get("modell")
+	hand.erase("modell")
 	for t in [0.10, 0.04, -0.01, -0.01, 0.05]:
 		_haupt.spieler.fuehren(hand, wo + Vector3(t + 0.03, 0, 0), Vector3(-1, 0, 0), 0.0, 0.0, 0.016)
 		await get_tree().process_frame
+	if modell:
+		hand["modell"] = modell
 	await _warte(0.4)
 	_soll("Hand: Berühren öffnet App", _os.offen != null and _os.offen.info.id == "licht")
 	_os.nach_hause()
