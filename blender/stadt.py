@@ -9,6 +9,7 @@ import random
 import sys
 
 import bpy
+from mathutils import Vector as V3
 import numpy as np
 from PIL import Image
 
@@ -187,7 +188,7 @@ def dunst(n, shader_out, ausgang, staerke=2600.0):
     n.link(ms.outputs[0], ausgang.inputs[0])
 
 
-def turm_material(name, basis, rauh, metall, zelle_b, zelle_h, anteil, warm, hell):
+def turm_material(name, basis, rauh, metall, zelle_b, zelle_h, anteil, warm, hell, muster="raster"):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     t = mat.node_tree
@@ -196,31 +197,30 @@ def turm_material(name, basis, rauh, metall, zelle_b, zelle_h, anteil, warm, hel
     out = n.neu("ShaderNodeOutputMaterial")
     geo = n.neu("ShaderNodeNewGeometry")
     oi = n.neu("ShaderNodeObjectInfo")
-    # lokale Koordinaten in Metern, damit gedrehte Türme gerade Fenster haben
+    # UV = Abwicklung der Fassade in Metern: So sitzen Fenster auch auf runden und verdrehten Türmen richtig
     tc = n.neu("ShaderNodeTexCoord")
     sep = n.neu("ShaderNodeSeparateXYZ")
-    n.link(tc.outputs["Object"], sep.inputs[0])
+    n.link(tc.outputs["UV"], sep.inputs[0])
     nrm = n.neu("ShaderNodeSeparateXYZ")
-    n.link(tc.outputs["Normal"], nrm.inputs[0])
-    seite = n.m("GREATER_THAN", n.m("ABSOLUTE", nrm.outputs[0]), .5)
-    dach = n.m("GREATER_THAN", n.m("ABSOLUTE", nrm.outputs[2]), .5)
-    u = n.m("ADD", n.m("MULTIPLY", sep.outputs[1], seite),
-            n.m("MULTIPLY", sep.outputs[0], n.m("SUBTRACT", 1.0, seite)))
+    n.link(geo.outputs["Normal"], nrm.inputs[0])
+    dach = n.m("GREATER_THAN", n.m("ABSOLUTE", nrm.outputs[2]), .8)
+    u = sep.outputs[0]
     fu = n.m("DIVIDE", n.m("ADD", u, 500), zelle_b)
-    fv = n.m("DIVIDE", sep.outputs[2], zelle_h)
+    fv = n.m("DIVIDE", sep.outputs[1], zelle_h)
     cu, cv = n.m("FRACT", fu), n.m("FRACT", fv)
     iu, iv = n.m("FLOOR", fu), n.m("FLOOR", fv)
-    ein = n.m("MULTIPLY", n.m("MULTIPLY", n.m("GREATER_THAN", cu, .10), n.m("LESS_THAN", cu, .90)),
-              n.m("MULTIPLY", n.m("GREATER_THAN", cv, .20), n.m("LESS_THAN", cv, .86)))
+    l_, r_, u_, o_ = {"raster": (.10, .90, .20, .86), "baender": (.02, .98, .30, .80), "streifen": (.24, .76, .06, .97), "loch": (.28, .72, .26, .74)}[muster]
+    ein = n.m("MULTIPLY", n.m("MULTIPLY", n.m("GREATER_THAN", cu, l_), n.m("LESS_THAN", cu, r_)),
+              n.m("MULTIPLY", n.m("GREATER_THAN", cv, u_), n.m("LESS_THAN", cv, o_)))
     vec = n.neu("ShaderNodeCombineXYZ")
     n.link(n.m("ADD", iu, n.m("MULTIPLY", oi.outputs["Random"], 977)), vec.inputs[0])
-    n.link(n.m("ADD", iv, n.m("MULTIPLY", seite, 313)), vec.inputs[1])
+    n.link(iv, vec.inputs[1])
     wn = n.neu("ShaderNodeTexWhiteNoise", noise_dimensions="2D")
     n.link(vec.outputs[0], wn.inputs["Vector"])
     # ganze Stockwerke sind öfter gemeinsam an
     vec2 = n.neu("ShaderNodeCombineXYZ")
     n.link(n.m("ADD", iv, n.m("MULTIPLY", oi.outputs["Random"], 531)), vec2.inputs[0])
-    n.link(n.m("FLOOR", n.m("DIVIDE", iu, 6)), vec2.inputs[1])
+    n.link(n.m("FLOOR", n.m("DIVIDE", iu, {"baender": 14, "streifen": 3}.get(muster, 6))), vec2.inputs[1])
     wn2 = n.neu("ShaderNodeTexWhiteNoise", noise_dimensions="2D")
     n.link(vec2.outputs[0], wn2.inputs["Vector"])
     schwelle = n.m("MULTIPLY", n.m("ADD", n.m("MULTIPLY", wn2.outputs["Value"], 1.6), .02), anteil * .72)
@@ -234,7 +234,12 @@ def turm_material(name, basis, rauh, metall, zelle_b, zelle_h, anteil, warm, hel
     kraft = n.m("MULTIPLY", n.m("MULTIPLY", an, n.m("ADD", .25, n.m("MULTIPLY", sepc.outputs[2], hell))),
                 n.m("SUBTRACT", 1.0, dach))
     bs = n.neu("ShaderNodeBsdfPrincipled")
-    bs.inputs["Base Color"].default_value = (*basis, 1)
+    # jedes Haus etwas anders gefärbt
+    hs = n.neu("ShaderNodeHueSaturation")
+    hs.inputs["Color"].default_value = (*basis, 1)
+    n.link(n.m("ADD", .46, n.m("MULTIPLY", oi.outputs["Random"], .08)), hs.inputs["Hue"])
+    n.link(n.m("ADD", .6, n.m("MULTIPLY", n.m("FRACT", n.m("MULTIPLY", oi.outputs["Random"], 37)), .9)), hs.inputs["Value"])
+    n.link(hs.outputs[0], bs.inputs["Base Color"])
     bs.inputs["Metallic"].default_value = metall
     n.link(n.m("ADD", n.m("MULTIPLY", ein, rauh - .55), .55), bs.inputs["Roughness"])
     n.link(mixc.outputs[2], bs.inputs["Emission Color"])
@@ -244,11 +249,14 @@ def turm_material(name, basis, rauh, metall, zelle_b, zelle_h, anteil, warm, hel
 
 
 tuerme = [
-    turm_material("Glas_blau", (.05, .075, .10), .10, .55, 1.6, 3.8, .34, .55, 2.0),
+    turm_material("Glas_blau", (.05, .075, .10), .10, .55, 1.6, 3.8, .34, .55, 2.0, "baender"),
     turm_material("Glas_dunkel", (.022, .026, .034), .07, .6, 1.5, 3.9, .26, .4, 1.8),
     turm_material("Beton", (.14, .125, .11), .30, .1, 2.6, 3.4, .33, .78, 1.6),
-    turm_material("Ziegel", (.12, .055, .04), .40, .0, 2.4, 3.2, .36, .9, 1.4),
-    turm_material("Hell", (.24, .23, .22), .22, .2, 3.0, 3.6, .30, .6, 1.8),
+    turm_material("Ziegel", (.12, .055, .04), .40, .0, 2.4, 3.2, .36, .9, 1.4, "loch"),
+    turm_material("Hell", (.24, .23, .22), .22, .2, 3.0, 3.6, .30, .6, 1.8, "streifen"),
+    turm_material("Kupfer", (.060, .115, .095), .35, .3, 2.2, 3.7, .30, .7, 1.7, "streifen"),
+    turm_material("Gold", (.17, .115, .050), .14, .7, 1.8, 4.0, .30, .85, 1.9, "baender"),
+    turm_material("Sandstein", (.21, .155, .10), .45, .0, 2.8, 3.5, .34, .92, 1.5, "loch"),
 ]
 
 
@@ -269,20 +277,155 @@ def licht_mat(name, farbe, kraft):
 rot = licht_mat("rot", (1, .05, .02), 14)
 krone_w = licht_mat("krone_w", (1, .72, .42), 5)
 krone_b = licht_mat("krone_b", (.35, .65, 1), 5)
+neon = [licht_mat("neon%d" % i, f, 4.5) for i, f in enumerate([(1, .10, .45), (.08, .75, 1), (1, .42, .06), (.45, .15, 1), (.15, 1, .55)])]
 
 
-def kiste(x, y, b, t, h, z0, mat, dreh=0.0):
+def koerper(x, y, z0, grund, schnitte, mat, dreh=0.0, deckel=True):
+    """Turm aus einem Grundriss (Punktliste) und Schnitten (Höhe, Maß, Verdrehung, Versatz x, Versatz y).
+    UV: Abwicklung in Metern. Senkrechte Kanten bleiben hart, weil jede Fassade eigene Ecken hat."""
+    k = len(grund)
+    seiten = [math.dist(grund[i], grund[(i + 1) % k]) for i in range(k)]
+    weg = np.concatenate([[0], np.cumsum(seiten)])
+    v, f, uv = [], [], []
+
+    def punkt(p, q):
+        h, m, d, ox, oy = q
+        a, b = p[0] * m, p[1] * m
+        return (a * math.cos(d) - b * math.sin(d) + ox, a * math.sin(d) + b * math.cos(d) + oy, h)
+
+    for q0, q1 in zip(schnitte, schnitte[1:]):
+        for i in range(k):
+            a, b = grund[i], grund[(i + 1) % k]
+            o = len(v)
+            v += [punkt(a, q0), punkt(b, q0), punkt(b, q1), punkt(a, q1)]
+            f.append((o, o + 1, o + 2, o + 3))
+            uv += [(weg[i] + 500, q0[0]), (weg[i + 1] + 500, q0[0]), (weg[i + 1] + 500, q1[0]), (weg[i] + 500, q1[0])]
+    if deckel:
+        o = len(v)
+        v += [punkt(p, schnitte[-1]) for p in grund]
+        f.append(tuple(range(o, o + k)))
+        uv += [(0, 0)] * k
     me = bpy.data.meshes.new("k")
-    X, Y = b / 2, t / 2
-    v = [(sx * X, sy * Y, z) for z in (0, h) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    f = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)]
     me.from_pydata(v, [], f)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", np.array(uv, np.float32).ravel())
     me.materials.append(mat)
     ob = bpy.data.objects.new("k", me)
     ob.location = (x, y, z0)
     ob.rotation_euler[2] = dreh
     sc.collection.objects.link(ob)
     return ob
+
+
+def rechteck(b, t):
+    return [(-b / 2, -t / 2), (b / 2, -t / 2), (b / 2, t / 2), (-b / 2, t / 2)]
+
+
+def vieleck(n, r, start=0.0, sy=1.0):
+    return [(math.cos(start + i * 2 * math.pi / n) * r, math.sin(start + i * 2 * math.pi / n) * r * sy) for i in range(n)]
+
+
+def rund(b, t, n=28, e=3.2):
+    """Rechteck mit runden Ecken"""
+    p = []
+    for i in range(n):
+        a = i * 2 * math.pi / n
+        k = (abs(math.cos(a)) ** e + abs(math.sin(a)) ** e) ** (-1 / e)
+        p.append((math.cos(a) * k * b / 2, math.sin(a) * k * t / 2))
+    return p
+
+
+def winkelhaus(b, t):
+    return [(-b / 2, -t / 2), (b / 2, -t / 2), (b / 2, -t * .1), (-b * .08, -t * .1), (-b * .08, t / 2), (-b / 2, t / 2)]
+
+
+def kiste(x, y, b, t, h, z0, mat, dreh=0.0):
+    return koerper(x, y, z0, rechteck(b, t), [(0, 1, 0, 0, 0), (h, 1, 0, 0, 0)], mat, dreh)
+
+
+def spitze(x, y, h, l):
+    kiste(x, y, .8, .8, l, h, tuerme[1])
+    kiste(x, y, 1.5, 1.5, 1.5, h + l, rot)
+
+
+def turm(x, y, b, t, h, m, dr, art):
+    """Ein Hochhaus in einer von vielen Bauarten"""
+    S = lambda *q: [(a, w, d, ox, oy) for a, w, d, ox, oy in q]
+    krone = random.choice([krone_w, krone_b, *neon])
+    if art == "dreh":                                        # verdreht
+        n_ = 26
+        koerper(x, y, 0, rund(b, t, 20, 5), S(*[(h * i / n_, 1 - .22 * i / n_, 1.75 * i / n_, 0, 0) for i in range(n_ + 1)]), m, dr)
+        spitze(x, y, h, 10)
+    elif art == "oval":                                      # rund, zur Mitte dicker
+        n_ = 18
+        koerper(x, y, 0, vieleck(28, b / 2, 0, t / b), S(*[(h * i / n_, .78 + .30 * math.sin(math.pi * (i / n_) ** .8) * (1 if i < n_ else .2) - .45 * max(0, i / n_ - .75) ** 1.2 * 2, 0, 0, 0) for i in range(n_ + 1)]), m, dr)
+    elif art == "stufen":                                    # Art déco mit Rücksprüngen
+        z, w = 0, 1.0
+        for k in range(5):
+            dz = h * (.40, .22, .16, .12, .10)[k]
+            koerper(x, y, z, rechteck(b * w, t * w), S((0, 1, 0, 0, 0), (dz, 1, 0, 0, 0)), m, dr)
+            z += dz
+            if k < 4:
+                koerper(x, y, z - 1.4, rechteck(b * w + .8, t * w + .8), S((0, 1, 0, 0, 0), (.9, 1, 0, 0, 0)), krone if k == 3 else krone_w, dr) if random.random() < .5 else None
+            w *= .78
+        koerper(x, y, z, vieleck(4, b * w * .72, .785), S((0, 1, 0, 0, 0), (h * .16, .02, 0, 0, 0)), tuerme[5], dr)
+        spitze(x, y, z + h * .155, 12)
+    elif art == "stapel":                                    # verschobene Blöcke
+        z = 0
+        bl = random.randint(4, 6)
+        for k in range(bl):
+            dz = h / 5.2 * random.uniform(.7, 1.3)
+            ox, oy = random.uniform(-.14, .14) * b, random.uniform(-.14, .14) * t
+            koerper(x + ox, y + oy, z, rechteck(b * random.uniform(.72, 1), t * random.uniform(.72, 1)), S((0, 1, 0, 0, 0), (dz - 1.2, 1, 0, 0, 0)), random.choice([m, m, tuerme[1], tuerme[4]]), dr)
+            if k < bl - 1:
+                koerper(x + ox, y + oy, z + dz - 1.2, rechteck(b * .66, t * .66), S((0, 1, 0, 0, 0), (1.2, 1, 0, 0, 0)), krone_w, dr)
+            z += dz
+    elif art == "schraeg":                                   # schräges Dach
+        ob = koerper(x, y, 0, rechteck(b, t), S((0, 1, 0, 0, 0), (h, 1, 0, 0, 0)), m, dr)
+        me = ob.data
+        for v in me.vertices:
+            if v.co.z > h - .1:
+                v.co.z += (v.co.x / b) * h * .30
+        for s_ in (-1, 1):
+            pass
+    elif art == "zwilling":                                  # zwei Türme mit Brücken
+        for s_ in (-1, 1):
+            ox, oy = math.cos(dr) * s_ * b * .46, math.sin(dr) * s_ * b * .46
+            koerper(x + ox, y + oy, 0, rund(b * .46, t * .7, 20, 4), S((0, 1, 0, 0, 0), (h * .86, 1, 0, 0, 0), (h * (1 if s_ > 0 else .94), .72, 0, 0, 0)), m, dr)
+            spitze(x + ox, y + oy, h * (1 if s_ > 0 else .94), 9)
+        for q in (.42, .70):
+            koerper(x, y, h * q, rechteck(b * .60, t * .22), S((0, 1, 0, 0, 0), (5, 1, 0, 0, 0)), tuerme[0], dr)
+            koerper(x, y, h * q - .8, rechteck(b * .60, t * .24), S((0, 1, 0, 0, 0), (.8, 1, 0, 0, 0)), krone, dr)
+    elif art == "keil":                                      # nach oben schmal
+        koerper(x, y, 0, rechteck(b, t), S((0, 1, 0, 0, 0), (h * .30, .92, 0, 0, 0), (h, .34, 0, 0, 0)), m, dr)
+        spitze(x, y, h, 16)
+    elif art == "sechseck":
+        n_ = 7
+        for k in range(n_):
+            koerper(x, y, h * k / n_, vieleck(6, b * .52 * (1 if k % 2 else .90), .5), S((0, 1, 0, 0, 0), (h / n_ - 1.0, 1, 0, 0, 0)), m, dr)
+            koerper(x, y, h * (k + 1) / n_ - 1.0, vieleck(6, b * .56, .5), S((0, 1, 0, 0, 0), (1.0, 1, 0, 0, 0)), tuerme[5] if k % 2 else krone_w, dr)
+    elif art == "dreieck":
+        koerper(x, y, 0, rund(b, t, 24, 2.2)[:0] or vieleck(3, b * .60, .3), S((0, 1, 0, 0, 0), (h * .8, 1, .12, 0, 0), (h, .82, .16, 0, 0)), m, dr)
+        koerper(x, y, h - .8, vieleck(3, b * .52, .46), S((0, 1, 0, 0, 0), (1.4, 1, 0, 0, 0)), krone, dr)
+    elif art == "pyramide":
+        koerper(x, y, 0, rechteck(b, t), S((0, 1, 0, 0, 0), (h * .82, 1, 0, 0, 0)), m, dr)
+        koerper(x, y, h * .82, rechteck(b, t), S((0, 1.03, 0, 0, 0), (1.4, 1.03, 0, 0, 0)), krone, dr)
+        koerper(x, y, h * .82 + 1.4, rechteck(b, t), S((0, .98, 0, 0, 0), (h * .20, .03, 0, 0, 0)), tuerme[6], dr)
+    elif art == "gabel":                                     # oben offen
+        koerper(x, y, 0, rechteck(b, t), S((0, 1, 0, 0, 0), (h * .74, 1, 0, 0, 0)), m, dr)
+        for s_ in (-1, 1):
+            koerper(x + math.cos(dr) * s_ * b * .34, y + math.sin(dr) * s_ * b * .34, h * .74, rechteck(b * .30, t), S((0, 1, 0, 0, 0), (h * .26, .9, 0, 0, 0)), m, dr)
+        koerper(x, y, h * .74, rechteck(b * .4, t * .9), S((0, 1, 0, 0, 0), (1.0, 1, 0, 0, 0)), krone, dr)
+    elif art == "rund":
+        koerper(x, y, 0, vieleck(30, b * .5), S((0, 1, 0, 0, 0), (h, 1, 0, 0, 0)), m, dr)
+        koerper(x, y, h, vieleck(30, b * .5), S((0, .7, 0, 0, 0), (4, .7, 0, 0, 0)), tuerme[1], dr)
+        koerper(x, y, h - 2.4, vieleck(30, b * .5), S((0, 1.015, 0, 0, 0), (1.2, 1.015, 0, 0, 0)), krone, dr)
+    else:
+        koerper(x, y, 0, rund(b, t) if random.random() < .3 else rechteck(b, t), S((0, 1, 0, 0, 0), (h, 1, 0, 0, 0)), m, dr)
+        kiste(x, y, b * .4, t * .4, 4, h, tuerme[2], dr)
+        if h > 110:
+            spitze(x, y, h + 4, 12)
+            if random.random() < .5:
+                koerper(x, y, h - 2.4, rechteck(b + .6, t + .6), S((0, 1, 0, 0, 0), (1.3, 1, 0, 0, 0)), krone, dr)
 
 
 # Straßenraster 92 m, leicht gedreht; See im Westen
@@ -295,48 +438,157 @@ def ufer(y):
     return -1150 + 260 * math.sin(y / 900.0) + 90 * math.sin(y / 260.0)
 
 
+baum = bpy.data.materials.new("baum")
+baum.use_nodes = True
+baum.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.018, .040, .016, 1)
+baum.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .9
+
+# Die Straßen schwingen: p, q sind Koordinaten auf dem Raster, X, Y im (gedrehten) Gelände
+KRUMM = [(74.0, 430.0, 26.0, 175.0), (82.0, 520.0, 22.0, 205.0)]
+
+
+def gelaende(p, q):
+    X, Y = p, q
+    for _ in range(12):
+        X = p - KRUMM[0][0] * math.sin(Y / KRUMM[0][1]) - KRUMM[0][2] * math.sin(Y / KRUMM[0][3])
+        Y = q - KRUMM[1][0] * math.sin(X / KRUMM[1][1]) - KRUMM[1][2] * math.sin(X / KRUMM[1][3])
+    return X, Y
+
+
+def welt(p, q):
+    X, Y = gelaende(p, q)
+    return X * c - Y * s, X * s + Y * c
+
+
+def fluss(x):
+    """Verlauf des Flusses quer durch die Stadt (y über x)"""
+    return 430 + 150 * math.sin(x / 520.0 + .6) + 40 * math.sin(x / 190.0)
+
+
+PARK = (330.0, -470.0, 200.0, 130.0)                         # Mitte und Halbmesser
+ARTEN = ["dreh", "oval", "stufen", "stapel", "schraeg", "zwilling", "keil", "sechseck", "dreieck", "pyramide", "gabel", "rund"]
+# Wahrzeichen: von oben gesehen rund ums Büro verteilt, damit aus jedem Fenster etwas anderes steht
+WAHRZEICHEN = [("dreh", -560, -40, 46, 46, 262, 0), ("zwilling", -330, 300, 62, 40, 236, 6), ("stufen", -300, -330, 58, 52, 236, 7), ("oval", -110, -560, 52, 46, 250, 0),
+               ("sechseck", 170, 330, 48, 48, 205, 4), ("gabel", 470, 190, 56, 40, 262, 1), ("keil", 420, -190, 60, 54, 318, 0), ("stapel", 120, -330, 50, 48, 208, 2),
+               ("pyramide", 640, 470, 54, 54, 250, 7), ("dreieck", -760, 260, 58, 58, 214, 5), ("rund", -90, 620, 50, 50, 226, 6), ("schraeg", 700, -120, 56, 46, 236, 4),
+               ("stufen", 860, 300, 60, 56, 300, 3), ("dreh", 250, 760, 48, 48, 286, 6), ("oval", 780, -520, 56, 50, 280, 1), ("zwilling", -480, -640, 64, 42, 220, 1)]
+frei = [(x, y, max(b, t) * .75 + 14) for _, x, y, b, t, _, _ in WAHRZEICHEN]
+for art, x, y, b, t_, h, m in WAHRZEICHEN:
+    turm(x, y, b, t_, h, tuerme[m], random.uniform(0, 1.5), art)
+frei += [(-905, 90, 60), (560, 40, 26)]
 anzahl = 0
 for i in range(-26, 27):
     for j in range(-26, 27):
         gx, gy = (i + .5) * RASTER, (j + .5) * RASTER
-        x, y = gx * c - gy * s, gx * s + gy * c
+        x, y = welt(gx, gy)
         d = math.hypot(x, y)
         if d < 95 or d > 2350 or x < ufer(y) + 60:
             continue
-        kern = math.exp(-((d - 260) / 620) ** 2)
-        if random.random() < .10:
+        if abs(y - fluss(x)) < 74 or ((x - PARK[0]) / PARK[2]) ** 2 + ((y - PARK[1]) / PARK[3]) ** 2 < 1 or any(math.hypot(x - a, y - b_) < r_ + 24 for a, b_, r_ in frei):
             continue
-        teile = 1 if random.random() < .45 + .3 * kern else 2
+        x1, y1 = welt(gx, gy + 6)
+        ri = math.atan2(y1 - y, x1 - x) - math.pi / 2         # Richtung der Straße hier
+        kern = max(math.exp(-((d - 260) / 620) ** 2), .8 * math.exp(-(math.hypot(x - 900, y - 850) / 300) ** 2), .7 * math.exp(-(math.hypot(x - 700, y + 900) / 260) ** 2))
+        if random.random() < .07:                             # kleiner Platz mit Bäumen und Laternen
+            for q in range(14 if d < 900 else 5):
+                a_, r_ = random.uniform(0, 6.283), random.uniform(6, 30)
+                g = random.uniform(5, 9)
+                koerper(x + math.cos(a_) * r_, y + math.sin(a_) * r_, 1.5, vieleck(7, g * .55), [(0, .3, 0, 0, 0), (g * .35, 1, 0, 0, 0), (g * .75, .85, .4, 0, 0), (g, .2, .8, 0, 0)], baum)
+                if q % 3 == 0:
+                    kiste(x + math.cos(a_ + .5) * r_, y + math.sin(a_ + .5) * r_, .7, .7, .7, 4.5, krone_w)
+            koerper(x, y, .3, vieleck(24, 9), [(0, 1, 0, 0, 0), (.5, .96, 0, 0, 0)], neon[1] if random.random() < .3 else krone_w, 0, False)
+            continue
+        teile = random.choices([1, 2, 4], [.42 + .3 * kern, .40, .22])[0]
         for k in range(teile):
             nutz = RASTER - STR
             if teile == 1:
-                b, t, ox, oy = nutz * random.uniform(.45, .85), nutz * random.uniform(.45, .85), 0, 0
+                b, t, ox, oy = nutz * random.uniform(.42, .88), nutz * random.uniform(.42, .88), 0, 0
+            elif teile == 2:
+                b, t = nutz * random.uniform(.34, .46), nutz * random.uniform(.45, .92)
+                ox, oy = (k - .5) * nutz * .52, random.uniform(-.05, .05) * nutz
             else:
-                b, t = nutz * .44, nutz * random.uniform(.5, .9)
-                ox, oy = (k - .5) * nutz * .52, 0
-            h = random.uniform(14, 42) + kern * random.paretovariate(2.2) * 62
-            h = min(h, 330)
+                b, t = nutz * random.uniform(.30, .44), nutz * random.uniform(.30, .44)
+                ox, oy = (k % 2 - .5) * nutz * .52, (k // 2 - .5) * nutz * .52
+            h = random.uniform(9, 46) * random.choice([.6, 1, 1, 1.4]) + kern * random.paretovariate(1.9) * 56
+            h = min(h, 345)
             if d < 230:
-                h = min(h, random.uniform(70, 205))        # Aussicht freihalten
+                h = min(h, random.uniform(45, 190))        # Aussicht freihalten
             if x < -100 and abs(y) < 420 and d < 700:
-                h = min(h, random.uniform(45, 150))        # Blick Richtung Sonnenuntergang
-            px, py = x + ox * c - oy * s, y + ox * s + oy * c
-            m = random.choices(tuerme, [4, 4, 3, 2, 2] if h > 60 else [1, 1, 3, 4, 3])[0]
-            if h > 95 and random.random() < .6:            # abgestufter Turm
-                h1 = h * random.uniform(.55, .8)
-                kiste(px, py, b, t, h1, 0, m, DREH)
-                kiste(px, py, b * .72, t * .72, h - h1, h1, m, DREH)
-                bb, tt = b * .72, t * .72
+                h = min(h, random.uniform(24, 140))        # Blick Richtung Sonnenuntergang
+            px, py = x + ox * math.cos(ri) - oy * math.sin(ri), y + ox * math.sin(ri) + oy * math.cos(ri)
+            dr = ri + random.choice([0, 0, 0, random.uniform(-.5, .5)])
+            m = random.choices(tuerme, [5, 4, 3, 1, 3, 2, 2, 1] if h > 60 else [1, 1, 3, 5, 2, 1, 1, 5])[0]
+            if h > 78 and random.random() < .62:
+                turm(px, py, b, t, h, m, dr, random.choice(ARTEN))
+            elif h < 40 and random.random() < .4:
+                koerper(px, py, 0, winkelhaus(b, t), [(0, 1, 0, 0, 0), (h, 1, 0, 0, 0)], m, dr + random.choice([0, 1.57, 3.14]))
+            elif h < 34 and random.random() < .45:           # Satteldach
+                ob = koerper(px, py, 0, rechteck(b * .8, t * .8), [(0, 1, 0, 0, 0), (h, 1, 0, 0, 0)], m, dr)
+                koerper(px, py, h, rechteck(b * .84, t * .84), [(0, 1, 0, 0, 0), (min(b, t) * .30, .30, 0, 0, 0)], tuerme[random.choice([3, 5])], dr)
             else:
-                kiste(px, py, b, t, h, 0, m, DREH)
-                bb, tt = b, t
-            kiste(px, py, bb * .4, tt * .4, 4, h, tuerme[2], DREH)
-            if h > 120:
-                kiste(px, py, .8, .8, 14, h, tuerme[1], DREH)
-                kiste(px, py, 1.5, 1.5, 1.5, h + 14, rot)
-                if random.random() < .5:
-                    kiste(px, py, bb + .6, tt + .6, 1.3, h - 2.2, random.choice([krone_w, krone_b]), DREH)
+                turm(px, py, b, t, h, m, dr, "schlicht")
+            # Dachleben: Tank, Garten mit Lichtern, Landeplatz
+            z = random.random()
+            if h > 24 and h < 150 and z < .16:
+                koerper(px + b * .2, py + t * .15, h + 3, vieleck(12, 2.6), [(0, 1, 0, 0, 0), (4.5, 1, 0, 0, 0), (6.2, .1, 0, 0, 0)], tuerme[3], dr)
+            elif h > 24 and h < 130 and z < .26:
+                koerper(px, py, h + .2, vieleck(20, min(b, t) * .38), [(0, 1, 0, 0, 0), (.5, .97, 0, 0, 0)], neon[4] if random.random() < .3 else krone_w, dr, False)
+            # Leuchtreklame an der Fassade
+            if 40 < h < 190 and d < 1200 and random.random() < .13:
+                q = random.choice([0, 1, 2, 3]) * math.pi / 2 + dr
+                tiefe = (b if abs(math.cos(q - dr)) > .5 else t) / 2 + .5
+                breit = (t if abs(math.cos(q - dr)) > .5 else b)
+                hoch = random.random() < .55
+                bb_, hh_ = (random.uniform(2.5, 4.5), h * random.uniform(.25, .5)) if hoch else (breit * random.uniform(.45, .8), random.uniform(5, 13))
+                kiste(px + math.cos(q) * tiefe, py + math.sin(q) * tiefe, .5, bb_, hh_, max(6, h * random.uniform(.35, .6) if hoch else h - hh_ - 3), random.choice(neon), q)
             anzahl += 1
+# Fernsehturm
+FX, FY = 560, 40
+koerper(FX, FY, 0, vieleck(16, 9), [(0, 1.3, 0, 0, 0), (30, .7, 0, 0, 0), (225, .42, 0, 0, 0)], tuerme[4])
+koerper(FX, FY, 222, vieleck(26, 17), [(0, .35, 0, 0, 0), (6, 1, 0, 0, 0), (11, 1, 0, 0, 0), (18, .5, 0, 0, 0)], tuerme[0])
+koerper(FX, FY, 229.5, vieleck(26, 17.4), [(0, 1, 0, 0, 0), (1.3, 1, 0, 0, 0)], neon[1], 0, False)
+koerper(FX, FY, 238, vieleck(10, 2.2), [(0, 1, 0, 0, 0), (62, .25, 0, 0, 0)], tuerme[4])
+kiste(FX, FY, 1.6, 1.6, 1.6, 300, rot)
+# Riesenrad am See
+RX, RY, RR = -905, 90, 52
+for i in range(48):
+    a0, a1 = i * math.pi / 24, (i + 1) * math.pi / 24
+    for rr, mm in ((RR, neon[0] if i % 4 < 2 else neon[1]), (RR * .55, krone_w)):
+        p0, p1 = (math.cos(a0) * rr, math.sin(a0) * rr), (math.cos(a1) * rr, math.sin(a1) * rr)
+        L = math.dist(p0, p1)
+        ob = kiste(RX, RY + (p0[0] + p1[0]) / 2, 1.1, L, 1.1, RR + 8 + (p0[1] + p1[1]) / 2, mm)
+        ob.rotation_euler[0] = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+    if i % 4 == 0:
+        ob = kiste(RX, RY, .5, RR, .5, RR + 8, krone_b)
+        for v in ob.data.vertices:
+            v.co.y += RR / 2
+        ob.rotation_euler[0] = a0
+        kiste(RX, RY + math.cos(a0) * RR, 3.4, 3.4, 3.6, RR + 5 + math.sin(a0) * RR, krone_w)
+for s_ in (-1, 1):
+    ob = kiste(RX + 4, RY + s_ * 18, 2, 2, RR + 12, 0, tuerme[4])
+    ob.rotation_euler[0] = s_ * .30
+# Baukräne
+for x, y, h, dr in ((-190, 190, 128, .7), (300, -60, 118, 2.4), (-420, -140, 104, 4.2), (40, 480, 122, 5.2)):
+    kiste(x, y, 2, 2, h, 0, krone_w if False else tuerme[6], dr)
+    ob = kiste(x, y, 52, 1.6, 1.8, h, tuerme[6], dr)
+    for v in ob.data.vertices:
+        v.co.x += 14
+    kiste(x + math.cos(dr) * 39, y + math.sin(dr) * 39, 1.2, 1.2, 1.2, h + 2, rot)
+    kiste(x, y, 1.2, 1.2, 1.2, h + 9, rot)
+# Park: Bäume, Lampen, Teich, Glashaus
+for i in range(420):
+    a, r_ = random.uniform(0, 6.283), math.sqrt(random.random())
+    x, y = PARK[0] + math.cos(a) * r_ * PARK[2], PARK[1] + math.sin(a) * r_ * PARK[3]
+    if math.hypot(x - PARK[0] + 40, y - PARK[1]) < 48:
+        continue
+    g = random.uniform(5, 10)
+    koerper(x, y, 2, vieleck(7, g * .55), [(0, .3, 0, 0, 0), (g * .35, 1, 0, 0, 0), (g * .75, .85, .4, 0, 0), (g, .2, .8, 0, 0)], baum)
+    if i % 7 == 0:
+        kiste(x + 6, y + 3, .7, .7, .7, 4.5, krone_w)
+koerper(PARK[0] + 90, PARK[1] + 20, 0, vieleck(26, 24), [(0, 1, 0, 0, 0), (6, .96, 0, 0, 0), (13, .72, 0, 0, 0), (17, .36, 0, 0, 0), (18, .04, 0, 0, 0)], tuerme[6])
+# Stadion mit hellem Rund
+for rr, z0, z1, mm in ((78, 0, 24, tuerme[4]), (80, 22, 24, krone_w), (60, 18, 19, krone_b)):
+    ob = koerper(1010, -260, 0, vieleck(48, rr, 0, .78), [(z0, 1, 0, 0, 0), (z1, 1.04, 0, 0, 0)], mm, .4, False)
 print("Gebäude:", anzahl, flush=True)
 
 # Boden mit Straßenlicht und Verkehr
@@ -356,6 +608,11 @@ out = n.neu("ShaderNodeOutputMaterial")
 tc = n.neu("ShaderNodeTexCoord")
 sep = n.neu("ShaderNodeSeparateXYZ")
 n.link(tc.outputs["Object"], sep.inputs[0])
+
+
+def welle(k, v):
+    a, l, a2, l2 = k
+    return n.m("ADD", n.m("MULTIPLY", n.m("SINE", n.m("DIVIDE", v, l)), a), n.m("MULTIPLY", n.m("SINE", n.m("DIVIDE", v, l2)), a2))
 
 
 def strasse(quer, laengs, salz):
@@ -378,8 +635,10 @@ def strasse(quer, laengs, salz):
     return lampe, n.m("MULTIPLY", auto, n.m("GREATER_THAN", q, 0.0)), n.m("MULTIPLY", auto, n.m("LESS_THAN", q, 0.0)), fahr
 
 
-l1, w1, r1, f1 = strasse(sep.outputs[0], sep.outputs[1], 3.0)
-l2, w2, r2, f2 = strasse(sep.outputs[1], sep.outputs[0], 71.0)
+P_ = n.m("ADD", sep.outputs[0], welle(KRUMM[0], sep.outputs[1]))
+Q_ = n.m("ADD", sep.outputs[1], welle(KRUMM[1], sep.outputs[0]))
+l1, w1, r1, f1 = strasse(P_, Q_, 3.0)
+l2, w2, r2, f2 = strasse(Q_, P_, 71.0)
 
 
 def farbe(f, k):
@@ -439,6 +698,32 @@ bu.inputs["Distance"].default_value = 2.0
 n.link(no.outputs[0], bu.inputs["Height"])
 n.link(bu.outputs[0], gl.inputs["Normal"])
 dunst(n, gl.outputs[0], out, 6000)
+
+# Fluss, Teich, Brücken
+xs = [x for x in range(-1500, 2701, 40)]
+v = [(x, fluss(x) - 46, .7) for x in xs] + [(x, fluss(x) + 46, .7) for x in xs]
+k = len(xs)
+me = bpy.data.meshes.new("fluss")
+me.from_pydata(v, [], [(a, a + 1, k + a + 1, k + a) for a in range(k - 1)])
+me.materials.append(mat)
+sc.collection.objects.link(bpy.data.objects.new("fluss", me))
+koerper(PARK[0] - 40, PARK[1], .4, vieleck(30, 44, 0, .8), [(0, 1, 0, 0, 0), (.3, 1, 0, 0, 0)], mat)
+for x, schoen in ((-520, True), (-150, False), (210, True), (590, False), (1020, True)):
+    y = fluss(x)
+    kiste(x, y, 15, 118, 2.2, 9, tuerme[2])
+    for s_ in (-1, 1):
+        kiste(x + s_ * 7.6, y, .5, 118, .5, 11.6, krone_w)
+        if schoen:                                           # Schrägseilbrücke
+            kiste(x + s_ * 8.6, y, 1.8, 2.6, 58, 0, tuerme[4])
+            for q in range(1, 8):
+                for r_ in (-1, 1):
+                    a, b = V3((x + s_ * 8.6, y, 57 - q * 2.2)), V3((x + s_ * 7.6, y + r_ * q * 7.6, 11.5))
+                    d = b - a
+                    ob = kiste(*((a + b) / 2)[:2], .35, .35, d.length, 0, neon[1] if x < 0 else krone_w)
+                    for w_ in ob.data.vertices:
+                        w_.co.z -= d.length / 2
+                    ob.location = (a + b) / 2
+                    ob.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
 
 # Berge hinter dem See und ringsum
 def berge(radius, hoehe, seed, fb):
