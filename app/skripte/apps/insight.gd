@@ -7,6 +7,8 @@ const ZIELE := [["ausgaben", "Ausgaben"], ["projekte", "Projekte"], ["arbeiter",
 const RUHE := 15000                ## ms ohne Eingabe bis zur reinen Anzeige
 const ARTEN := {"balken": "Balken", "linie": "Linien", "flaeche": "Fläche", "ring": "Ring", "rang": "Rangliste", "gruppen": "Balken"}
 const GRUPPEN := {"gesamt": "Gesamt", "agent": "je Person", "projekt": "je Projekt"}
+## Voreinstellung einzelner Monitore, solange dort nichts eingestellt wurde
+const VORGABE := {"statistik12": {"ausgaben": {"gruppe": "projekt", "zeitraum": "12w"}}}
 const SPANNEN := {"2h": ["2 Stunden", 7200], "8h": ["8 Stunden", 28800], "24h": ["24 Stunden", 86400], "7T": ["7 Tage", 604800]}
 ## Was sich je Ansicht einstellen lässt; der erste Wert ist die Vorgabe
 const WAHL := {
@@ -55,7 +57,9 @@ func bauen() -> void:
 	var t := Timer.new()                       # Uhrzeit in der Zeitleiste und der Tageswechsel
 	t.wait_time = 60.0
 	t.autostart = true
-	t.timeout.connect(_neu)
+	t.timeout.connect(func() -> void:
+		_commits_holen()
+		_neu())
 	add_child(t)
 
 
@@ -70,10 +74,17 @@ func gezeigt(ziel: Variant = null) -> void:
 	_wache.start()
 	_abdruck = ""
 	_neu()
+	_commits_holen()
 
 
 func verborgen() -> void:
 	_wache.stop()
+
+
+## Commits kommen von GitHub, alles andere schreibt die Chronik selbst mit
+func _commits_holen() -> void:
+	if _ansicht == "commits" and WidgetBasis.gesehen(self):
+		Github.laden()
 
 
 func _seit_eingabe() -> int:
@@ -96,7 +107,7 @@ func _bedienen(an: bool) -> void:
 
 # ------------------------------------------------------------------ Einstellungen je Monitor
 func _merk() -> Dictionary:
-	return (Einst.hole("insight") as Dictionary).get(os.kennung, {})
+	return (Einst.hole("insight") as Dictionary).get(os.kennung, VORGABE.get(os.kennung, {}))
 
 
 func _wert(was: String) -> Variant:
@@ -107,7 +118,7 @@ func _wert(was: String) -> Variant:
 
 func _setze(was: String, w: Variant) -> void:
 	var alle: Dictionary = (Einst.hole("insight") as Dictionary).duplicate(true)
-	var m: Dictionary = alle.get_or_add(os.kennung, {})
+	var m: Dictionary = alle.get_or_add(os.kennung, VORGABE.get(os.kennung, {}).duplicate(true))
 	if was == "ansicht":
 		m["ansicht"] = w
 	else:

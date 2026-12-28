@@ -304,12 +304,6 @@ func _raster_bauen() -> void:
 			_punkte.add_child(b)
 
 
-## Seite, auf der ein Symbol liegt; -1 für das Dock
-func seite_von(id: String) -> int:
-	var k: Control = _icons.get(id)
-	return floori((k.global_position.x - _band.global_position.x) / 1200.0) if k and _band.is_ancestor_of(k) else -1
-
-
 func blaettern(s: int) -> void:
 	_seite = clampi(s, 0, _seitenzahl - 1)
 	_bewegt()

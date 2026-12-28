@@ -45,7 +45,7 @@ Fast alles darin lässt sich nehmen, werfen und zerbrechen. Aufräumen geht im H
 
 ## Chef-PC
 
-Apps: Steam Link, Claude, Überwachung, Fenster, Desktop, YouTube TV, Programme, Taskmanager, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Spotify, Finanzen, FruitBasket, Einstellungen.
+Apps: Steam Link, Claude, Überwachung, Fenster, Desktop, YouTube TV, Programme, Taskmanager, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Spotify, Finanzen, FruitBasket, Insight, GitHub, Einstellungen.
 
 **PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
 Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, beide in der App Steam Link:
@@ -94,6 +94,20 @@ Der Katalog steht in `app/daten/fruitbasket.json`. Die App lädt die neueste Fas
 Beobachtungsliste und Bestand für Aktien, ETFs und Krypto mit Verlauf über einen Tag bis fünf Jahre, umgerechnet in Euro. Kein Handel, keine Anlageberatung, Kurse verzögert.
 Aktien und ETFs kommen über die inoffizielle Chart-Schnittstelle von Yahoo Finance, Krypto von CoinGecko, die Umrechnung von Frankfurter (EZB). Fällt eine Quelle aus, bleiben die letzten Kurse stehen.
 
+### Insight
+
+Schaubilder aus dem Büro: Ausgaben, Projekte, Leute je Monat, Tokens, Aufträge, Fragen mit Antwortzeit, Commits, Dateien und eine Zeitleiste, wer wann gearbeitet hat.
+Art, Zeitraum, Gruppierung und Farbe merkt sich jeder Monitor. Zeigt eine Viertelminute lang niemand darauf, verschwindet die Bedienung und die Zahlen werden größer.
+Die Daten schreibt Frame Office seit dieser Version selbst mit (`~/.local/share/frame-office/chronik.json`, höchstens 400 Tage). Es sind nur Zahlen, Namen und kurze Titel. „Beispiel ansehen“ zeigt erfundene, so beschriftete Werte.
+
+**App beim Start:** Unter Einstellungen → Bildschirme legt jeder Monitor fest, welche App und Ansicht er nach dem Öffnen zeigt.
+
+### GitHub
+
+Anmelden mit einem fein begrenzten Token (empfohlen) oder mit einem Code über eine eigene OAuth- oder GitHub-App. Der Token liegt bei den API-Keys.
+Unter Repos schaltest du einzeln frei, wo deine Leute schreiben dürfen; voreingestellt ist nichts. Sie arbeiten im Zweig `frame-office/<projekt>`, in den Hauptzweig nur mit eigenem Schalter. Claude hält sich in der Cloud daran, weil es im Auftrag steht. Erzwingen kann das nur der Schutz des Hauptzweigs auf GitHub, die App zeigt, ob er an ist.
+Jeder committet unter seinem Namen, etwa „Mira (Frame Office)“, mit den Zeilen `Agent:` und `Agent-Rolle:`. Die Übersicht zeigt Commits je Person mit Diff. Pull Requests legst nur du an, mit einem Tippen.
+
 ### Taskmanager
 
 Die App „Taskmanager“ zeigt alles, was aus dem Büro gestartet wurde, auch Programme ohne sichtbares Fenster. Dort lassen sie sich anzeigen oder beenden.
@@ -116,7 +130,7 @@ Ohne Zugang dazu und bei allen anderen Anbietern gibt es nur Werkzeuge für Date
 **Wandtafeln** in jedem Raum zeigen Bilder, Aufgaben, Fragen, Ziel und mehr. „Anpassen“ antippen, Felder verschieben, vergrößern, tauschen.
 **Archiv:** alle Projekte mit Bildern und Dateien, auf der Leinwand vorführen oder von einer Person erklären lassen.
 
-Projekte liegen in `~/FrameOffice/Projekte/<projekt>/` (`dateien/`, `bilder/`, `projekt.json`). Mit GitHub-Repo und Token arbeiten alle in einem eigenen Zweig `frame-office/<projekt>`. Der Token liegt bei den API-Keys.
+Projekte liegen in `~/FrameOffice/Projekte/<projekt>/` (`dateien/`, `bilder/`, `projekt.json`). Gehört zum Projekt ein in der App GitHub freigegebenes Repo, arbeiten alle im Zweig `frame-office/<projekt>`.
 
 ## Studio-Schreibtisch
 

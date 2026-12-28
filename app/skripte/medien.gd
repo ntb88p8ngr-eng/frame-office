@@ -169,3 +169,8 @@ func quelle() -> String:
 	if jetzt.is_empty():
 		return ""
 	return "Spotify · %s" % jetzt.geraet if jetzt.quelle == "spotify" and jetzt.get("geraet") else String(jetzt.name)
+
+
+func _exit_tree() -> void:
+	Shell.abschliessen()
+	KiAnfrage.alle_beenden()

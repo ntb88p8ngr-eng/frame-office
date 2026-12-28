@@ -196,11 +196,7 @@ func rufen(pfad: String, methode := HTTPClient.METHOD_GET, inhalt: Variant = nul
 		404: fehler = "Kein aktives Gerät. Starte Spotify irgendwo oder wähle unter Geräte eines aus."
 		429:
 			fehler = "Spotify bremst gerade. Gleich nochmal."
-			var s := 10
-			for k: String in a.kopf:
-				if k.to_lower().begins_with("retry-after:"):
-					s = clampi(int(k.get_slice(":", 1)), 1, 3600)
-			_pause_bis = Time.get_ticks_msec() + s * 1000
+			_pause_bis = Time.get_ticks_msec() + clampi(int(str(a.kopf.get("retry-after", "10"))), 1, 3600) * 1000
 	if a.code >= 500:
 		fehler = "Spotify ist gerade gestört."
 	return {"code": a.code, "daten": Netz.lesen(a.text) if a.text else null}

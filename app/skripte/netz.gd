@@ -14,28 +14,27 @@ static func erlaubt(url: String) -> bool:
 	return url.begins_with("https://") or (lokal_erlaubt and url.begins_with("http://127.0.0.1:"))
 
 
-## {"code", "text", "kopf", "roh"}; code 0 heißt keine Verbindung
+## {"code", "text", "kopf", "roh"}; code 0 heißt keine Verbindung. Folgt Weiterleitungen, aber nur zu erlaubten Adressen.
 static func rufen(url: String, kopf := PackedStringArray(), methode := HTTPClient.METHOD_GET, koerper := "", grenze := 12 << 20, nur_roh := false) -> Dictionary:
-	var leer := {"code": 0, "text": "", "kopf": PackedStringArray(), "roh": PackedByteArray()}
-	if not erlaubt(url):
-		return leer
-	var h := HTTPRequest.new()
-	h.timeout = 15
-	h.use_threads = true
-	h.body_size_limit = grenze
-	(Engine.get_main_loop() as SceneTree).root.add_child(h)
 	var k := kopf.duplicate()
 	if not Array(k).any(func(x: String) -> bool: return x.to_lower().begins_with("user-agent:")):
 		k.append(KENNUNG)
-	if h.request(url, k, methode, koerper) != OK:
-		h.queue_free()
-		return leer
-	var a: Array = await h.request_completed
-	h.queue_free()
-	if a[0] != HTTPRequest.RESULT_SUCCESS:
-		return leer
-	var roh: PackedByteArray = a[3]
-	return {"code": a[1], "text": "" if nur_roh else roh.get_string_from_utf8(), "kopf": a[2], "roh": roh}
+	for i in 5:
+		if not erlaubt(url):
+			break
+		var a := KiAnfrage.new()
+		a.stille = 15.0
+		a.grenze = grenze
+		var e: Dictionary = await a.anfragen(methode, url, k, koerper)
+		var weiter := str(e.kopf.get("location", ""))
+		if e.code in [301, 302, 303, 307, 308] and weiter and methode == HTTPClient.METHOD_GET:
+			var neu := weiter if "://" in weiter else url.left(url.find("/", 8)) + weiter
+			if neu.get_slice("/", 2) != url.get_slice("/", 2):       # Zugangsdaten nie an einen anderen Server
+				k = PackedStringArray(Array(k).filter(func(x: String) -> bool: return not x.to_lower().begins_with("authorization:")))
+			url = neu
+			continue
+		return {"code": e.code, "text": "" if nur_roh else e.text if e.text else (e.roh as PackedByteArray).get_string_from_utf8(), "kopf": e.kopf, "roh": e.roh}
+	return {"code": 0, "text": "", "kopf": {}, "roh": PackedByteArray()}
 
 
 ## Antwort als Dictionary oder Array, sonst null
@@ -68,13 +67,8 @@ static func bild(url: String, breite: int, dann: Callable) -> void:
 		roh = FileAccess.get_file_as_bytes(url.trim_prefix("file://").uri_decode())
 	else:
 		roh = (await rufen(url, [], HTTPClient.METHOD_GET, "", 6 << 20, true)).roh
-	var erg := []
-	if roh.size() > 16:
-		var id := WorkerThreadPool.add_task(func() -> void: erg.append(_entpacken(roh, breite)))
-		while not WorkerThreadPool.is_task_completed(id):
-			await Engine.get_main_loop().process_frame
-		WorkerThreadPool.wait_for_task_completion(id)
-	var tex: Texture2D = ImageTexture.create_from_image(erg[0]) if erg and erg[0] else null
+	var i: Image = await Shell.im_hintergrund(_entpacken.bind(roh, breite)) if roh.size() > 16 else null
+	var tex: Texture2D = ImageTexture.create_from_image(i) if i else null
 	if tex:
 		_bilder[s] = tex
 		if _bilder.size() > MERKEN:

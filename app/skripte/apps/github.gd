@@ -20,6 +20,7 @@ var _mono: SystemFont
 
 
 func bauen() -> void:
+	rate = 0.5
 	_mono = SystemFont.new()
 	_mono.font_names = ["Hack", "Noto Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "monospace"]
 	var l := []
@@ -54,7 +55,9 @@ func bauen() -> void:
 			_zeige(_seite))
 	_uhr = Timer.new()
 	_uhr.wait_time = 60.0
-	_uhr.timeout.connect(func() -> void: Github.laden())
+	_uhr.timeout.connect(func() -> void:
+		if WidgetBasis.gesehen(self):
+			Github.laden())
 	add_child(_uhr)
 
 
