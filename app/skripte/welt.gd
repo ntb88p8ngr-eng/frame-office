@@ -187,12 +187,12 @@ func _process(_dt: float) -> void:
 		sicht(hier)
 
 
-## Im Wald ist vom Büro nichts zu sehen und nichts zu rechnen
 ## Hintergrund ganz durchsichtig, für die Durchsicht
 func durchsichtig(an: bool) -> void:
 	_umgebung.background_color = Color(0, 0, 0, 0) if an else Color.BLACK
 
 
+## Im Wald ist vom Büro nichts zu sehen und nichts zu rechnen
 func draussen(an: bool) -> void:
 	set_process(not an)
 	_umgebung.background_mode = Environment.BG_COLOR if an else Environment.BG_SKY
