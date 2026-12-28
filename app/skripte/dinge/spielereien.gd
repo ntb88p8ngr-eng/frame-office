@@ -575,17 +575,27 @@ class Automat:
 		var l := global_transform.affine_inverse() * _greifer.spieler.kamera.global_position
 		return l.z > 0.15 and l.z < 1.15 and absf(l.x) < 0.6
 
+	## Gibt Hände und Sticks frei. Auch wenn der Raum schlafen geht, weil man sich mitten im Spiel woandershin versetzt.
+	func _aufhoeren() -> void:
+		if not am_spielen:
+			return
+		am_spielen = false
+		for h in _greifer.haende:
+			h.belegt = false
+		_greifer.spieler.stick_belegt = [false, false]
+		if app._laeuft:
+			app._ende("Bis zum nächsten Mal")
+
+	func _notification(was: int) -> void:
+		if was == NOTIFICATION_DISABLED:
+			_aufhoeren()
+
 	func _process(dt: float) -> void:
 		super(dt)
 		var nah := _nah()
 		var laeuft: bool = app._laeuft
 		if am_spielen and (not laeuft or not nah):
-			am_spielen = false
-			for h in _greifer.haende:
-				h.belegt = false
-			_greifer.spieler.stick_belegt = [false, false]
-			if laeuft:
-				app._ende("Bis zum nächsten Mal")
+			_aufhoeren()
 		if not nah:
 			return
 		if not laeuft:

@@ -11,6 +11,9 @@ const STIMMEN := [["vogel_meise", 0.5, 4.0, 11.0], ["vogel_amsel", 0.6, 7.0, 18.
 
 signal zurueck
 
+const BILDER := ["wald_fern.webp", "wald_mitte.webp", "wald_boden.webp", "wald_kraut.webp", "wald_spiegel.webp", "tiere.glb"]
+static var _vorrat := {}            ## im Hintergrund geladen, bis der Wald sie übernimmt
+
 var drin := false
 var _haupt: Node3D
 var _schichten: Array[ShaderMaterial] = []
@@ -40,6 +43,24 @@ func _init(h: Node3D) -> void:
 	_haupt = h
 
 
+## Lädt die großen Bilder nebenher, damit beim Betreten nichts stockt
+static func vorladen() -> void:
+	for b: String in BILDER:
+		if not _vorrat.has(b):
+			_vorrat[b] = null
+			ResourceLoader.load_threaded_request("res://assets/" + b)
+
+
+static func geladen() -> bool:
+	vorladen()
+	for b: String in BILDER:
+		if _vorrat[b] == null:
+			if ResourceLoader.load_threaded_get_status("res://assets/" + b) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+			_vorrat[b] = ResourceLoader.load_threaded_get("res://assets/" + b)
+	return true
+
+
 func _ready() -> void:
 	name = "Wald"
 	position = ORT
@@ -51,6 +72,7 @@ func _ready() -> void:
 	_kleine()
 	_fluegler()
 	_tiere.free()
+	_vorrat.clear()
 	_heimweg()
 	for a: Array in [["bach", Vector3(-1.5, 0, -3.8), 0.75, 2.4], ["bach", Vector3(4.5, 0, -4.6), 0.5, 2.0], ["wind_wald", Vector3(0, 7, -3), 0.35, 9.0]]:
 		var s := Klang.schleife(a[0], self, a[2], a[3])
@@ -160,9 +182,9 @@ func _knoten(eltern: Node3D, ort: Vector3, gier := 0.0, mass := 1.0) -> Node3D:
 func _rehe() -> void:
 	_reh = _knoten(self, Vector3(-1.55, 0.02, -9.2), 1.95)
 	_teil("reh", _reh)
-	_reh_kopf = _knoten(_reh, Vector3(0, 0.80, 0.76))
+	_reh_kopf = _knoten(_reh, Vector3(0, 0.765, 0.655))
 	_teil("reh_kopf", _reh_kopf)
-	_reh_schwanz = _knoten(_reh, Vector3(0, 0.76, -0.155))
+	_reh_schwanz = _knoten(_reh, Vector3(0, 0.775, -0.062))
 	_teil("reh_schwanz", _reh_schwanz)
 
 

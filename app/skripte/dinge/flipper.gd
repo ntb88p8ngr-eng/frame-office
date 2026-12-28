@@ -106,6 +106,11 @@ func _ready() -> void:
 	_zeichnen(0.0)
 
 
+func _notification(was: int) -> void:
+	if was == NOTIFICATION_DISABLED:            # Raum schläft: Hände und Sticks nicht behalten
+		_frei()
+
+
 func _exit_tree() -> void:
 	if is_queued_for_deletion():
 		_greifer.griffe.erase(self)

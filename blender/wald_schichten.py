@@ -77,18 +77,14 @@ for name, (lo, hi, sp, ze) in SCHICHT.items():
     ri = richtungen(h, b, lo, hi)
     a = np.clip(c[..., 3:4], 0, 1) if name != "fern" else np.ones((h, b, 1), np.float32)
     leer = (d > 1000) | (d <= 0)
-    f = nebel(c[..., :3], a, np.where(leer, 200 if name == "fern" else 8, d), ri)
+    dn = np.where(leer, 0, d).astype(np.float32)               # halb gedeckte Randpunkte bekommen den Dunst ihrer Nachbarn
+    if name != "fern":
+        weit = cv2.dilate(dn, np.ones((3, 3), np.uint8), iterations=6)
+        dn = np.where(leer, np.where(weit > 0, weit, 8), dn)
+    f = nebel(c[..., :3], a, np.where(leer & (name == "fern"), 200, dn), ri)
     if name == "fern":
         klein = f
-    if name in ("fern", "boden"):
-        t = ton(f)
-        aus = t
-        if name == "boden":                                     # Deckung sagt, wie tief der Punkt unter Wasser liegt: 0 nichts, 0.2 trocken, 0.2 bis 1 bis 60 cm tief
-            hg, bg = dg.shape
-            tief = WASSER - (AUGE + richtungen(hg, bg, lo, hi)[..., 2] * dg)
-            nass = np.where(dg > 0, np.clip(tief / .60, 0, 1), 0).astype(np.float32)
-            nass = cv2.resize(cv2.GaussianBlur(nass, (0, 0), 1.0), (b, h), interpolation=cv2.INTER_AREA if bg > b else cv2.INTER_LINEAR)
-            aus = np.concatenate([t, a * (.2 + .8 * nass[..., None])], -1)
+        aus = ton(f)
     else:                                                     # Farbe unter den Rändern weiterziehen, dann gibt es keine dunklen Säume
         voll = np.where(a > .02, f / np.maximum(a, .02), 0)
         g = (a[..., 0] > .02).astype(np.float32)
@@ -101,10 +97,19 @@ for name, (lo, hi, sp, ze) in SCHICHT.items():
             fuell[m] = v2[m] / g2[m][:, None]
             rest &= ~m
         t = ton(np.where(g[..., None] > 0, voll, fuell))
-        aus = np.concatenate([t, a], -1)
+        deck = a
+        if name == "boden":                                     # Deckung sagt, wie tief der Punkt unter Wasser liegt: 0 nichts, 0.2 trocken, 0.2 bis 1 bis 60 cm tief
+            hg, bg = dg.shape
+            tief = WASSER - (AUGE + richtungen(hg, bg, lo, hi)[..., 2] * dg)
+            nass = np.where(dg > 0, np.clip(tief / .60, 0, 1), 0).astype(np.float32)
+            nass = cv2.resize(cv2.GaussianBlur(nass, (0, 0), 1.0), (b, h), interpolation=cv2.INTER_AREA if bg > b else cv2.INTER_LINEAR)
+            deck = a * (.2 + .8 * nass[..., None])
+        aus = np.concatenate([t, deck], -1)
     aus = (aus * 255 + .5).clip(0, 255).astype(np.uint8)
     q = cv2.cvtColor(aus, cv2.COLOR_RGBA2BGRA if aus.shape[2] == 4 else cv2.COLOR_RGB2BGR)
-    cv2.imwrite(os.path.join(ZIEL, f"wald_{name}.webp"), q, [cv2.IMWRITE_WEBP_QUALITY, 88])
+    if q.shape[0] % 4:                                       # ASTC und BPTC wollen Vielfache von 4
+        q = cv2.resize(q, (q.shape[1], q.shape[0] // 4 * 4), interpolation=cv2.INTER_AREA)
+    cv2.imwrite(os.path.join(ZIEL, f"wald_{name}.webp"), q, [cv2.IMWRITE_WEBP_QUALITY, 92])
     # Tiefengitter: je Zelle der nahe Rand, Löcher vom Nachbarn, dann geglättet
     lim = {"fern": (13, 60), "mitte": (4, 16), "boden": (.3, 16), "kraut": (.8, 7.5)}[name]
     gut = ~leer & (a[..., 0] > .35)

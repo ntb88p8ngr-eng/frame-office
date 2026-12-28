@@ -305,6 +305,7 @@ func beruehren(h: Hand = null) -> void:
 	if _schwung > 3.0:
 		return
 	_schwung = 9.0
+	Wald.vorladen()
 	if h:
 		h.puls(0.5, 0.3)
 	var o := _faenger.global_position

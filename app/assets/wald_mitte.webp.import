@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr8moddjfpkh5"
-path="res://.godot/imported/wald_mitte.webp-50d569f0ffe01d8d2e7f4f70bfba7bda.ctex"
+path.bptc="res://.godot/imported/wald_mitte.webp-50d569f0ffe01d8d2e7f4f70bfba7bda.bptc.ctex"
+path.astc="res://.godot/imported/wald_mitte.webp-50d569f0ffe01d8d2e7f4f70bfba7bda.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/wald_mitte.webp"
-dest_files=["res://.godot/imported/wald_mitte.webp-50d569f0ffe01d8d2e7f4f70bfba7bda.ctex"]
+dest_files=["res://.godot/imported/wald_mitte.webp-50d569f0ffe01d8d2e7f4f70bfba7bda.bptc.ctex", "res://.godot/imported/wald_mitte.webp-50d569f0ffe01d8d2e7f4f70bfba7bda.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -195,8 +195,11 @@ func _greifen_werfen(r: Dictionary, li: Dictionary) -> void:
 	p._soll("Werfen übernimmt den Schwung", v.z > 1.6 and v.z < 6.5, v)
 	p._soll("Ding kommt zur Ruhe", await _warte_auf(func() -> bool: return d.sleeping, 900), d.linear_velocity)
 	p._soll("Bleibt im Raum und auf dem Boden", d.global_position.y > -0.01 and Grundriss.innen(Vector2(d.global_position.x, d.global_position.z)), d.global_position)
-	# Aus der Ferne holen
+	# Aus der Ferne holen; der Wurf landet jedes Mal woanders, darum von einem festen Platz
 	_hin(r, Vector3(-0.3, 1.2, 0.2))
+	d.linear_velocity = Vector3.ZERO
+	d.global_position = Vector3(-0.3, 0.8, 1.5)
+	await _takt(2)
 	var hin := (d.global_transform * (d.info.g as Vector3)) - Vector3(-0.3, 1.2, 0.2)
 	if Kollision.strahl(h.get_world_3d(), Vector3(-0.3, 1.2, 0.2), d.global_position + Vector3(0, 0.05, 0)).is_empty():
 		_hin(r, Vector3(-0.3, 1.2, 0.2), hin)
@@ -809,7 +812,7 @@ func _raeume(r: Dictionary) -> void:
 	p._soll("Stick lenkt die Schlange", Vector2.from_angle(x.automat.app._winkel).y < -0.7, x.automat.app._winkel)
 	_stick(r, Vector2.ZERO)
 	h.spieler.setzen("chef")
-	await _warte_auf(func() -> bool: return not h.spieler.stick_belegt[0] and not x.automat.app._laeuft, 60)
+	await _warte_auf(func() -> bool: return not h.spieler.stick_belegt[0] and not x.automat.app._laeuft, 90)
 	p._soll("Weggehen gibt die Sticks frei", not h.spieler.stick_belegt[0] and not x.automat.app._laeuft, [h.spieler.stick_belegt, x.automat.app._laeuft])
 	# Stilllegen
 	await _takt(80)

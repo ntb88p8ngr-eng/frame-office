@@ -282,6 +282,8 @@ func foto() -> void:
 
 ## Der Traumfänger führt an einen geheimen Ort
 func in_den_wald() -> void:
+	while wald == null and not Wald.geladen():
+		await get_tree().process_frame
 	if wald == null:
 		wald = Wald.new(self)
 		add_child(wald)

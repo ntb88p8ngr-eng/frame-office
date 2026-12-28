@@ -58,6 +58,8 @@ func _ready() -> void:
 func _notification(was: int) -> void:
 	if was == NOTIFICATION_PREDELETE and is_instance_valid(Lebendig._ich) and is_instance_valid(Lebendig._ich.greifer):
 		Lebendig._ich.greifer.griffe.erase(self)
+	elif was == NOTIFICATION_DISABLED and hand != null:
+		_ende()
 
 
 ## Steht sie auf dem Tisch, bereit zum Schieben?

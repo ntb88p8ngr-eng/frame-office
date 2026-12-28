@@ -47,13 +47,20 @@ vec2 rund(vec3 r) {
 }
 
 void fragment() {
-	vec4 c = texture(bild, UV);
+	vec4 c;
+	if (art == 2) {                         // unter den Füßen läuft das Rundbild zusammen: Schärfe nur nach der Höhe wählen
+		float zeilen = float(textureSize(bild, 0).y);
+		float stufe = max(log2(max(length(vec2(dFdx(UV.y), dFdy(UV.y))) * zeilen, 1e-4)), 0.0);
+		c = textureLod(bild, vec2(UV.x, min(UV.y, 1.0 - 0.6 * exp2(ceil(stufe)) / zeilen)), stufe);
+	} else {
+		c = texture(bild, UV);
+	}
 	float a = c.a;
 	vec3 f = c.rgb;
 	if (art == 2) {
 		float tief = clamp((a - 0.2) / 0.8, 0.0, 1.0);
 		a = smoothstep(0.06, 0.17, a);
-		if (tief > 0.004) {
+		if (tief > 0.012) {
 			// Wo trifft der Blick den Wasserspiegel?
 			vec3 v = ort - CAMERA_POSITION_WORLD;
 			float s = (wasser - CAMERA_POSITION_WORLD.y) / min(v.y, -1e-3);
