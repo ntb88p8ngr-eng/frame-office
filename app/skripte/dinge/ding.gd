@@ -68,6 +68,9 @@ var heim_raum := "chef"
 var farbe := Color.WHITE
 var haende: Array[Hand] = []
 var griffe: Array[Transform3D] = []      ## Lage des Dings in jeder Hand
+var _griff_ab: Transform3D                ## gleitet beim Zugreifen an die Handfläche
+var _griff_soll: Transform3D
+var _griff_t := 1.0
 var fliegt_zu: Hand                      ## unterwegs in die Hand
 var kaputt := false
 var fluechtig := false                   ## kommt nicht wieder, sondern verschwindet irgendwann
@@ -327,6 +330,23 @@ func _griff_merken(i: int) -> void:
 		if p.distance_to(h.lage.origin) > 0.035:
 			t.origin += h.lage.origin - p
 	griffe[i] = h.lage.affine_inverse() * t
+	_griff_t = 1.0
+	var modell: HandModell = h.quelle.get("modell")
+	if modell and haende.size() == 1 and h.haelt == self:
+		_griff_ab = h.lage.affine_inverse() * global_transform
+		_griff_soll = Griffform.anlegen(self, h, t, modell)
+		griffe[i] = _griff_ab
+		_griff_t = 0.0
+		modell.greift(self, _griff_soll)
+	elif modell:
+		modell.greift(self, griffe[i])
+
+
+## Genaue Lage in der Hand vorgeben, etwa die Zigarette zwischen den Fingern
+func griff_setzen(h: Hand, l: Transform3D) -> void:
+	_griff_soll = l
+	_griff_t = 0.0
+	_griff_ab = griffe[haende.find(h)]
 
 
 ## Haltung, die ein aus der Ferne geholtes Ding in der Hand einnimmt
@@ -382,6 +402,9 @@ func im_griff(_h: Hand, _dt: float) -> void:
 		var r := Lager.raum_von(global_position)
 		if r and r != raum:
 			umziehen(r)
+	if _griff_t < 1.0 and haende.size() == 1:
+		_griff_t = minf(_griff_t + _dt * 9.0, 1.0)
+		griffe[0] = _griff_ab.interpolate_with(_griff_soll, smoothstep(0.0, 1.0, _griff_t))
 	var z := ziel_lage()
 	if mass < 3.0 and z.origin.distance_to(global_position) < 0.05 + haende[0].tempo.length() * 0.03:
 		bild.top_level = true

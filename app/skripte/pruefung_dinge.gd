@@ -8,6 +8,7 @@ var l: Lebendig
 var g: Greifer
 var _wurzel: Node3D
 var _t := {}
+const GRIFF := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0.6428, 0.7660), Vector3(0, -0.7660, 0.6428)), Vector3.ZERO)
 
 
 func lauf(pruefung: Node, haupt: Node3D) -> void:
@@ -23,7 +24,7 @@ func lauf(pruefung: Node, haupt: Node3D) -> void:
 	var li := _neue_hand(&"left_hand")
 	for i in 4:
 		await _bild()
-	for teil: Array in [["Ordnung", _ordnung], ["Greifen", _greifen_werfen.bind(r, li)], ["Bruch", _zerbrechen.bind(r)], ["Trinken", _trinken.bind(r, li)], ["Rauchen", _rauchen.bind(r, li)],
+	for teil: Array in [["Ordnung", _ordnung], ["Hände", _haende.bind(r, li)], ["Greifen", _greifen_werfen.bind(r, li)], ["Bruch", _zerbrechen.bind(r)], ["Trinken", _trinken.bind(r, li)], ["Rauchen", _rauchen.bind(r, li)],
 		["Schalter", _schalter.bind(r)], ["Maus", _maus], ["Kleines", _kleines.bind(r)], ["Roboter", _roboter], ["Physik", _flipper_physik], ["Flipper", _flipper.bind(r, li)], ["Räume", _raeume.bind(r)]]:
 		var t0 := Time.get_ticks_msec()
 		await (teil[1] as Callable).call()
@@ -44,6 +45,10 @@ func lauf(pruefung: Node, haupt: Node3D) -> void:
 		q.griff.queue_free()
 	l.aufraeumen()
 	h.spieler.setzen("chef")
+
+
+func _haende(r: Dictionary, li: Dictionary) -> void:
+	await PruefungHaende.new(self).lauf(r, li)
 
 
 # ------------------------------------------------------------------ Handwerkszeug
@@ -80,8 +85,8 @@ func _neue_hand(name_: StringName) -> Dictionary:
 func _lage(q: Dictionary, t: Transform3D) -> void:
 	var tr: XRControllerTracker = _t[q.ziel.tracker]
 	var lokal := _wurzel.global_transform.affine_inverse() * t
-	for s: StringName in [&"aim", &"grip"]:
-		tr.set_pose(s, lokal, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
+	tr.set_pose(&"aim", lokal, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
+	tr.set_pose(&"grip", lokal * GRIFF, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)      # Stiel steht schräg zum Zeigestrahl
 
 
 func _hin(q: Dictionary, ort: Vector3, blick := Vector3(-1, -0.4, 0)) -> void:
@@ -97,7 +102,7 @@ func _stick(q: Dictionary, v: Vector2) -> void:
 
 
 func _wo(q: Dictionary) -> Transform3D:
-	return q.griff.global_transform
+	return q.ziel.global_transform
 
 
 ## Hand in gleichmäßiger Bewegung, sekunden lang

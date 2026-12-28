@@ -70,7 +70,14 @@ func im_griff_neu(h: Hand) -> void:
 	super(h)
 	if h.maus:
 		return
-	# Zwischen den Fingern: Filter zum Gesicht, Glut nach vorn oben
+	var modell: HandModell = h.quelle.get("modell")
+	if modell:                       # zwischen Zeige- und Mittelfinger, Filter zur Handfläche
+		modell.laesst()
+		var l := modell.zigarette()
+		if h.links:
+			l = Transform3D(Basis(Vector3(-l.basis.x.x, l.basis.x.y, l.basis.x.z), Vector3(-l.basis.y.x, l.basis.y.y, l.basis.y.z), Vector3(l.basis.z.x, -l.basis.z.y, -l.basis.z.z)), l.origin * Vector3(-1, 1, 1))
+		griff_setzen(h, l)
+		return
 	var y := (h.richtung * 0.9 + Vector3.UP * 0.35).normalized()
 	var x := y.cross(Vector3.UP).normalized()
 	griffe[haende.find(h)] = h.lage.affine_inverse() * Transform3D(Basis(x, y, x.cross(y)), h.von - y * 0.035 + Vector3(0, 0.02, 0))

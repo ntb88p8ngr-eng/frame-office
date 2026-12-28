@@ -34,6 +34,10 @@ func bauen() -> void:
 		["Büro und Stadt im Hintergrund", UI.regler(0, 1, Einst.hole("umgebung"), func(w: float) -> void: Einst.setze("umgebung", w))],
 		["Schritte beim Laufen", UI.schalter(Einst.hole("schritte"), func(w: bool) -> void: Einst.setze("schritte", w))],
 	])
+	_gruppe("Hände in VR", [
+		["Haut", _wahl(["Hell", "Mittel", "Braun", "Dunkel", "Handschuh"], "hand_haut", ["hell", "mittel", "braun", "dunkel", "handschuh"])],
+		["Neigung der Hand am Controller", UI.regler(-20, 40, Einst.hole("hand_neigung"), func(w: float) -> void: Einst.setze("hand_neigung", w))],
+	])
 	_hoehe = UI.text("", 28, 520, UI.LEISE)
 	_hoehe.custom_minimum_size.x = 150
 	_gruppe("Bewegung", [
