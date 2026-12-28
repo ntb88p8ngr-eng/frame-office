@@ -206,6 +206,8 @@ func _lauf() -> void:
 		await get_tree().process_frame
 	if modell:
 		hand["modell"] = modell
+	hand.ziel.queue_free()                 # sonst hört sie später auf dieselben Tasten wie die Prüfhände
+	hand.griff.queue_free()
 	await _warte(0.4)
 	_soll("Hand: Berühren öffnet App", _os.offen != null and _os.offen.info.id == "licht")
 	_os.nach_hause()

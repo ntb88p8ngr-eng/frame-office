@@ -118,6 +118,11 @@ func _helfer(h: Node3D) -> void:
 	p._soll("Lesender Befehl läuft sofort", String(x).contains("Linux"), x)
 	f.zu()
 	Einst.setze("helfer", "tisch")
+	for m: Array in Helfer.MODELLE:                   # Aussehen mitten im Betrieb wechseln
+		Einst.setze("figur_helfer", m[0])
+		await p._warte(0.4)
+		p._soll("ChefAI als " + m[1], f.art == m[0] and f._fluegel.size() == 2 and f._haende.size() == 2 and f.find_children("*", "MeshInstance3D", true, false).size() >= 9)
+	Einst.setze("figur_helfer", "funke")
 
 
 func _wald(h: Node3D) -> void:

@@ -21,7 +21,7 @@ const BEREICHE := [
 	["ton", "Töne", "Geräusche, Flipper, Schritte", "#ff5a6e"],
 	["leistung", "Bild und Leistung", "Qualität, Bildrate", "#ff9f2e"],
 	["programme", "Programme und Stream", "Linux-Programme, Weitergabe", "#20b3a8"],
-	["helfer", "ChefAI", "Fliegender Helfer, Rückfragen", "#4aa8e0"],
+	["helfer", "ChefAI und Figuren", "Aussehen, Helfer, Rückfragen", "#4aa8e0"],
 	["zugaenge", "KI-Zugänge", "API-Keys für Claude und die Agents", "#d9774f"],
 ]
 
@@ -407,7 +407,37 @@ func _programme() -> void:
 	_gruppe("", [["", UI.knopf("Programme verwalten", func() -> void: os.oeffnen("programme")), UI.knopf("Taskmanager", func() -> void: os.oeffnen("aufgaben"))]])
 
 
+func _figuren_wahl(titel: String, schluessel: String, modelle: Array, bilder: String) -> void:
+	_inhalt.add_child(UI.text(titel, 27, 640, UI.LEISE))
+	var z := UI.zeile(14)
+	_inhalt.add_child(z)
+	for a: Array in modelle:
+		var an: bool = Einst.hole(schluessel) == a[0]
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 250)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		for s: Array in [["normal", 0.075], ["hover", 0.14], ["pressed", 0.20]]:
+			b.add_theme_stylebox_override(s[0], UI.box(Color(1, 1, 1, s[1]), 24, 0, UI.AKZENT if an else Color(0, 0, 0, 0)))
+		var t := UI.bildflaeche(load("res://assets/%s_%s.webp" % [bilder, a[0]]))
+		t.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 10)
+		t.offset_bottom = -54
+		b.add_child(t)
+		var n := UI.text(a[1], 25, 620)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		n.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+		n.offset_top = -50
+		n.mouse_filter = MOUSE_FILTER_IGNORE
+		b.add_child(n)
+		b.pressed.connect(func() -> void:
+			Einst.setze(schluessel, a[0])
+			_nochmal("helfer"))
+		z.add_child(b)
+
+
 func _helfer() -> void:
+	_figuren_wahl("Aussehen von ChefAI", "figur_helfer", Helfer.MODELLE, "wahl_helfer")
+	_figuren_wahl("Aussehen der Mitarbeiter", "figur_team", Figur.MODELLE, "wahl_team")
 	_gruppe("Wo er ist", [["", _wahl(["Schreibtisch", "Folgt mir", "Aus"], "helfer", ["tisch", "folgt", "aus"], 210)], ["Liest Antworten vor", _an_aus("helfer_stimme")]])
 	var m := [["Schnellstes", ""]]
 	for x: Dictionary in Ki.modelle.get(HelferKopf.anbieter(), []):

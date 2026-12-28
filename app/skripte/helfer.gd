@@ -3,6 +3,7 @@ extends Node3D
 ## ChefAI: ein kleiner fliegender Helfer mit Plasmatriebwerk. Sitzt auf dem Schreibtisch oder fliegt mit.
 ## Anklicken: Er kommt näher und hört zu. Ohne Mikrofon öffnet sich nur seine Sprechblase zum Schreiben.
 
+const MODELLE := [["funke", "Funke", "helfer"], ["kugel", "Kugeldrohne", "helfer_kugel"], ["geist", "Lichtgeist", "helfer_geist"]]
 const HOCH := 0.094                 ## Mitte über der Standfläche
 const FARBEN := {"": Color(0.45, 0.88, 1.0), "hoert": Color(0.45, 1.0, 0.62), "denkt": Color(0.72, 0.62, 1.0), "fragt": Color(1.0, 0.72, 0.28), "redet": Color(0.45, 0.88, 1.0)}
 
@@ -10,6 +11,7 @@ var kopf: HelferKopf
 var tafel: Schirm
 var ziel: HelferZiel
 var inhalt: HelferTafel
+var art := "funke"
 var zustand := ""                   ## "", hoert, denkt, fragt, redet
 var _haupt: Node3D
 var _koerper: Node3D
@@ -45,7 +47,71 @@ func _init(h: Node3D) -> void:
 
 func _ready() -> void:
 	name = "Helfer"
-	var szene: Node = (load("res://assets/helfer.glb") as PackedScene).instantiate()
+	_bauen()
+	_summen = Klang.schleife("plasma", self, 0.16, 0.5)
+	kopf = HelferKopf.new(_haupt)
+	add_child(kopf)
+	kopf.stand.connect(_neuer_stand)
+	kopf.antwort.connect(_antwort)
+	kopf.fehler.connect(func(_t2: String) -> void: _oeffnen())
+	kopf.frage.connect(func(titel: String, _i: String) -> void:
+		_oeffnen()
+		Klang.spiele("taste", global_position, 0.7, 1.6)
+		_vorlesen("Darf ich? " + titel))
+	kopf.bewegen.connect(schicken)
+	ziel = HelferZiel.new(self)
+	add_child(ziel)
+	ziel.gewaehlt.connect(klick)
+	ziel.gezeigt_auf.connect(func() -> void:
+		if _winken <= 0.0 and zustand == "":
+			_winken = 1.6)
+	tafel = Schirm.new(Vector2i(820, 620), Vector2(0.50, 0.378))
+	tafel.top_level = true
+	tafel.visible = false
+	inhalt = HelferTafel.new(kopf)
+	inhalt.theme = UI.thema()
+	tafel.ansicht.add_child(inhalt)
+	inhalt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tafel.kamera = func() -> Camera3D: return _haupt.spieler.kamera
+	add_child(tafel)
+	inhalt.an_schirm(tafel)
+	inhalt.schliessen.connect(zu)
+	inhalt.wohin.connect(schicken)
+	inhalt.gesprochen.connect(func(_t3: String) -> void: hoeren())
+	Sprache.zustand.connect(func(_z: String) -> void:
+		if Sprache.besitzer == kopf:
+			_neuer_stand("hoert" if Sprache.nimmt_auf() else "denkt" if Sprache.text_zustand() else "denkt" if kopf.laeuft() else ""))
+	Sprache.spricht.connect(func(wer: Object, an: bool) -> void:
+		if wer == kopf:
+			_neuer_stand("redet" if an else "denkt" if kopf.laeuft() else ""))
+	var alt := Sprache.ort
+	Sprache.ort = func(wer: Object) -> Variant: return self if wer == kopf else alt.call(wer) if alt.is_valid() else null
+	Einst.geaendert.connect(func(n: String) -> void:
+		if n == "helfer":
+			_modus()
+		elif n == "figur_helfer":
+			_bauen()
+			_freut = 1.5
+			Dunst.funken(global_position, 14, 0.7, Color(0.5, 0.85, 1.0)))
+	# Neben dem Chef-PC, mit freiem Blick
+	_an_schreibtisch = _tischplatz()
+	global_position = _an_schreibtisch
+	_modus()
+
+
+## Die Figur aus ihren Teilen, je nach gewähltem Modell. Kann jederzeit neu gebaut werden.
+func _bauen() -> void:
+	if _koerper:
+		_koerper.queue_free()
+	_fluegel.clear()
+	_haende.clear()
+	_netze.clear()
+	art = String(Einst.hole("figur_helfer"))
+	var datei := "helfer"
+	for m: Array in MODELLE:
+		if m[0] == art:
+			datei = m[2]
+	var szene: Node = (load("res://assets/%s.glb" % datei) as PackedScene).instantiate()
 	_koerper = Node3D.new()
 	add_child(_koerper)
 	_teil(szene, "koerper", _koerper)
@@ -89,51 +155,7 @@ func _ready() -> void:
 	_strahlnetz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_strahlnetz.custom_aabb = AABB(Vector3(-0.15, -0.25, -0.15), Vector3(0.3, 0.3, 0.3))
 	_koerper.add_child(_strahlnetz)
-	_summen = Klang.schleife("plasma", self, 0.16, 0.5)
-	kopf = HelferKopf.new(_haupt)
-	add_child(kopf)
-	kopf.stand.connect(_neuer_stand)
-	kopf.antwort.connect(_antwort)
-	kopf.fehler.connect(func(_t2: String) -> void: _oeffnen())
-	kopf.frage.connect(func(titel: String, _i: String) -> void:
-		_oeffnen()
-		Klang.spiele("taste", global_position, 0.7, 1.6)
-		_vorlesen("Darf ich? " + titel))
-	kopf.bewegen.connect(schicken)
-	ziel = HelferZiel.new(self)
-	add_child(ziel)
-	ziel.gewaehlt.connect(klick)
-	ziel.gezeigt_auf.connect(func() -> void:
-		if _winken <= 0.0 and zustand == "":
-			_winken = 1.6)
-	tafel = Schirm.new(Vector2i(820, 620), Vector2(0.50, 0.378))
-	tafel.top_level = true
-	tafel.visible = false
-	inhalt = HelferTafel.new(kopf)
-	inhalt.theme = UI.thema()
-	tafel.ansicht.add_child(inhalt)
-	inhalt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tafel.kamera = func() -> Camera3D: return _haupt.spieler.kamera
-	add_child(tafel)
-	inhalt.an_schirm(tafel)
-	inhalt.schliessen.connect(zu)
-	inhalt.wohin.connect(schicken)
-	inhalt.gesprochen.connect(func(_t3: String) -> void: hoeren())
-	Sprache.zustand.connect(func(_z: String) -> void:
-		if Sprache.besitzer == kopf:
-			_neuer_stand("hoert" if Sprache.nimmt_auf() else "denkt" if Sprache.text_zustand() else "denkt" if kopf.laeuft() else ""))
-	Sprache.spricht.connect(func(wer: Object, an: bool) -> void:
-		if wer == kopf:
-			_neuer_stand("redet" if an else "denkt" if kopf.laeuft() else ""))
-	var alt := Sprache.ort
-	Sprache.ort = func(wer: Object) -> Variant: return self if wer == kopf else alt.call(wer) if alt.is_valid() else null
-	Einst.geaendert.connect(func(n: String) -> void:
-		if n == "helfer":
-			_modus())
-	# Neben dem Chef-PC, mit freiem Blick
-	_an_schreibtisch = _tischplatz()
-	global_position = _an_schreibtisch
-	_modus()
+	_raum = ""
 
 
 func _teil(szene: Node, n: String, eltern: Node3D) -> MeshInstance3D:
@@ -342,7 +364,7 @@ func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
 	var schub := 0.0 if sitzt else clampf(0.35 + _tempo.length() * 0.35 + _tempo.y * 0.3, 0.2, 1.0)
 	_schub = lerpf(_schub, schub, minf(dt * 5.0, 1.0))
 	_strahl.set_shader_parameter("schub", _schub)
-	_strahlnetz.visible = _schub > 0.03
+	_strahlnetz.visible = _schub > 0.03 and art != "geist"
 	Klang.dauer(_summen, _schub > 0.05, _schub, 0.8 + 0.5 * _schub)
 	_funke -= dt * _schub
 	if _funke <= 0.0 and _tempo.length() > 0.6:
@@ -351,7 +373,12 @@ func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
 	# Flügel, Ring, Hände, Antenne
 	var schlag := 0.10 * sin(_t * (3.0 + 16.0 * _schub)) * (0.3 + _schub) if not sitzt else 0.03 * sin(_t * 1.4)
 	for i in 2:
-		_fluegel[i].rotation = Vector3(0, 0.25 * _schub, schlag - (0.35 if sitzt else 0.0) + 0.25 * _freut)
+		if art == "kugel":                          # Gondeln kippen in Flugrichtung
+			_fluegel[i].rotation = Vector3(clampf((_koerper.global_basis.inverse() * _tempo).z * 0.35, -0.7, 0.7), 0, 0.05 * sin(_t * 1.6 + i))
+		elif art == "geist":                        # große weiche Flügel schlagen langsam
+			_fluegel[i].rotation = Vector3(0, 0.35 + 0.30 * sin(_t * (2.2 + 7.0 * _schub)), schlag * 1.4 - (0.55 if sitzt else 0.0) + 0.25 * _freut)
+		else:
+			_fluegel[i].rotation = Vector3(0, 0.25 * _schub, schlag - (0.35 if sitzt else 0.0) + 0.25 * _freut)
 	_ring.rotation = Vector3(0.16 * sin(_t * 0.8), _ring.rotation.y + dt * (0.5 + _schub * 1.5 + (5.0 if zustand == "denkt" else 0.0)), 0.14 * cos(_t * 0.6))
 	_ring.position.y = -0.014 + 0.006 * sin(_t * 1.3)
 	_antenne.rotation = Vector3(0.10 * sin(_t * 2.3) - _tempo.length() * 0.10, 0, 0.12 * sin(_t * 1.9))

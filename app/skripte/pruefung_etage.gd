@@ -76,6 +76,12 @@ func _figuren(h: Node3D) -> void:
 	p._soll("Programmname über dem Kopf", b.leute[m.id].schild.text == m.programm, b.leute[m.id].schild.text)
 	await p._warte_auf(func() -> bool: return f.sitzt, 60.0)
 	await p._warte(1.5)
+	for a: Array in Figur.MODELLE:
+		var vorher := f.position
+		Einst.setze("figur_team", a[0])
+		await p._warte(0.3)
+		p._soll("Mitarbeiter als " + a[1], f._netz.mesh.get_surface_count() == 2 and f.sitzt and f.position == vorher and (f.modell == a[0] or a[0] == "gemischt"), f.modell)
+	Einst.setze("figur_team", "robo")
 	p._soll("Sitzt am Platz", f.sitzt and f.position.distance_to(b.leute[m.id].sitzplatz.origin) < 0.1, f.position)
 	# Anklicken über den echten Zeigerweg
 	h.spieler.setzen("team_west")

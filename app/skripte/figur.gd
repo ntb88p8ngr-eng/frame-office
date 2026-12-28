@@ -17,6 +17,14 @@ const TEMPO := 1.25
 static var _netze := {}
 static var _teile := {}
 
+## Ausführungen, wählbar in den Einstellungen; "gemischt" verteilt sie auf die Leute
+const MODELLE := [["robo", "Büroroboter"], ["mensch", "Menschen"], ["astro", "Astronauten"], ["gemischt", "Gemischt"]]
+const HAUT: Array[Vector3] = [Vector3(0.78, 0.53, 0.39), Vector3(0.60, 0.36, 0.23), Vector3(0.40, 0.215, 0.12), Vector3(0.175, 0.090, 0.052), Vector3(0.70, 0.45, 0.30)]
+const HAAR: Array[Vector3] = [Vector3(0.018, 0.013, 0.011), Vector3(0.075, 0.034, 0.014), Vector3(0.30, 0.17, 0.06), Vector3(0.24, 0.055, 0.015), Vector3(0.33, 0.32, 0.31)]
+const FRISUREN := 5
+
+var modell := "robo"
+var eigen := 0                      ## macht Hautton, Haare und Frisur unverwechselbar
 var farbe := Color(1, 0.5, 0.2)
 var zubehoer := ""
 var haltung := "stehen"             ## stehen, tippen, denken, frage, warten, reden, schlafen, winken
@@ -34,9 +42,25 @@ var _schatten: MeshInstance3D
 var _teilbilder := 0
 
 
-func _init(f := Color(1, 0.5, 0.2), z := "") -> void:
+func _init(f := Color(1, 0.5, 0.2), z := "", m := "robo", nr := 0) -> void:
 	farbe = f
 	zubehoer = z
+	eigen = absi(nr)
+	modell = _wahl(m, eigen)
+
+
+static func _wahl(m: String, nr: int) -> String:
+	if m == "gemischt":
+		return MODELLE[(nr / 7) % 3][0]
+	return m if MODELLE.any(func(a: Array) -> bool: return a[0] == m) else "robo"
+
+
+## Andere Ausführung, auch mitten in der Arbeit
+func setze_modell(m: String) -> void:
+	modell = _wahl(m, eigen)
+	if _netz:
+		_netz.mesh = _bauen(zubehoer, modell, eigen)
+		_miene = -1.0
 
 
 static func _laden() -> void:
@@ -49,9 +73,15 @@ static func _laden() -> void:
 
 
 ## Fügt alle Teile zu einem Netz mit Knochen zusammen: zwei Zeichenaufrufe je Figur
-static func _bauen(z: String) -> ArrayMesh:
-	if _netze.has(z):
-		return _netze[z]
+static func _bauen(z: String, art := "robo", nr := 0) -> ArrayMesh:
+	var haut := HAUT[nr % HAUT.size()]
+	var haar := HAAR[(nr / 5) % HAAR.size()]
+	var frisur := (nr / 25) % FRISUREN
+	if art == "astro":
+		z = "z_krawatte" if z == "z_krawatte" else ""
+	var schluessel := "%s|%s|%s" % [art, z, [nr % HAUT.size(), (nr / 5) % HAAR.size(), frisur] if art == "mensch" else ""]
+	if _netze.has(schluessel):
+		return _netze[schluessel]
 	_laden()
 	var netz := ArrayMesh.new()
 	var ruhe: Array[Transform3D] = []
@@ -61,11 +91,18 @@ static func _bauen(z: String) -> ArrayMesh:
 		var liste := []
 		if flaeche == 0:
 			for i in KNOCHEN.size():
-				liste.append([KNOCHEN[i][0], i])
-			if z:
-				liste.append([z, ZUBEHOER[z]])
+				var eigenes := "%s_%s" % [art, KNOCHEN[i][0]]
+				liste.append([eigenes if _teile.has(eigenes) else KNOCHEN[i][0], i, Transform3D()])
+			if art == "mensch":
+				liste.append(["mensch_haar%d" % frisur, 2, Transform3D()])
+			if z:                                      # Zubehör ist für den breiten Roboterkopf gebaut
+				var p := Transform3D()
+				if art == "mensch":
+					p = {"z_kopfhoerer": Transform3D(Basis.from_scale(Vector3(0.725, 0.98, 0.9)), Vector3(0, -0.002, 0)), "z_brille": Transform3D(Basis.from_scale(Vector3(0.69, 0.72, 0.78)), Vector3(0, 0.030, 0.010)),
+						"z_krawatte": Transform3D(Basis(), Vector3(0, 0, 0.004)), "z_barett": Transform3D(Basis.from_scale(Vector3(0.78, 0.9, 0.82)), Vector3(0, 0.012, 0))}.get(z, Transform3D(Basis.from_scale(Vector3(0.80, 0.9, 0.86)), Vector3(0, 0.030, 0)))
+				liste.append([z, ZUBEHOER[z], p])
 		else:
-			liste.append(["visier", 2])
+			liste.append(["visier" if art == "robo" else art + "_visier", 2, Transform3D()])
 		var ecken := PackedVector3Array()
 		var normalen := PackedVector3Array()
 		var uv := PackedVector2Array()
@@ -77,12 +114,19 @@ static func _bauen(z: String) -> ArrayMesh:
 			var a: Array = _teile[l[0]]
 			var o := ecken.size()
 			for p: Vector3 in a[Mesh.ARRAY_VERTEX]:
-				ecken.append(ruhe[l[1]] * p)
+				ecken.append(ruhe[l[1]] * ((l[2] as Transform3D) * p))
 				kn.append_array([l[1], 0, 0, 0])
 				gew.append_array([1.0, 0.0, 0.0, 0.0])
 			normalen.append_array(a[Mesh.ARRAY_NORMAL])
 			uv.append_array(a[Mesh.ARRAY_TEX_UV])
-			farben.append_array(a[Mesh.ARRAY_COLOR])
+			var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+			var c: PackedColorArray = (a[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
+			if art == "mensch" and flaeche == 0:
+				for i in c.size():
+					if u[i].y > 0.5:                       # 1 Haut, 2 Haar
+						var t := haut if u[i].y < 1.5 else haar
+						c[i] = Color(pow(pow(c[i].r, 2.2) * t.x, 1 / 2.2), pow(pow(c[i].g, 2.2) * t.y, 1 / 2.2), pow(pow(c[i].b, 2.2) * t.z, 1 / 2.2), 0.0)
+			farben.append_array(c)
 			for i: int in a[Mesh.ARRAY_INDEX]:
 				idx.append(o + i)
 		var d := []
@@ -96,10 +140,13 @@ static func _bauen(z: String) -> ArrayMesh:
 		d[Mesh.ARRAY_INDEX] = idx
 		netz.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d)
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shader/%s.gdshader" % ("figur" if flaeche == 0 else "visier"))
+		m.shader = load("res://shader/%s.gdshader" % ("figur" if flaeche == 0 else "gesicht" if art == "mensch" else "visier"))
+		if flaeche == 1 and art == "mensch":
+			m.set_shader_parameter("haut", haut)
+			m.set_shader_parameter("haar", haar)
 		netz.surface_set_material(flaeche, m)
 	netz.custom_aabb = AABB(Vector3(-0.8, -0.1, -0.8), Vector3(1.6, 2.2, 1.6))
-	_netze[z] = netz
+	_netze[schluessel] = netz
 	return netz
 
 
@@ -116,7 +163,7 @@ func _ready() -> void:
 	for i in KNOCHEN.size():
 		haut.add_bind(i, _knochen.get_bone_global_rest(i).affine_inverse())
 	_netz = MeshInstance3D.new()
-	_netz.mesh = _bauen(zubehoer)
+	_netz.mesh = _bauen(zubehoer, modell, eigen)
 	_netz.skin = haut
 	_netz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_knochen.add_child(_netz)

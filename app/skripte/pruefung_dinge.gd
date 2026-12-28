@@ -809,9 +809,8 @@ func _raeume(r: Dictionary) -> void:
 	p._soll("Stick lenkt die Schlange", Vector2.from_angle(x.automat.app._winkel).y < -0.7, x.automat.app._winkel)
 	_stick(r, Vector2.ZERO)
 	h.spieler.setzen("chef")
-	await _bild()
-	await _bild()
-	p._soll("Weggehen gibt die Sticks frei", not h.spieler.stick_belegt[0] and not x.automat.app._laeuft)
+	await _warte_auf(func() -> bool: return not h.spieler.stick_belegt[0] and not x.automat.app._laeuft, 60)
+	p._soll("Weggehen gibt die Sticks frei", not h.spieler.stick_belegt[0] and not x.automat.app._laeuft, [h.spieler.stick_belegt, x.automat.app._laeuft])
 	# Stilllegen
 	await _takt(80)
 	h.welt.sicht(Vector2(h.spieler.kamera.global_position.x, h.spieler.kamera.global_position.z))

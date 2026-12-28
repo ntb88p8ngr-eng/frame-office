@@ -40,6 +40,10 @@ func _init(w: Welt = null, s: Spieler = null) -> void:
 func _ready() -> void:
 	Team.eingestellt.connect(func(m: Mitarbeiter) -> void: _kommen(m))
 	Team.entlassen.connect(_gehen)
+	Einst.geaendert.connect(func(n: String) -> void:
+		if n == "figur_team":
+			for id: Variant in leute:
+				(leute[id] as Person).figur.setze_modell(Einst.hole("figur_team")))
 	Team.geaendert.connect(_auffrischen)
 	Team.frage_beantwortet.connect(_zurueck_vom_besuch)
 	Team.frage_verschoben.connect(_zurueck_vom_besuch)
@@ -89,7 +93,7 @@ func _kommen(m: Mitarbeiter) -> void:
 	var p := Person.new()
 	p.m = m
 	var z: String = "z_krawatte" if m.platz >= 8 else ["z_kopfhoerer", "z_muetze", "z_brille", "z_barett", ""][hash(m.name) % 5]
-	p.figur = Figur.new(m.farbe, z)
+	p.figur = Figur.new(m.farbe, z, Einst.hole("figur_team"), hash(m.id) & 0xffff)
 	add_child(p.figur)
 	p.ziel = FigurZiel.new(p.figur)
 	p.figur.add_child(p.ziel)

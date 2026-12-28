@@ -55,7 +55,9 @@ Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
 
 ### ChefAI
 
-Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Sprechen braucht er einen OpenAI-Key, zum Denken einen Anthropic-Key (oder einen anderen eingetragenen Anbieter).
+Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Sprechen braucht er einen OpenAI-Key, zum Denken einen Anthropic-Key (oder einen anderen eingetragenen Anbieter).
+
+Unter Einstellungen → ChefAI und Figuren wählst du das Aussehen: ChefAI als Funke, Kugeldrohne oder Lichtgeist, die Mitarbeiter als Büroroboter, Menschen, Astronauten oder gemischt.
 
 Einfache lesende Befehle laufen sofort. Alles andere fragt vorher nach. Der Schalter „Ohne Rückfrage handeln“ hebt das auf, außer bei Löschen, Systemeingriffen, Downloads, geschützten Dateien und Entlassungen.
 

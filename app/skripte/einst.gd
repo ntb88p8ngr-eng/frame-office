@@ -23,6 +23,7 @@ const STANDARD := {
 	"finanzen": [{"art": "etf", "id": "EUNL.DE", "name": "iShares Core MSCI World"}, {"art": "krypto", "id": "bitcoin", "kurz": "BTC", "name": "Bitcoin"}, {"art": "krypto", "id": "ethereum", "kurz": "ETH", "name": "Ethereum"}, {"art": "aktie", "id": "AAPL", "name": "Apple"}, {"art": "aktie", "id": "SAP.DE", "name": "SAP"}],
 	"fenster_neu": [1.4, 0.0, 1.5], "poster": [],
 	"menue": {}, "menue_eigen": {}, "os_farbe": "ff8533", "handmenue_aus": ["app:claude", "app:spotify", "app:ueberwachung", "app:insight", "app:fenster", "app:einstellungen", "ort:statistik", "ort:medi", "ort:kammer"], "handmenue_reihe": [],
+	"figur_team": "robo", "figur_helfer": "funke",
 	"helfer": "tisch", "helfer_ohne_nachfrage": false, "helfer_modell": "", "helfer_stimme": true, "wald_gefunden": false,
 	"start_apps": {}, "insight": {}, "github_repos": {},
 	"weltuhr": ["America/New_York", "Asia/Tokyo", "Europe/London", "America/Los_Angeles", "Asia/Dubai", "Australia/Sydney"],

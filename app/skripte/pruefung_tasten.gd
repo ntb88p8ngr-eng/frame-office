@@ -224,6 +224,7 @@ func _maus(ma: Tischmaus, r: Dictionary) -> void:
 	d._abzug(r, 0.0)
 	await d._bild()
 	await d._bild()
+	ma._klick_ab = maxi(ma._klick_ab, Time.get_ticks_msec() - 150)       # langsamer Prüfrechner: zählt trotzdem als schnell
 	d._abzug(r, 1.0)
 	await d._bild()
 	await d._bild()
@@ -238,7 +239,7 @@ func _maus(ma: Tischmaus, r: Dictionary) -> void:
 	t.set_input(&"ax_button", false)
 	await d._bild()
 	await d._bild()
-	p._soll("A ist die rechte Taste und öffnet kein Menü", _zahl(MOUSE_BUTTON_RIGHT, true) == 1 and _zahl(MOUSE_BUTTON_RIGHT, false) == 1 and h.spieler.menue_tafel.visible == menue, _ereignisse)
+	p._soll("A ist die rechte Taste und öffnet kein Menü", _zahl(MOUSE_BUTTON_RIGHT, true) == 1 and _zahl(MOUSE_BUTTON_RIGHT, false) == 1 and h.spieler.menue_tafel.visible == menue, [menue, h.spieler.menue_tafel.visible, _ereignisse])
 	d._stick(r, Vector2(0, -1))
 	await _warten(0.3)
 	d._stick(r, Vector2.ZERO)
