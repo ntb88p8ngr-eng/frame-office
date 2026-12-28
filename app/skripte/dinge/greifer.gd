@@ -99,7 +99,7 @@ func suche(h: Hand) -> Dictionary:
 		f.collision_mask = Kollision.DINGE
 		for t in get_world_3d().direct_space_state.intersect_shape(f, 12):
 			var d := t.collider as Ding
-			if d == null or d.kaputt or (h.haelt == d):
+			if d == null or d.kaputt or h.haelt == d or not d.greifbar(h):
 				continue
 			var a := d.griffpunkt(ort).distance_to(ort) * 0.6 + _abstand(d, ort) * 0.4 + (0.02 if d.haende else 0.0)
 			if a < weit:
@@ -133,7 +133,7 @@ func _fern(h: Hand) -> Dictionary:
 	var weit := grenze
 	if t:
 		weit = (t.position as Vector3).distance_to(h.von)
-		if t.collider is Ding and not (t.collider as Ding).kaputt:
+		if t.collider is Ding and not (t.collider as Ding).kaputt and (t.collider as Ding).greifbar(h):
 			return {"ding": t.collider, "abstand": weit, "fern": true, "punkt": t.position}
 	var best := {}
 	for g in griffe:
@@ -146,7 +146,7 @@ func _fern(h: Hand) -> Dictionary:
 		return best
 	var kegel := 0.9965 if not h.maus else 0.9996       # etwas Zielhilfe
 	for d in Ding.alle:
-		if d.kaputt or d.haende or not d.is_visible_in_tree() or d == h.haelt:
+		if d.kaputt or d.haende or not d.is_visible_in_tree() or d == h.haelt or not d.greifbar(h):
 			continue
 		var m := d.global_transform * (d.info.g as Vector3)
 		var r := m - h.von
@@ -294,7 +294,8 @@ func _process(dt: float) -> void:
 		h.lesen(dt)
 		if h.quelle.has("modell"):
 			if (_bild + (1 if h.links else 0)) % 3 == 0:
-				h.tippt = h.da and not h.greift and not h.druck and _nah_am_finger(h.quelle.modell.spitze(true))
+				h.tippt = h.da and not h.druck and not h.auf_maus and h.haelt == null and h.griff == null and _nah_am_finger(h.quelle.modell.spitze(true))
+			h.quelle["nah"] = h.tippt
 			(h.quelle.modell as HandModell).aktualisieren(h, dt)
 		if sprung:
 			h.vergessen()
@@ -325,7 +326,7 @@ func _process(dt: float) -> void:
 ## Ist etwas zum Antippen in Reichweite? Dann streckt sich der Zeigefinger.
 func _nah_am_finger(p: Vector3) -> bool:
 	for t in Taster.alle:
-		if t.global_position.distance_squared_to(p) < 0.0225 and t.bereit():
+		if t.nahe(p) and t.bereit():
 			return true
 	for s in spieler.schirme:
 		if s.is_visible_in_tree() and s.global_position.distance_squared_to(p) < 6.0 and s.finger(p):

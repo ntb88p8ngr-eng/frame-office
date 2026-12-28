@@ -37,6 +37,11 @@ func bereit() -> bool:
 	return an and is_visible_in_tree() and can_process()
 
 
+## Fingerkuppe so nah, dass die Hand zum Antippen zeigt?
+func nahe(p: Vector3) -> bool:
+	return global_position.distance_squared_to(p) < 0.0225
+
+
 ## Finger auf der Fläche? Liefert den Punkt oder null.
 func finger(p: Vector3, los := false) -> Variant:
 	var q := global_transform.affine_inverse() * p

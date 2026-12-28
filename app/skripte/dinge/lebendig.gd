@@ -74,6 +74,10 @@ static func neues_ding(art: String, raum: String, farbe := Color.WHITE, inhalt :
 			d = Spielereien.Lavalampe.new(raum)
 		"radio":
 			d = Spielereien.Radio.new(raum)
+		"tastatur":
+			d = Tischtastatur.new(raum)
+		"maus":
+			d = Tischmaus.new(raum)
 		_:
 			d = Ding.new(art, raum, farbe)
 	if is_instance_valid(_ich):
@@ -230,6 +234,10 @@ func stelle(art: String, raum: String, ort: Vector3, gier := 0.0, farbe := Color
 		d.hinstellen((Welt.lage_von(raum) if raum == "chef2" else Transform3D()) * Transform3D(Basis(Vector3.UP, gier), ort), not wach))
 
 
+func _matte(raum: String, ort: Vector3, gier: float) -> void:
+	_dann(raum, func() -> void: _raum[raum].add_child(Tischtastatur.matte(raum, (Welt.lage_von(raum) if raum == "chef2" else Transform3D()) * Transform3D(Basis(Vector3.UP, gier), ort))))
+
+
 func _lage(n: String) -> Transform3D:
 	var l: Array = _lagen[n]
 	return Transform3D(Basis(Vector3.UP, l[3]), Vector3(l[0], l[1], l[2]))
@@ -245,6 +253,9 @@ func _chef(c: String, lage: Transform3D) -> void:
 	# Schreibtisch
 	var t := 0.7502
 	stelle("tasse", c, Vector3(-0.98, t, 0.47), -PI / 2, orange, "kaffee", 0.80)
+	_matte(c, Vector3(-1.02, t + 0.0040, -0.09), PI / 2)
+	stelle("tastatur", c, Vector3(-1.02, t + 0.0070, -0.09), PI / 2)
+	stelle("maus", c, Vector3(-1.02, t + 0.004, -0.48), PI / 2)
 	stelle("untersetzer", c, Vector3(-1.02, t, -0.80))
 	stelle("tumbler", c, Vector3(-1.02, t + 0.0062, -0.80), 0.0, Color.WHITE, "whisky", 0.30)
 	stelle("aschenbecher", c, Vector3(-0.90, t, -1.00))
@@ -255,6 +266,9 @@ func _chef(c: String, lage: Transform3D) -> void:
 	if not erstes:
 		_chef_rest(c, lage)
 		return
+	_matte(c, Vector3(2.19, t, 1.19), 0.0)
+	stelle("tastatur", c, Vector3(2.19, t + 0.0030, 1.19))
+	stelle("maus", c, Vector3(2.58, t, 1.19))
 	stelle("wuerfel", c, Vector3(-0.83, t, 0.66), 0.4)
 	stelle("wuerfel", c, Vector3(-0.87, t, 0.71), 1.1)
 	stelle("papierball", c, Vector3(-0.86, t + 0.031, 0.92))

@@ -26,6 +26,8 @@ var _q: Array[Quaternion] = []
 var _ort: Array[Vector3] = []
 var _wurzel: Transform3D
 var _innen: Node3D
+var auflage := Vector3.ZERO           ## Welt: so weit rückt nur das Bild der Hand, damit sie auf Tasten und Maus liegt
+var echte_finger := false             ## Finger kommen vom Hand-Tracking
 static var neigung := Transform3D()       ## Hand gegen den Griff gekippt: der Stiel liegt schräg in der Hand
 var _still := false
 
@@ -165,6 +167,11 @@ func spitze(ausgestreckt := false) -> Vector3:
 	return global_transform * (p[3] + (p[3] - p[2]).normalized() * 0.0045)
 
 
+## Mitte einer Fingerkuppe in der Welt
+func kuppe(f: int) -> Vector3:
+	return global_transform * finger(f, ist)[3]
+
+
 ## Stelle zwischen Daumen und Zeigefinger beim Spitzgriff
 func prise() -> Vector3:
 	var h := PackedFloat32Array(HandHaltung.HALTUNGEN.prise)
@@ -210,6 +217,9 @@ func aktualisieren(h: Hand, dt: float) -> void:
 	if not h.da:
 		return
 	_bild += 1
+	var hin := neigung.origin + global_transform.affine_inverse().basis * auflage
+	if not _innen.position.is_equal_approx(hin):
+		_innen.position = _innen.position.lerp(hin, 1.0 - exp(-32.0 * dt)) if _innen.position.distance_to(hin) > 0.0002 else hin
 	if _bild % 24 == (0 if links else 12):
 		var r := Lager.raum_von(global_position)
 		if r and r != raum:
@@ -232,7 +242,13 @@ func aktualisieren(h: Hand, dt: float) -> void:
 		return
 	if _fest or _form:
 		laesst()
-	if h.griff:
+	if h.auf_maus:
+		soll = PackedFloat32Array(HandHaltung.HALTUNGEN.maus)
+		soll[0] += h.abzug * 7
+		soll[1] += h.abzug * 5
+		if c.is_button_pressed("ax_button"):
+			soll[4] += 7
+	elif h.griff:
 		soll = PackedFloat32Array(HandHaltung.HALTUNGEN.griff)
 	elif h.belegt:
 		soll = HandHaltung.am_knopf(h.abzug)
@@ -245,6 +261,7 @@ func aktualisieren(h: Hand, dt: float) -> void:
 		var g := maxf(c.get_float("grip"), c.get_float("grip_force"))
 		soll = HandHaltung.aus(h.abzug, int(beruehrt) if _kennt_abzug else -1, g, int(daumen) if _kennt_daumen else (1 if daumen else -1), c.is_button_pressed("grip_touch"), h.tippt)
 		var t := XRServer.get_tracker(&"/user/hand_tracker/left" if links else &"/user/hand_tracker/right") as XRHandTracker
-		if t and t.has_tracking_data and not h.tippt:
+		echte_finger = t != null and t.has_tracking_data
+		if echte_finger and not h.tippt:
 			HandHaltung.aus_tracker(t, soll)
 	bewegen(dt)

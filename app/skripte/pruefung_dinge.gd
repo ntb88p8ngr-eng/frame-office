@@ -24,7 +24,7 @@ func lauf(pruefung: Node, haupt: Node3D) -> void:
 	var li := _neue_hand(&"left_hand")
 	for i in 4:
 		await _bild()
-	for teil: Array in [["Ordnung", _ordnung], ["Hände", _haende.bind(r, li)], ["Greifen", _greifen_werfen.bind(r, li)], ["Bruch", _zerbrechen.bind(r)], ["Trinken", _trinken.bind(r, li)], ["Rauchen", _rauchen.bind(r, li)],
+	for teil: Array in [["Ordnung", _ordnung], ["Hände", _haende.bind(r, li)], ["Tasten", _tasten.bind(r, li)], ["Greifen", _greifen_werfen.bind(r, li)], ["Bruch", _zerbrechen.bind(r)], ["Trinken", _trinken.bind(r, li)], ["Rauchen", _rauchen.bind(r, li)],
 		["Schalter", _schalter.bind(r)], ["Maus", _maus], ["Kleines", _kleines.bind(r)], ["Roboter", _roboter], ["Physik", _flipper_physik], ["Flipper", _flipper.bind(r, li)], ["Räume", _raeume.bind(r)]]:
 		var t0 := Time.get_ticks_msec()
 		await (teil[1] as Callable).call()
@@ -49,6 +49,10 @@ func lauf(pruefung: Node, haupt: Node3D) -> void:
 
 func _haende(r: Dictionary, li: Dictionary) -> void:
 	await PruefungHaende.new(self).lauf(r, li)
+
+
+func _tasten(r: Dictionary, li: Dictionary) -> void:
+	await PruefungTasten.new(self).lauf(r, li)
 
 
 # ------------------------------------------------------------------ Handwerkszeug

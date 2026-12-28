@@ -195,6 +195,12 @@ func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:
 	_taste(MOUSE_BUTTON_LEFT, an, pixel, doppelt)
 
 
+## Rechte Maustaste an der letzten Zeigerstelle
+func rechts(an: bool) -> void:
+	_wecken()
+	_taste(MOUSE_BUTTON_RIGHT, an, _letzte, false)
+
+
 func rollen(richtung: float) -> void:
 	_wecken()
 	var k := MOUSE_BUTTON_WHEEL_UP if richtung > 0 else MOUSE_BUTTON_WHEEL_DOWN
