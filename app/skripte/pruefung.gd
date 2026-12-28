@@ -105,13 +105,20 @@ func _tippen(t: String) -> void:
 func _lauf() -> void:
 	await _warte(1.0)
 	print("Selbsttest")
+	var apps := PruefungApps.new()
+	apps.vorbereiten()
 	for a: Dictionary in ChefOS.APPS:
+		if _os.seite_von(a.id) >= 0 and _os.seite_von(a.id) != _os._seite:
+			_os.blaettern(_os.seite_von(a.id))
+			await _warte(0.45)
 		await _klick(_os._icons[a.id])
 		await _warte(0.5)
 		_soll("App öffnet: " + a.name, _os.offen != null and _os.offen.info.id == a.id)
 		await _klick(_os._balken)
 		await _warte(0.45)
 		_soll("zurück zum Start", _os.offen == null and _os._start.visible)
+	_os.blaettern(0)
+	await _warte(0.45)
 
 	# Rechner
 	await _klick(_os._icons.rechner)
@@ -235,7 +242,7 @@ func _lauf() -> void:
 
 	# FO_NUR=team,dinge prüft nur diese Teile
 	var teile := {"claude": _claude, "team": func() -> void: await load("res://skripte/pruefung_team.gd").new().lauf(self),
-		"etage": func() -> void: await load("res://skripte/pruefung_etage.gd").new().laufen(self), "programme": _programme, "aufgaben": _aufgaben,
+		"etage": func() -> void: await load("res://skripte/pruefung_etage.gd").new().laufen(self), "programme": _programme, "aufgaben": _aufgaben, "apps": func() -> void: await apps.lauf(self),
 		"eingaben": _eingaben_neu, "teleport": _teleport, "dinge": func() -> void: await PruefungDinge.new().lauf(self, _haupt)}
 	for t: String in teile:
 		if not OS.get_environment("FO_NUR") or t in OS.get_environment("FO_NUR").split(","):

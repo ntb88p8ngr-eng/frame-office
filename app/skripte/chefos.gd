@@ -15,6 +15,11 @@ const APPS := [
 	{"id": "programme", "name": "Programme", "icon": "programme", "farbe": Color(0.15, 0.16, 0.2)},
 	{"id": "desktop", "name": "Desktop", "icon": "desktop", "farbe": Color(0.1, 0.25, 0.5)},
 	{"id": "youtube", "name": "YouTube TV", "icon": "youtube", "farbe": Color(0.5, 0.08, 0.1)},
+	{"id": "spotify", "name": "Spotify", "icon": "spotify", "farbe": Color(0.08, 0.2, 0.15)},
+	{"id": "fruitbasket", "name": "FruitBasket", "icon": "fruitbasket", "farbe": Color(0.8, 0.4, 0.2)},
+	{"id": "finanzen", "name": "Finanzen", "icon": "finanzen", "farbe": Color(0.07, 0.38, 0.36)},
+	{"id": "insight", "name": "Insight", "icon": "insight", "farbe": Color(0.2, 0.16, 0.45)},
+	{"id": "github", "name": "GitHub", "icon": "github", "farbe": Color(0.13, 0.15, 0.2)},
 	{"id": "aufgaben", "name": "Taskmanager", "icon": "aufgaben", "farbe": Color(0.1, 0.35, 0.3)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
@@ -28,7 +33,7 @@ const APPS := [
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
-const DOCK := ["steamlink", "claude", "ueberwachung", "musik", "licht", "einstellungen"]
+const DOCK := ["steamlink", "claude", "ueberwachung", "fruitbasket", "musik", "licht", "einstellungen"]
 const JE_SEITE := 15
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
@@ -61,8 +66,10 @@ var _tast_an := false
 var _uhr: Label
 var _akku: Label
 var _hinweise: VBoxContainer
-var _wetterkachel: VBoxContainer
-var _uhrkachel: Control
+var widgets: WidgetLeiste
+var _widgetwahl: Control
+var kennung := ""               ## welcher Monitor das ist, z. B. "chef", "studio2", "statistik3"; vor add_child setzen
+var schlicht := false           ## für viele Monitore: ruhiger Hintergrund, Startseite erst beim Heimgehen, keine Mitteilungen des Teams
 var _pfeil: Control
 var _letzter_zeiger := 0
 var _bewegt_bis := 0
@@ -72,22 +79,23 @@ func _ready() -> void:
 	theme = UI.thema()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var h := ColorRect.new()
+	h.color = UI.GRUND.lightened(0.03)
 	h.set_anchors_preset(PRESET_FULL_RECT)
 	h.mouse_filter = MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shader/hintergrund.gdshader")
-	h.material = m
+	if not schlicht:
+		m.shader = load("res://shader/hintergrund.gdshader")
+		h.material = m
+		_faerben(m)
 	add_child(h)
-	_faerben(m)
 	Einst.geaendert.connect(func(n: String) -> void:
-		if n == "hintergrund":
+		if n == "hintergrund" and not schlicht:
 			_faerben(m)
-		elif n == "programme":
-			_raster_bauen()
-		elif n == "wetter_ort":
-			wetter_laden())
+		elif n == "programme" and _start:
+			_raster_bauen())
 	add_child(fenster)
-	_startseite()
+	if not schlicht:
+		_startseite()
 	_rueck = ColorRect.new()
 	_rueck.color = UI.GRUND.darkened(0.3)
 	_rueck.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -124,7 +132,8 @@ func _ready() -> void:
 	_hinweise.custom_minimum_size = Vector2(580, 0)
 	_hinweise.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hinweise)
-	add_child(TeamMeldungen.new(self))
+	if not schlicht:
+		add_child(TeamMeldungen.new(self))
 	get_viewport().gui_focus_changed.connect(_fokus)
 	_pfeil = Control.new()
 	_pfeil.mouse_filter = MOUSE_FILTER_IGNORE
@@ -140,7 +149,48 @@ func _ready() -> void:
 	t.timeout.connect(_sekunde)
 	add_child(t)
 	_sekunde()
-	wetter_laden()
+	_start_app_oeffnen.call_deferred()
+
+
+# ------------------------------------------------------------------ App beim Start
+## Was dieser Monitor beim Start öffnet, als [App, Ziel]. Leer heißt Startseite. Liegt im Einst-Schlüssel "start_apps".
+static func start_app(k: String) -> Array:
+	var a: Variant = (Einst.hole("start_apps") as Dictionary).get(k)
+	if a is Array and a.size() == 2:
+		return a if a[0] else []
+	if k.begins_with("statistik"):               # der Statistikraum zeigt von Anfang an etwas
+		var l := ziele("insight").map(func(z: Array) -> Array: return ["insight", z[0]])
+		l.append_array([["github", "commits"], ["ueberwachung", ""]])
+		return l[posmod(int(k.trim_prefix("statistik")) - 1, l.size())]
+	return []
+
+
+static func setze_start_app(k: String, app: String, ziel := "") -> void:
+	var d: Dictionary = (Einst.hole("start_apps") as Dictionary).duplicate()
+	d[k] = [app, ziel]
+	Einst.setze("start_apps", d)
+
+
+## Ansichten, die eine App direkt öffnen kann: [[Ziel, Name], …], aus ihrer Konstante ZIELE
+static func ziele(app: String) -> Array:
+	var p := "res://skripte/apps/%s.gd" % app
+	return (load(p) as GDScript).get_script_constant_map().get("ZIELE", []) if ResourceLoader.exists(p) else []
+
+
+## Name des Monitors für die Einstellungen
+static func monitorname(k: String) -> String:
+	var nr := k.lstrip("abcdefghijklmnopqrstuvwxyz_-")
+	if k == "chef2":
+		return "Zweites Chefbüro"
+	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
+
+
+func _start_app_oeffnen() -> void:
+	var a := start_app(kennung)
+	if a and info(a[0]) and offen == null:
+		oeffnen(a[0], a[1] if a[1] else null)
+	elif _start == null and offen == null:
+		_startseite()
 
 
 func _faerben(m: ShaderMaterial) -> void:
@@ -165,6 +215,8 @@ func _input(e: InputEvent) -> void:
 func _process(_dt: float) -> void:
 	if _pfeil.visible and Time.get_ticks_msec() - _letzter_zeiger > 2500:
 		_pfeil.visible = false
+		if offen and offen.rate < 1.0:       # steht das Bild sonst still, muss der Zeiger noch verschwinden
+			_bewegt(60)
 
 
 ## Gewünschte Bilder pro Sekunde ohne Eingaben: ruhige Flächen kosten so fast nichts
@@ -184,24 +236,13 @@ func _startseite() -> void:
 	_start.set_anchors_preset(PRESET_FULL_RECT)
 	_start.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_start)
-	# Kacheln links
-	var links := UI.spalte(28)
-	links.position = Vector2(96, 118)
-	links.custom_minimum_size = Vector2(500, 0)
-	_start.add_child(links)
-	var k1 := UI.karte(0, Color(0.03, 0.035, 0.05, 0.55), 40)
-	k1.custom_minimum_size = Vector2(500, 330)
-	_uhrkachel = Control.new()
-	_uhrkachel.draw.connect(_uhr_malen)
-	k1.add_child(_uhrkachel)
-	k1.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "uhr"))
-	links.add_child(k1)
-	var k2 := UI.karte(32, Color(0.10, 0.30, 0.62, 0.62), 40)
-	k2.custom_minimum_size = Vector2(500, 330)
-	_wetterkachel = UI.spalte(4)
-	k2.add_child(_wetterkachel)
-	k2.gui_input.connect(func(e: InputEvent) -> void: _kachel(e, "wetter"))
-	links.add_child(k2)
+	if _rueck:
+		move_child(_start, _rueck.get_index())    # später gebaut: trotzdem unter den Apps
+	widgets = WidgetLeiste.new(self)
+	widgets.position = Vector2(96, 96)
+	widgets.size = Vector2(500, 760)
+	widgets.bearbeiten.connect(_widgets_bearbeiten)
+	_start.add_child(widgets)
 	# App-Seiten rechts
 	_seiten = Control.new()
 	_seiten.position = Vector2(670, 100)
@@ -261,6 +302,12 @@ func _raster_bauen() -> void:
 			b.draw.connect(func() -> void: b.draw_circle(Vector2(17, 17), 8, Color(1, 1, 1, 0.95 if s == _seite else 0.35), true, -1, true))
 			b.pressed.connect(func() -> void: blaettern(s))
 			_punkte.add_child(b)
+
+
+## Seite, auf der ein Symbol liegt; -1 für das Dock
+func seite_von(id: String) -> int:
+	var k: Control = _icons.get(id)
+	return floori((k.global_position.x - _band.global_position.x) / 1200.0) if k and _band.is_ancestor_of(k) else -1
 
 
 func blaettern(s: int) -> void:
@@ -397,9 +444,17 @@ func info(id: String) -> Dictionary:
 	return {}
 
 
-func _kachel(e: InputEvent, id: String) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
-		oeffnen(id)
+## Beim Anpassen liegt die Auswahl der Widgets über den App-Symbolen
+func _widgets_bearbeiten(an: bool) -> void:
+	_seiten.visible = not an
+	_punkte.visible = not an
+	if is_instance_valid(_widgetwahl):
+		_widgetwahl.queue_free()
+	if an:
+		_widgetwahl = widgets.auswahl()
+		_widgetwahl.position = Vector2(670, 96)
+		_widgetwahl.custom_minimum_size = Vector2(1180, 0)
+		_start.add_child(_widgetwahl)
 
 
 func _appknopf(a: Dictionary, d: int, mit_name: bool) -> Control:
@@ -426,28 +481,6 @@ func _appknopf(a: Dictionary, d: int, mit_name: bool) -> Control:
 		l.custom_minimum_size = Vector2(d + 24, 0)
 		v.add_child(l)
 	return v
-
-
-func _uhr_malen() -> void:
-	var t := Time.get_datetime_dict_from_system()
-	var m := Vector2(168, 165)
-	_uhrkachel.draw_circle(m, 122, Color(1, 1, 1, 0.94), true, -1, true)
-	for i in 60:
-		var r := Vector2.from_angle(i * TAU / 60)
-		var lang := 18.0 if i % 5 == 0 else 7.0
-		_uhrkachel.draw_line(m + r * 112, m + r * (112 - lang), Color(0.08, 0.09, 0.12, 0.9 if i % 5 == 0 else 0.35), 4 if i % 5 == 0 else 2, true)
-	var zeiger := func(anteil: float, l: float, d: float, f: Color) -> void:
-		var r := Vector2.from_angle(anteil * TAU - PI / 2)
-		_uhrkachel.draw_line(m - r * 14, m + r * l, f, d, true)
-	var dunkel := Color(0.08, 0.09, 0.12)
-	zeiger.call((t.hour % 12 + t.minute / 60.0) / 12.0, 62.0, 10.0, dunkel)
-	zeiger.call((t.minute + t.second / 60.0) / 60.0, 92.0, 7.0, dunkel)
-	zeiger.call(t.second / 60.0, 98.0, 3.0, UI.AKZENT)
-	_uhrkachel.draw_circle(m, 8, UI.AKZENT, true, -1, true)
-	var tage := ["SONNTAG", "MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG", "FREITAG", "SAMSTAG"]
-	_uhrkachel.draw_string(UI.schrift(700), Vector2(322, 122), tage[t.weekday], HORIZONTAL_ALIGNMENT_LEFT, 170, 22, UI.AKZENT)
-	_uhrkachel.draw_string(UI.schrift(650), Vector2(318, 216), str(t.day), HORIZONTAL_ALIGNMENT_LEFT, -1, 96, UI.TEXT)
-	_uhrkachel.draw_string(UI.schrift(500), Vector2(322, 256), MONATE[t.month - 1], HORIZONTAL_ALIGNMENT_LEFT, 170, 26, UI.LEISE)
 
 
 const MONATE := ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
@@ -489,11 +522,15 @@ static func akku() -> int:
 
 func _sekunde() -> void:
 	var t := Time.get_datetime_dict_from_system()
+	var alt := _uhr.text
 	_uhr.text = "%02d:%02d" % [t.hour, t.minute]
-	_uhrkachel.queue_redraw()
+	if widgets:
+		widgets.takt()
 	if t.second % 20 == 0 or _akku.text.is_empty():
 		var a := akku()
 		_akku.text = "%d %%" % a if a >= 0 else "Netz"
+	if alt != _uhr.text and _leiste.visible and offen and offen.rate < 1.0:
+		_bewegt(60)
 
 
 # ------------------------------------------------------------------ Apps
@@ -504,6 +541,8 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		return
 	if offen:
 		_schliessen(false)
+	if widgets:
+		widgets.setze_bearbeiten(false)
 	if not _apps.has(id):
 		var a: AppBasis = load("res://skripte/apps/%s.gd" % id).new()
 		a.os = self
@@ -524,6 +563,14 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 	var r: Control = offen.get_parent()
 	r.visible = true
 	_ebene.move_child(r, -1)
+	_balken.visible = true
+	if _start == null:                       # schlichter Monitor ohne Startseite: ohne Umweg zeigen
+		r.scale = Vector2.ONE
+		r.modulate.a = 1.0
+		_rueck.visible = true
+		offen.gezeigt(ziel)
+		app_gewechselt.emit(id)
+		return
 	var k: Control = _icons[id]
 	var mitte := k.global_position + k.size / 2
 	r.pivot_offset = mitte
@@ -536,12 +583,13 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 	tw.chain().tween_callback(func() -> void:
 		_start.visible = offen == null
 		_rueck.visible = offen != null)
-	_balken.visible = true
 	offen.gezeigt(ziel)
 	app_gewechselt.emit(id)
 
 
 func nach_hause() -> void:
+	if _start == null:
+		_startseite()
 	if offen:
 		_schliessen(true)
 		app_gewechselt.emit("")
@@ -634,29 +682,3 @@ func hinweis(titel: String, inhalt: String, aktion := "", tun := Callable(), dau
 	k.modulate.a = 0
 	k.create_tween().tween_property(k, "modulate:a", 1.0, 0.2)
 	get_tree().create_timer(dauer).timeout.connect(weg)
-
-
-# ------------------------------------------------------------------ Wetterkachel
-func wetter_laden() -> void:
-	var o: Dictionary = Einst.hole("wetter_ort")
-	UI.leeren(_wetterkachel)
-	if o.is_empty():
-		_wetterkachel.add_child(UI.text("Wetter", 30, 650))
-		var t := UI.text("Tippen und einen Ort wählen", 26, 450, Color(1, 1, 1, 0.75))
-		_wetterkachel.add_child(t)
-		return
-	_wetterkachel.add_child(UI.text(o.name, 34, 650))
-	var d := await Wetterdienst.laden(self, o)
-	if d.is_empty() or _wetterkachel.get_child_count() > 1:
-		return
-	var j: Dictionary = d.current
-	var z := UI.zeile(10)
-	var g := UI.text("%d°" % roundi(j.temperature_2m), 104, 300)
-	g.size_flags_horizontal = SIZE_EXPAND_FILL
-	z.add_child(g)
-	var s := Wettersymbol.new(int(j.weather_code), int(j.is_day) == 1)
-	s.custom_minimum_size = Vector2(120, 120)
-	z.add_child(s)
-	_wetterkachel.add_child(z)
-	_wetterkachel.add_child(UI.text(Wetterdienst.wort(int(j.weather_code)), 28, 600))
-	_wetterkachel.add_child(UI.text("H: %d°  T: %d°" % [roundi(d.daily.temperature_2m_max[0]), roundi(d.daily.temperature_2m_min[0])], 26, 500, Color(1, 1, 1, 0.75)))

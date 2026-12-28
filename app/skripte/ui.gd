@@ -134,7 +134,7 @@ static func symbol(name_: String, tun: Callable, d := 72, farbe := KARTE_HELL) -
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.custom_minimum_size = Vector2(d, d)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for z: Array in [["normal", farbe], ["hover", farbe.lerp(Color.WHITE, 0.12)], ["pressed", farbe.lerp(Color.WHITE, 0.25)]]:
+	for z: Array in [["normal", farbe], ["hover", farbe.lerp(Color.WHITE, 0.12)], ["pressed", farbe.lerp(Color.WHITE, 0.25)], ["disabled", Color(farbe, farbe.a * 0.5)]]:
 		b.add_theme_stylebox_override(z[0], box(z[1], d / 2, int(d * 0.26)))
 	b.pressed.connect(tun)
 	return b

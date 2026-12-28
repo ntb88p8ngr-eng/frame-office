@@ -59,8 +59,11 @@ func bauen() -> void:
 	h.add_child(_leer)
 
 
-func gezeigt(_ziel: Variant = null) -> void:
-	_laden()
+func gezeigt(ziel: Variant = null) -> void:
+	if ziel is String and FileAccess.file_exists(ziel):
+		_oeffnen(ziel)
+	else:
+		_laden()
 
 
 func verborgen() -> void:

@@ -210,16 +210,20 @@ static func repo_name(t: String) -> String:
 	return t if RegEx.create_from_string("^[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$").search(t) else ""
 
 
+## Agents arbeiten nur in Repos, die in der App GitHub freigegeben sind
 static func mit_github(p: Dictionary) -> bool:
-	return String(p.get("repo", "")) != "" and Ki.github_token() != ""
+	return Ki.github_token() != "" and Github.erlaubt(String(p.get("repo", "")))
 
 
-## Agents arbeiten nie direkt auf dem Hauptzweig
+## Agents arbeiten in einem eigenen Zweig, außer der Nutzer erlaubt für dieses Repo den Hauptzweig
 static func zweig(p: Dictionary) -> String:
+	if Github.haupt_erlaubt(String(p.get("repo", ""))):
+		return Github.hauptzweig(String(p.repo))
 	return "frame-office/" + _kennung(String(p.get("id", "projekt")))
 
 
 static func _gh(art: int, pfad: String, inhalt: Variant = null) -> Dictionary:
+	await Github.frisch()
 	var e: Dictionary = await KiAnfrage.new().anfragen(art, github + pfad, PackedStringArray(["Authorization: Bearer " + Ki.github_token(),
 		"Accept: application/vnd.github+json", "X-GitHub-Api-Version: 2022-11-28", "User-Agent: frame-office", "Content-Type: application/json"]),
 		JSON.stringify(inhalt) if inhalt != null else "")
@@ -283,7 +287,9 @@ static func gh_lesen(p: Dictionary, rel: String) -> String:
 	return als_text(Marshalls.base64_to_raw(String(e.d.get("content", "")).replace("\n", "")))
 
 
-static func gh_schreiben(p: Dictionary, rel: String, inhalt: PackedByteArray, wer: String) -> String:
+static func gh_schreiben(p: Dictionary, rel: String, inhalt: PackedByteArray, wer: String, rolle := "") -> String:
+	if not Github.erlaubt(String(p.get("repo", ""))):
+		return "Fehler: Dieses Repo ist nicht freigegeben. Der Chef kann es in der App GitHub erlauben."
 	var u := _gh_pfad(p, rel)
 	if u.is_empty():
 		return "Fehler: Dieser Pfad ist nicht erlaubt."
@@ -291,7 +297,8 @@ static func gh_schreiben(p: Dictionary, rel: String, inhalt: PackedByteArray, we
 	if f:
 		return f
 	var e := await _gh(HTTPClient.METHOD_GET, u + "?ref=" + zweig(p).uri_encode())
-	var d := {"message": "%s: %s" % [wer, rel], "content": Marshalls.raw_to_base64(inhalt), "branch": zweig(p)}
+	var a := Github.autor(wer)
+	var d := {"message": "%s %s%s" % ["Ändert" if e.code == 200 else "Neu:", rel, Github.anhang(wer, rolle)], "author": a, "committer": a, "content": Marshalls.raw_to_base64(inhalt), "branch": zweig(p)}
 	if e.code == 200 and e.d is Dictionary:
 		d["sha"] = e.d.sha
 	elif e.code != 404:

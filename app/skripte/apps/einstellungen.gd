@@ -12,7 +12,7 @@ var _waehler: Array[Callable] = []
 
 const BEREICHE := [
 	["allgemein", "Allgemein", "Start, Updates, Version", "#8a93a5"],
-	["schirme", "Bildschirme", "Größe, Schärfe, Hintergrund", "#3f8cff"],
+	["schirme", "Bildschirme", "Größe, Schärfe, App beim Start", "#3f8cff"],
 	["bewegung", "Bewegung und Körper", "Höhe, Laufen, Teleport, Drehen", "#35c26b"],
 	["controller", "Controller", "Was welche Taste macht", "#7c6bff"],
 	["tastatur", "Tastatur", "Belegung und Art", "#5b6474"],
@@ -182,6 +182,53 @@ func _schirme() -> void:
 	])
 	_inhalt.add_child(UI.text("Direkt auf die Linsen ist am schärfsten. Bleibt ein Bildschirm schwarz, schalte es aus.", 24, 430, UI.LEISE))
 	_gruppe("Hintergrund", [["Farbwelt", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
+	_startapp()
+
+
+## Welche App dieser Monitor beim Start zeigt. Gilt nur für den Monitor, an dem man es einstellt.
+func _startapp() -> void:
+	_inhalt.add_child(UI.text("Beim Start öffnen auf: " + ChefOS.monitorname(os.kennung), 27, 640, UI.LEISE))
+	var k := UI.karte(24, UI.KARTE, 32)
+	_inhalt.add_child(k)
+	var v := UI.spalte(16)
+	k.add_child(v)
+	var jetzt := ChefOS.start_app(os.kennung)
+	var g := _raster(4)
+	v.add_child(g)
+	var malen := func(app: String, ziel: String) -> void:
+		ChefOS.setze_start_app(os.kennung, app, ziel)
+		var wo := _rolle.scroll_vertical
+		zeigen("schirme")
+		(func() -> void: _rolle.scroll_vertical = wo).call_deferred()
+	g.add_child(_kachel("Startseite", jetzt.is_empty(), malen.bind("", "")))
+	for a: Dictionary in ChefOS.APPS:
+		var erstes := ChefOS.ziele(a.id)
+		g.add_child(_kachel(a.name, jetzt and jetzt[0] == a.id, malen.bind(a.id, erstes[0][0] if erstes else "")))
+	var ziele := ChefOS.ziele(jetzt[0]) if jetzt else []
+	if ziele:
+		v.add_child(UI.trenner())
+		v.add_child(UI.text("Ansicht", 27, 620))
+		var h := _raster(4)
+		v.add_child(h)
+		for z: Array in ziele:
+			h.add_child(_kachel(z[1], jetzt[1] == z[0], malen.bind(jetzt[0], z[0])))
+	_inhalt.add_child(UI.text("Jeder Monitor hat seine eigene Einstellung. Öffne die Einstellungen dort, wo du sie ändern willst.", 24, 430, UI.LEISE))
+
+
+func _raster(spalten: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = spalten
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 12)
+	return g
+
+
+func _kachel(t: String, an: bool, tun: Callable) -> Button:
+	var b := UI.knopf(t, tun, an, 25)
+	b.custom_minimum_size = Vector2(0, 74)
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.clip_text = true
+	return b
 
 
 func _bewegung() -> void:

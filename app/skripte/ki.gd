@@ -59,8 +59,21 @@ func github_token() -> String:
 
 func setze_github_token(t: String) -> void:
 	_cfg.set_value("github", "token", t.strip_edges())
+	_cfg.set_value("github", "refresh", "")          # gehörte zur vorigen Anmeldung
+	_cfg.set_value("github", "ablauf", "")
 	_sichern()
 	schluessel_geaendert.emit("github")
+
+
+## Weitere Zugangsdaten (z. B. Spotify), ebenfalls nur in der geschützten Datei
+func geheimnis(bereich: String, name_: String) -> String:
+	return String(_cfg.get_value(bereich, name_, ""))
+
+
+func setze_geheimnisse(bereich: String, werte: Dictionary) -> void:
+	for n: String in werte:
+		_cfg.set_value(bereich, n, String(werte[n]))
+	_sichern()
 
 
 ## Kleines, schnelles Modell für kurze Antworten, sonst das übliche

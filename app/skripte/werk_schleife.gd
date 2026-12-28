@@ -209,5 +209,5 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 				return r
 			if pfad.get_extension().to_lower() == "svg":
 				Team.bild_da(m, Projekt.svg_bild(p, t, pfad.get_file()))
-			return await Projekt.gh_schreiben(p, pfad, t.to_utf8_buffer(), m.name) if Projekt.mit_github(p) else r
+			return await Projekt.gh_schreiben(p, pfad, t.to_utf8_buffer(), m.name, m.rolle) if Projekt.mit_github(p) else r
 	return "Fehler: Dieses Werkzeug gibt es nicht."
