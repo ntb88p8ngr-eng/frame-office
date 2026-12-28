@@ -64,6 +64,9 @@ jobs:
       - name: Importieren
         run: ~/godot/godot --headless --path app --import
 
+      - name: Starter prüfen
+        run: timeout 180 bash starter/pruefung/pruefen.sh
+
       - name: Prüfen
         run: |
           helfer/bauen.sh helfer/build

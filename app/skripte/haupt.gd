@@ -100,16 +100,16 @@ func _ready() -> void:
 			var f := FileAccess.open(p, FileAccess.WRITE)
 			if f:
 				f.store_string(Einst.version()))
-	if Einst.hole("auto_update") and Aktuell.starter():
+	if Einst.hole("auto_update") and Aktuell.starter():           # beim Start sucht schon der Starter
 		var t := Timer.new()
 		t.wait_time = 1800
 		t.autostart = true
-		t.timeout.connect(Aktuell.pruefen)
+		t.timeout.connect(func() -> void: Aktuell.pruefen())
 		add_child(t)
 		Aktuell.status.connect(func(_t: String, bereit: bool) -> void:
 			if bereit:
 				t.stop()
-				os_.hinweis("Update bereit", "Beim nächsten Start läuft die neue Version.", "Neu starten", func() -> void: _schluss(NEUSTART), 12))
+				os_.hinweis("Update bereit", "Version %s ist geladen und läuft ab dem nächsten Start." % Aktuell.version, "Neu starten", func() -> void: _schluss(NEUSTART), 12))
 	if OS.get_cmdline_user_args().has("--test"):
 		add_child(load("res://skripte/pruefung.gd").new())
 

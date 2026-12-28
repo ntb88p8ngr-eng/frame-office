@@ -24,8 +24,9 @@ else
 fi
 chmod +x "$ORT/frame-office.sh"
 
+[ -s "$ORT/gesperrt" ] && echo "Hinweis: Version $(cat "$ORT/gesperrt") war hier beim Start abgestürzt. Ich versuche es noch einmal."
 echo "Lade die neueste Version ..."
-ergebnis=$("$ORT/frame-office.sh" --aktualisieren || true)
+ergebnis=$("$ORT/frame-office.sh" --aktualisieren --neu | tail -n 1 || true)
 case "$ergebnis" in
 geladen* | aktuell*) echo "Version ${ergebnis#* }" ;;
 kein-zugang*)
@@ -33,8 +34,12 @@ kein-zugang*)
 	echo "Ist das Repo privat, leg einen GitHub-Token mit Leserecht in $KONF/github-token ab (chmod 600)." >&2
 	exit 1
 	;;
+platz*)
+	echo "Auf dem Speicher ist zu wenig Platz. Etwa 1 GB muss frei sein." >&2
+	exit 1
+	;;
 *)
-	echo "Der Download hat nicht geklappt ($ergebnis). Prüfe die Verbindung und starte noch einmal." >&2
+	echo "Der Download hat nicht geklappt ($ergebnis). Prüfe die Verbindung und starte noch einmal. Was schon geladen ist, bleibt." >&2
 	exit 1
 	;;
 esac

@@ -171,8 +171,10 @@ Die Messwerte stehen unter Einstellungen → Leistung, dort lässt sich die Stuf
 
 ## Updates
 
-Jeder Push auf `main` wird geprüft und als Release gebaut. Der Starter holt neue Versionen beim Start, prüft die Prüfsumme und behält die vorige.
-Stürzt eine neue Version beim Start ab, läuft wieder die alte. Die App sucht außerdem alle 30 Minuten und bietet einen Neustart an.
+Jeder Push auf `main` wird geprüft und als Release gebaut. Frame Office startet sofort mit der installierten Version und lädt Neues nebenher. Ein abgebrochener Download geht beim nächsten Mal weiter, die Prüfsumme wird immer geprüft. Ist alles da, bietet die App einen Neustart an. Danach sucht sie alle 30 Minuten.
+Stürzt eine neue Version beim Start ab, läuft wieder die letzte gute. Der Bericht liegt dann in `~/.local/share/frame-office-app/absturz.txt`.
+
+Den Stand siehst du unter Einstellungen → Allgemein. Hängt ein Update fest, hilft der Installationsbefehl von oben: Er lädt die neueste Version mit Fortschrittsanzeige, deine Einstellungen bleiben erhalten.
 
 ## Aufbau
 
