@@ -23,27 +23,31 @@ static func warte(argumente: PackedStringArray, mit_fehlern := false) -> Diction
 	return await im_hintergrund(lauf.bind(argumente, mit_fehlern))
 
 
-static var _offen := {}                 ## laufende Aufgaben, damit beim Beenden keine übrig bleibt
+static var _offen := {}                 ## laufende Fäden, damit beim Beenden keiner übrig bleibt
 
 
-## Rechnet etwas in einem anderen Faden und liefert das Ergebnis
+## Rechnet etwas in einem eigenen Faden und liefert das Ergebnis. Nicht im gemeinsamen Vorrat von Godot: dort warten schnelle
+## Befehle sonst, bis ein langer Download fertig ist.
 static func im_hintergrund(tun: Callable) -> Variant:
 	var erg := []
-	var id := WorkerThreadPool.add_task(func() -> void: erg.append(tun.call()))
-	_offen[id] = true
-	while not WorkerThreadPool.is_task_completed(id):
+	var f := Thread.new()
+	if f.start(func() -> void: erg.append(tun.call())) != OK:
+		return tun.call()
+	_offen[f] = true
+	while f.is_alive():
 		await Engine.get_main_loop().process_frame
-	WorkerThreadPool.wait_for_task_completion(id)
-	_offen.erase(id)
+	if f.is_started():
+		f.wait_to_finish()
+	_offen.erase(f)
 	return erg[0]
 
 
 ## Beim Beenden: Läuft noch ein Befehl, bricht Godot sonst hart ab, und der Starter sieht nicht mehr, ob neu gestartet werden soll
 static func abschliessen(ms := 4000) -> void:
 	var ende := Time.get_ticks_msec() + ms
-	for id: int in _offen.keys():
-		while not WorkerThreadPool.is_task_completed(id) and Time.get_ticks_msec() < ende:
+	for f: Thread in _offen.keys():
+		while f.is_alive() and Time.get_ticks_msec() < ende:
 			OS.delay_msec(5)
-		if WorkerThreadPool.is_task_completed(id):
-			WorkerThreadPool.wait_for_task_completion(id)
+		if f.is_started() and not f.is_alive():
+			f.wait_to_finish()
 	_offen.clear()

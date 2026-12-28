@@ -4,6 +4,8 @@
  *       je Zeile: display \t id \t breite \t hoehe \t klasse \t titel
  *   fenster uebersicht
  *       je Bildschirm eine Zeile für die Fehlersuche
+ *   fenster ablage [DISPLAY]
+ *       der zuletzt kopierte Text aus allen offenen Umgebungen, davor eine Zeile mit seinem Alter in Millisekunden
  *   fenster spiegeln DISPLAY ID PFAD FPS
  *       schreibt Bilder nach PFAD.0 .. PFAD.2 (BGRX) und Angaben nach PFAD.kopf
  *       liest Eingaben von stdin:  m x y | d taste | u taste | k keysym 0/1 | r bilder_pro_s | s feinste_stufe
@@ -43,11 +45,12 @@
 	FN(XFetchName) FN(XGetClassHint) FN(XSetErrorHandler) FN(XSync) FN(XFlush) FN(XPending) FN(XNextEvent) \
 	FN(XSelectInput) FN(XFreePixmap) FN(XInternAtom) FN(XGetWindowProperty) FN(XTranslateCoordinates) \
 	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow) FN(XDisplayKeycodes) FN(XGetKeyboardMapping) \
-	FN(XChangeKeyboardMapping) FN(XQueryKeymap) FN(XCreatePixmap)
+	FN(XChangeKeyboardMapping) FN(XQueryKeymap) FN(XCreatePixmap) \
+	FN(XGetTransientForHint) FN(XGetSelectionOwner) FN(XConvertSelection) FN(XCreateSimpleWindow)
 X11_LISTE
 FN(XShmQueryExtension) FN(XShmCreateImage) FN(XShmAttach) FN(XShmDetach) FN(XShmGetImage)
 FN(XCompositeQueryExtension) FN(XCompositeNameWindowPixmap) FN(XCompositeRedirectWindow)
-FN(XDamageQueryExtension) FN(XDamageCreate) FN(XDamageSubtract)
+FN(XDamageQueryExtension) FN(XDamageCreate) FN(XDamageSubtract) FN(XDamageDestroy)
 FN(XRenderQueryExtension) FN(XRenderFindVisualFormat) FN(XRenderFindStandardFormat) FN(XRenderCreatePicture) FN(XRenderFreePicture)
 FN(XRenderSetPictureFilter) FN(XRenderSetPictureTransform) FN(XRenderComposite)
 static int (*p_motion)(Display *, int, int, int, unsigned long);
@@ -75,7 +78,8 @@ static int laden(void)
 	HOL(x, XDisplayKeycodes); HOL(x, XGetKeyboardMapping); HOL(x, XChangeKeyboardMapping); HOL(x, XQueryKeymap);
 	HOL(e, XShmQueryExtension); HOL(e, XShmCreateImage); HOL(e, XShmAttach); HOL(e, XShmDetach); HOL(e, XShmGetImage);
 	HOL(c, XCompositeQueryExtension); HOL(c, XCompositeNameWindowPixmap); HOL(c, XCompositeRedirectWindow);
-	HOL(x, XCreatePixmap);
+	HOL(x, XCreatePixmap); HOL(x, XGetTransientForHint); HOL(x, XGetSelectionOwner); HOL(x, XConvertSelection); HOL(x, XCreateSimpleWindow);
+	HOL(d, XDamageDestroy);
 	HOL(d, XDamageQueryExtension); HOL(d, XDamageCreate); HOL(d, XDamageSubtract);
 	HOL(r, XRenderQueryExtension); HOL(r, XRenderFindVisualFormat); HOL(r, XRenderFindStandardFormat); HOL(r, XRenderCreatePicture);
 	HOL(r, XRenderFreePicture); HOL(r, XRenderSetPictureFilter); HOL(r, XRenderSetPictureTransform); HOL(r, XRenderComposite);
@@ -422,6 +426,118 @@ static XImage *holen(Display *d, struct flaeche *f, Drawable q, Visual *v, int t
 	return e;
 }
 
+/* ---- Menüs, Auswahllisten und Dialoge sind für X11 eigene Fenster über dem Hauptfenster. Ohne sie bliebe ein Rechtsklick
+ * im gespiegelten Bild unsichtbar. Sie werden vor dem Abholen an ihrer Stelle daraufgelegt. */
+#define MEHR 12
+struct beifenster { Window w; int x, y, b, h, da; Pixmap pix; Picture bild; Damage dmg; };
+static struct beifenster bei[MEHR];
+static int n_bei;
+
+/* Das Fenster direkt unter der Wurzel, in dem w steckt */
+static Window oberstes(Display *d, Window w)
+{
+	for (;;) {
+		Window r, e, *k = NULL;
+		unsigned n = 0;
+		if (!p_XQueryTree(d, w, &r, &e, &k, &n)) return w;
+		if (k) p_XFree(k);
+		if (e == r || !e) return w;
+		w = e;
+	}
+}
+
+static unsigned long prozess(Display *d, Window w)
+{
+	Atom typ;
+	int form;
+	unsigned long anz, rest, e = 0;
+	unsigned char *p = NULL;
+	if (p_XGetWindowProperty(d, w, p_XInternAtom(d, "_NET_WM_PID", False), 0, 1, False, 6 /* CARDINAL */, &typ, &form, &anz, &rest, &p) == Success && p) {
+		if (anz && form == 32) e = *(unsigned long *)p;
+		p_XFree(p);
+	}
+	return e;
+}
+
+static void bei_weg(Display *d, struct beifenster *f)
+{
+	if (f->bild) p_XRenderFreePicture(d, f->bild);
+	if (f->pix) p_XFreePixmap(d, f->pix);
+	if (f->dmg) p_XDamageDestroy(d, f->dmg);
+	memset(f, 0, sizeof *f);
+}
+
+/* Gehört ein Fenster zu w? Menüs: gleiche Verbindung oder gleicher Prozess. Dialoge nur, wenn sie sich zu w bekennen. */
+static int gehoert(Display *d, Window k, Window w, Window oben, int menue)
+{
+	Window von = 0;
+	if (p_XGetTransientForHint(d, k, &von) && (von == w || von == oben)) return 1;
+	if (!menue) return 0;
+	if (k >> 21 == w >> 21) return 1;
+	unsigned long a = prozess(d, k);
+	return a && a == prozess(d, w);
+}
+
+static void bei_suchen(Display *d, Window w, int comp, int dmg)
+{
+	Window wurzel = p_XDefaultRootWindow(d), oben = oberstes(d, w), r, e, *k = NULL;
+	unsigned n = 0;
+	struct beifenster neu[MEHR];
+	int nn = 0, ueber = 0, wx, wy;
+	Window c;
+	memset(neu, 0, sizeof neu);
+	if (!p_XQueryTree(d, wurzel, &r, &e, &k, &n)) return;
+	p_XTranslateCoordinates(d, w, wurzel, 0, 0, &wx, &wy, &c);
+	for (unsigned i = 0; i < n && nn < MEHR; i++) {
+		XWindowAttributes a;
+		if (k[i] == oben) { ueber = 1; continue; }
+		if (!ueber) continue;
+		fehler = 0;
+		if (!p_XGetWindowAttributes(d, k[i], &a) || fehler || a.map_state != IsViewable || a.class != InputOutput || a.width < 3 || a.height < 3) continue;
+		if (!gehoert(d, k[i], w, oben, a.override_redirect)) continue;
+		struct beifenster *f = &neu[nn];
+		for (int j = 0; j < n_bei; j++)
+			if (bei[j].w == k[i]) {
+				if (bei[j].b == a.width && bei[j].h == a.height) { *f = bei[j]; memset(&bei[j], 0, sizeof bei[j]); }
+				break;
+			}
+		f->w = k[i];
+		f->x = a.x + a.border_width - wx;
+		f->y = a.y + a.border_width - wy;
+		if (!f->bild) {
+			f->b = a.width;
+			f->h = a.height;
+			fehler = 0;
+			if (comp) {
+				p_XCompositeRedirectWindow(d, k[i], CompositeRedirectAutomatic);
+				f->pix = p_XCompositeNameWindowPixmap(d, k[i]);
+				p_XSync(d, False);
+				if (fehler) { f->pix = 0; fehler = 0; }
+			}
+			XRenderPictFormat *pf = p_XRenderFindVisualFormat(d, a.visual);
+			XRenderPictureAttributes pa = { .subwindow_mode = IncludeInferiors };
+			if (pf) f->bild = p_XRenderCreatePicture(d, f->pix ? f->pix : k[i], pf, CPSubwindowMode, &pa);
+			if (f->bild) p_XRenderSetPictureFilter(d, f->bild, FilterBilinear, NULL, 0);
+			if (dmg) f->dmg = p_XDamageCreate(d, k[i], XDamageReportNonEmpty);
+			p_XSync(d, False);
+			if (fehler || !f->bild) { fehler = 0; bei_weg(d, f); continue; }
+		}
+		nn++;
+	}
+	if (k) p_XFree(k);
+	for (int j = 0; j < n_bei; j++) bei_weg(d, &bei[j]);
+	memcpy(bei, neu, sizeof bei);
+	n_bei = nn;
+	p_XSync(d, False);
+	fehler = 0;
+}
+
+static XTransform stauchen(double x, double y)
+{
+	XTransform m = {{{XDoubleToFixed(x), 0, 0}, {0, XDoubleToFixed(y), 0}, {0, 0, XDoubleToFixed(1)}}};
+	return m;
+}
+
 static int spiegeln(const char *dn, Window w, double fps)
 {
 	Display *d = p_XOpenDisplay(dn);
@@ -458,7 +574,8 @@ static int spiegeln(const char *dn, Window w, double fps)
 	uint32_t nummer = 0;
 	takt = 1.0 / fps;
 	double naechst = jetzt(), stat = jetzt(), zwang = 0, dauer = 0, zuletzt = 0;
-	int bewegt = 0, lauf = 0;
+	int bewegt = 0, lauf = 0, umschau = 1, kb = 0, kh = 0;
+	if (render) p_XSelectInput(d, p_XDefaultRootWindow(d), SubstructureNotifyMask);
 	char zeile[256];
 	size_t zl = 0;
 	fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
@@ -470,9 +587,13 @@ static int spiegeln(const char *dn, Window w, double fps)
 			XEvent ev;
 			p_XNextEvent(d, &ev);
 			if (ev.type == DestroyNotify || ev.type == UnmapNotify) {
-				if (ev.xany.window == w || ev.xdestroywindow.window == w) { puts("ende Fenster geschlossen"); return 0; }
+				if (ev.xdestroywindow.window == w) { puts("ende Fenster geschlossen"); return 0; }
+				umschau = schmutz = 1;
 			} else if (ev.type == ConfigureNotify) {
-				if (ev.xconfigure.width != bb || ev.xconfigure.height != hh) neu = 1;
+				if (ev.xconfigure.window == w && (ev.xconfigure.width != bb || ev.xconfigure.height != hh)) neu = 1;
+				umschau = schmutz = 1;
+			} else if (ev.type == MapNotify || ev.type == CirculateNotify || ev.type == ReparentNotify) {
+				umschau = schmutz = 1;
 			} else if (dmg_ev >= 0 && ev.type == dmg_ev + XDamageNotify) {
 				schmutz = 1;
 			}
@@ -506,33 +627,52 @@ static int spiegeln(const char *dn, Window w, double fps)
 					p_XSync(d, False);
 					if (fehler) { von = 0; fehler = 0; }
 				}
-				kstufe = 0;
+				kstufe = -1;
 				neu = 0;
+				umschau = 1;
 			}
+			if (umschau && render && von) bei_suchen(d, w, comp, dmg_ev >= 0);
+			umschau = 0;
 			if (schmutz) lauf = t - zuletzt < .15 ? lauf + 1 : 0;
 			int st = nachreichen || (!schmutz && dmg_ev >= 0) || !von || lauf < 5 || bb * hh < 640 * 360 ? 0 : stufe;   /* ein blinkender Schreibzeiger ist noch keine Bewegung */
-			int zb_ = bb, zh_ = hh;
+			int zb_ = bb, zh_ = hh, legen = st || (n_bei && von);
 			if (st) {
 				zb_ = (bb * STUFE[st] / 1000 + 1) & ~1;
 				zh_ = (hh * STUFE[st] / 1000 + 1) & ~1;
-				if (kstufe != st) {
+			}
+			if (legen && kstufe != st) {
+				XTransform m = stauchen((double)bb / zb_, (double)hh / zh_);
+				p_XRenderSetPictureTransform(d, von, &m);
+				if (kb != zb_ || kh != zh_) {
 					if (nach) p_XRenderFreePicture(d, nach);
 					if (kpix) p_XFreePixmap(d, kpix);
 					kpix = p_XCreatePixmap(d, p_XDefaultRootWindow(d), (unsigned)zb_, (unsigned)zh_, 24);
 					nach = p_XRenderCreatePicture(d, kpix, p_XRenderFindStandardFormat(d, PictStandardRGB24), 0, NULL);
-					XTransform m = {{{XDoubleToFixed((double)bb / zb_), 0, 0}, {0, XDoubleToFixed((double)hh / zh_), 0}, {0, 0, XDoubleToFixed(1)}}};
-					p_XRenderSetPictureTransform(d, von, &m);
-					p_XSync(d, False);
-					kstufe = st;
+					kb = zb_;
+					kh = zh_;
 				}
+				p_XSync(d, False);
+				kstufe = st;
 			}
 			if (dmg) p_XDamageSubtract(d, dmg, None, None);
+			for (int i = 0; i < n_bei; i++) if (bei[i].dmg) p_XDamageSubtract(d, bei[i].dmg, None, None);
 			fehler = 0;
 			double g0 = jetzt();
 			XImage *q;
-			struct flaeche *fl = st ? &klein : &voll;
-			if (st) p_XRenderComposite(d, PictOpSrc, von, None, nach, 0, 0, 0, 0, 0, 0, (unsigned)zb_, (unsigned)zh_);
-			q = holen(d, fl, st ? kpix : pix ? pix : w, a.visual, st ? 24 : a.depth, zb_, zh_, &shm);
+			struct flaeche *fl = legen ? &klein : &voll;
+			if (legen) {
+				double fx = (double)zb_ / bb, fy = (double)zh_ / hh;
+				p_XRenderComposite(d, PictOpSrc, von, None, nach, 0, 0, 0, 0, 0, 0, (unsigned)zb_, (unsigned)zh_);
+				for (int i = 0; i < n_bei; i++) {
+					struct beifenster *f = &bei[i];
+					XTransform m = stauchen(1 / fx, 1 / fy);
+					p_XRenderSetPictureTransform(d, f->bild, &m);
+					p_XRenderComposite(d, PictOpOver, f->bild, None, nach, 0, 0, 0, 0, (int)(f->x * fx), (int)(f->y * fy), (unsigned)(f->b * fx), (unsigned)(f->h * fy));
+				}
+				p_XSync(d, False);
+				if (fehler) { fehler = 0; umschau = schmutz = 1; }        /* ein Menü ist gerade zugegangen */
+			}
+			q = holen(d, fl, legen ? kpix : pix ? pix : w, a.visual, legen ? 24 : a.depth, zb_, zh_, &shm);
 			if (!fehler && q && q->bits_per_pixel == 32) {
 				uint32_t pl = (nummer + 1) % 3;
 				size_t zb = (size_t)zb_ * 4;
@@ -552,7 +692,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 			if (q && !fl->shm) XDestroyImage(q);
 			if (schmutz) zuletzt = t;
 			gezeigt = st;
-			schmutz = 0;
+			schmutz = umschau;
 			zwang = t + 1.0;
 			naechst = t - naechst > takt * 2 ? t + takt : naechst + takt;
 		}
@@ -573,6 +713,90 @@ static int spiegeln(const char *dn, Window w, double fps)
 	}
 }
 
+/* ---- Zwischenablage: Jede Umgebung hat ihre eigene. "ablage" fragt alle und liefert den Text, der zuletzt kopiert wurde.
+ * Läuft nur, wenn der Nutzer auf Einfügen tippt. */
+static unsigned char *auswahl(Display *d, Window f, Atom was, unsigned long *anz, int *form)
+{
+	Atom ablage = p_XInternAtom(d, "CLIPBOARD", False), ziel = p_XInternAtom(d, "FRAME_OFFICE", False), typ;
+	double bis = jetzt() + .8;
+	p_XConvertSelection(d, ablage, was, ziel, f, CurrentTime);
+	p_XFlush(d);
+	while (jetzt() < bis) {
+		while (p_XPending(d)) {
+			XEvent ev;
+			p_XNextEvent(d, &ev);
+			if (ev.type != SelectionNotify) continue;
+			if (ev.xselection.property == None) return NULL;
+			unsigned long rest;
+			unsigned char *p = NULL;
+			if (p_XGetWindowProperty(d, f, ziel, 0, 65536, True, AnyPropertyType, &typ, form, anz, &rest, &p) != Success) return NULL;
+			if (typ == p_XInternAtom(d, "INCR", False)) { p_XFree(p); return NULL; }      /* mehr als ein paar hundert Kilobyte: kein Text zum Tippen */
+			return p;
+		}
+		struct pollfd pf = {ConnectionNumber(d), POLLIN, 0};
+		poll(&pf, 1, 20);
+	}
+	return NULL;
+}
+
+static int ablage(const char *nur)
+{
+	DIR *o = opendir("/tmp/.X11-unix");
+	struct dirent *e;
+	char *bester = NULL;
+	unsigned long beste_zeit = 0;
+	if (!o) return 1;
+	while ((e = readdir(o))) {
+		int nr, rohr[2];
+		char rest, dn[24];
+		if (sscanf(e->d_name, "X%d%c", &nr, &rest) != 1) continue;
+		snprintf(dn, sizeof dn, ":%d", nr);
+		if ((nur && strcmp(nur, dn)) || pipe(rohr)) continue;
+		pid_t k = fork();
+		if (k == 0) {
+			alarm(3);
+			Display *d = p_XOpenDisplay(dn);
+			unsigned long n = 0, zeit = 1;
+			int form = 0;
+			if (!d || !p_XGetSelectionOwner(d, p_XInternAtom(d, "CLIPBOARD", False))) _exit(0);
+			Window f = p_XCreateSimpleWindow(d, p_XDefaultRootWindow(d), 0, 0, 1, 1, 0, 0, 0);
+			unsigned char *p = auswahl(d, f, p_XInternAtom(d, "TIMESTAMP", False), &n, &form);
+			if (p && n && form == 32) zeit = *(unsigned long *)p & 0xffffffffUL;
+			p = auswahl(d, f, p_XInternAtom(d, "UTF8_STRING", False), &n, &form);
+			if (!p || form != 8 || !n) p = auswahl(d, f, 31 /* STRING */, &n, &form);
+			if (p && form == 8 && n) {
+				uint64_t kopf[2] = { zeit, n };
+				if (write(rohr[1], kopf, sizeof kopf) == sizeof kopf)
+					for (unsigned long i = 0; i < n;) {
+						ssize_t g = write(rohr[1], p + i, n - i);
+						if (g <= 0) break;
+						i += (unsigned long)g;
+					}
+			}
+			_exit(0);
+		}
+		close(rohr[1]);
+		uint64_t kopf[2];
+		if (k > 0 && read(rohr[0], kopf, sizeof kopf) == sizeof kopf && kopf[1] < 1 << 20) {
+			char *t = calloc(1, kopf[1] + 1);
+			size_t i = 0;
+			ssize_t g;
+			while (t && i < kopf[1] && (g = read(rohr[0], t + i, kopf[1] - i)) > 0) i += (size_t)g;
+			if (t && (!bester || kopf[0] >= beste_zeit)) { free(bester); bester = t; beste_zeit = kopf[0]; }
+			else free(t);
+		}
+		close(rohr[0]);
+		if (k > 0) waitpid(k, NULL, 0);
+	}
+	closedir(o);
+	if (!bester) return 3;
+	/* erste Zeile: vor wie vielen Millisekunden kopiert wurde. Alle X-Server zählen dieselbe Uhr; ohne Angabe gilt es als uralt. */
+	uint32_t alter = beste_zeit > 1 ? (uint32_t)(jetzt() * 1000) - (uint32_t)beste_zeit : 0x7fffffff;
+	printf("%u\n", alter > 0x7fffffff ? 0 : alter);
+	fputs(bester, stdout);
+	return 0;
+}
+
 int gamepad(void);
 
 int main(int n, char **a)
@@ -580,6 +804,7 @@ int main(int n, char **a)
 	if (n == 2 && !strcmp(a[1], "gamepad")) return gamepad();
 	if (!laden()) { puts("fehler X11 fehlt"); return 2; }
 	if (n == 2 && !strcmp(a[1], "liste")) return liste(0);
+	if (n >= 2 && !strcmp(a[1], "ablage")) return ablage(n > 2 ? a[2] : NULL);
 	if (n == 2 && !strcmp(a[1], "alles")) {
 		kleinste_b = kleinste_h = 48;
 		return liste(0);

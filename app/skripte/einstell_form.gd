@@ -74,7 +74,7 @@ func _ready() -> void:
 	var mik := UI.symbol("mikro", func() -> void: Sprache.umschalten(self, func(t: String) -> void:
 		if t:
 			_aufgabe.text = (_aufgabe.text + " " + t).strip_edges()), int(_s * 2.4))
-	mik.visible = Sprache.bereit()
+	mik.visible = Sprache.hoert()
 	u.add_child(mik)
 	u.add_child(UI.knopf("Einstellen", _einstellen, true, _s + 1))
 	Sprache.zustand.connect(func(_z: String) -> void:

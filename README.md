@@ -31,13 +31,18 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 | Dinge nehmen, werfen, heranholen | Greiftaste, Abzug benutzt das Gehaltene | Maus auf dem Ding, gedrückt halten |
 | Schwebendes Fenster, Tastatur, Handmenü packen | Greiftaste | Leiste am Fenster |
 | Controller aus einem Programm zurückholen | beide Greiftasten kurz halten | – |
-| Startseite | B, Y oder Menütaste | F1 |
+| Rechtsklick | B oder Y, solange der Laser auf einem Bildschirm liegt | – |
+| Startseite | Menütaste; B oder Y, wenn der Laser auf keinem Bildschirm liegt | F1 |
 
 Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Augenhöhe, Sticks und der Startpunkt stehen in den Einstellungen.
 
 **Handmenü:** Schnellzugriffe, alle Orte und eigene Teleportpunkte, neue schwebende Fenster mit jeder App in wählbarer Größe (auch an der Ecke aufziehbar), Bilder an die Wand hängen, Foto machen, Lautstärke, Licht, Augenhöhe.
 
-**Tastatur und Maus auf dem Tisch:** Sie funktionieren wirklich. Mit den Fingerkuppen tippen, die Maus greifen und schieben. Eingaben gehen an den Bildschirm des Tisches, auch in Linux-Programme. Die Belegung stellst du unter Einstellungen → Tastatur ein.
+**Tastatur und Maus auf dem Tisch:** Sie funktionieren wirklich. Mit den Fingerkuppen tippen, die Maus greifen und schieben. Eingaben gehen an den Bildschirm des Tisches, auch in Linux-Programme. Die Belegung stellst du unter Einstellungen → Tastatur und Sprache ein.
+
+**Einfügen:** Jede Tastatur hat eine Taste zum Einfügen, ein Rechtsklick auf ein Textfeld auch. Es zählt, was zuletzt kopiert wurde, egal in welchem Programm. Das Symbol mit dem Handy holt Text aus dem eigenen WLAN: Die Tastatur zeigt eine Adresse und einen Code, im Browser am Handy oder PC öffnest du die Adresse, gibst den Code ein, fügst den Text ein und sendest. So kommen auch API-Keys ohne Tippen in die Brille. Der Text wird mit dem Code verschlüsselt, die Seite gibt es nur, solange du wartest (höchstens fünf Minuten), und nach fünf falschen Codes ist sie zu.
+
+**Sprechen statt tippen:** Das Mikrofon auf der Tastatur schreibt, was du sagst, in das Textfeld oder Linux-Programm, in dem du gerade bist. Beim ersten Mal lädt Frame Office auf Wunsch einen Spracherkenner (rund 520 MB von GitHub, mit fester Prüfsumme). Er läuft danach ganz auf der Brille und erkennt 25 Sprachen von selbst. Ohne ihn geht es über einen OpenAI-Key. In Felder für Keys und Passwörter wird nicht diktiert. Programm: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), Modell: NVIDIA Parakeet TDT 0.6B v3 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 **Schwebende Tastatur:** erscheint bei Textfeldern oder über das Handmenü. Beide Hände tippen gleichzeitig, mit Strahl oder Finger. Belegung: Deutsch, US, UK, Französisch, Schweiz. Zweite Seite: Fernbedienung für TV-Oberflächen.
 
@@ -56,7 +61,7 @@ Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
 
 ### ChefAI
 
-Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Sprechen braucht er einen OpenAI-Key, zum Denken einen Anthropic-Key (oder einen anderen eingetragenen Anbieter).
+Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Zuhören braucht er den Spracherkenner oder einen OpenAI-Key, zum Vorlesen einen OpenAI-Key, zum Denken einen Anthropic-Key (oder einen anderen eingetragenen Anbieter).
 
 Unter Einstellungen → ChefAI und Figuren wählst du das Aussehen: ChefAI als Funke, Kugeldrohne oder Lichtgeist, die Mitarbeiter als Büroroboter, Menschen, Astronauten oder gemischt.
 
@@ -152,7 +157,7 @@ Zwei Teamräume mit je vier Plätzen und ein Büroleiter, gemacht für Spieleent
 Ohne Zugang dazu und bei allen anderen Anbietern gibt es nur Werkzeuge für Dateien im Projekt.
 
 **Reden:** Person anklicken und sprechen oder schreiben. Es antwortet ihr Assistent, die Arbeit läuft weiter. Neue Anweisungen kommen dran, sobald der jetzige Schritt fertig ist.
-**Fragen** erscheinen auf jedem Monitor, am PC der Person und auf den Tafeln. Bleibt eine liegen, kommt die Person nach drei Minuten zu dir ins Büro. Mikrofon und Stimmen brauchen einen OpenAI-Key.
+**Fragen** erscheinen auf jedem Monitor, am PC der Person und auf den Tafeln. Bleibt eine liegen, kommt die Person nach drei Minuten zu dir ins Büro. Das Mikrofon braucht den Spracherkenner oder einen OpenAI-Key, die Stimmen einen OpenAI-Key.
 
 **Kosten:** höchstens 3 $ je Auftrag und 15 $ je Ziel, danach wird gefragt. Beides ist in der Überwachung einstellbar. Preise zeigt die App nur, wenn der Anbieter sie meldet, sonst Tokens. Die Tokens des Büroleiters und der Gespräche zählen nicht zum Budget.
 

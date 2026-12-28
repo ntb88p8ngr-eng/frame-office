@@ -396,7 +396,8 @@ func _projekte() -> void:
 		m.text = ("Gesichert." if r.text.strip_edges().is_empty() or Github.erlaubt(Team.projekt.repo) else "Gesichert. Schreiben dürfen deine Leute erst, wenn du das Repo in der App GitHub freigibst.") if Team.projekt_repo(r.text) else "Das ist keine Repo-Adresse. Schreib sie so: name/repo"
 	r.text_submitted.connect(sichern)
 	t.text_submitted.connect(sichern)
-	h.add_child(UI.knopf("Einfügen", func() -> void: t.text = DisplayServer.clipboard_get(), false, 25))
+	h.add_child(UI.knopf("Einfügen", func() -> void: t.text = (await Zwischenablage.holen()).strip_edges().left(300), false, 25))
+	h.add_child(UI.symbol("handy", func() -> void: SchwebeTastatur.jetzt.empfangen(func(x: String) -> void: t.text = x.strip_edges().left(300)), 64))
 	h.add_child(UI.knopf("Sichern", sichern, true, 25))
 	if Ki.github_token():
 		h.add_child(UI.symbol("loeschen", func() -> void: Ki.setze_github_token(""), 64))
@@ -469,7 +470,7 @@ func _grenzen() -> void:
 		["Leute sprechen laut", UI.schalter(Einst.hole("stimme_agents"), func(w: bool) -> void: Einst.setze("stimme_agents", w))],
 		["Mikrofon geht beim Ansprechen gleich an", UI.schalter(Einst.hole("sprechen_sofort"), func(w: bool) -> void: Einst.setze("sprechen_sofort", w))],
 	])
-	l.add_child(TeamUI.absatz("Mikrofon und Stimmen sind bereit." if Sprache.bereit() else "Zum Sprechen und Zuhören braucht die App einen OpenAI-Key. Ohne ihn schreibst du mit der Tastatur, und die Leute antworten als Text.", 24, 440, UI.GRUEN if Sprache.bereit() else UI.LEISE))
+	l.add_child(TeamUI.absatz("Mikrofon und Stimmen sind bereit." if Sprache.hoert() and Sprache.bereit() else "Das Mikrofon ist bereit. Laut sprechen die Leute mit einem OpenAI-Key, ohne ihn antworten sie als Text." if Sprache.hoert() else "Zum Sprechen lädst du den Spracherkenner (Einstellungen, Tastatur und Sprache) oder hinterlegst einen OpenAI-Key.", 24, 440, UI.GRUEN if Sprache.hoert() and Sprache.bereit() else UI.LEISE))
 	l.add_child(UI.text("KI-Zugänge (API-Keys)", 27, 640, UI.LEISE))
 	l.add_child(Zugaenge.new())
 

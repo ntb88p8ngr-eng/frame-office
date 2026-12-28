@@ -66,7 +66,7 @@ func aufbauen() -> void:
 	_auffrischen()
 	_sprachzustand("")
 	_chat._mikro.visible = false          # hier gibt es den großen Knopf
-	if Einst.hole("sprechen_sofort") and Sprache.bereit() and m.frage.is_empty():
+	if Einst.hole("sprechen_sofort") and Sprache.hoert() and m.frage.is_empty():
 		Sprache.zuhoeren(self, _gehoert)
 
 
@@ -113,11 +113,11 @@ func _gehoert(t: String) -> void:
 
 
 func _sprachzustand(_z: String) -> void:
-	_mikro.visible = Sprache.bereit()
+	_mikro.visible = Sprache.hoert()
 	var meins: bool = Sprache.besitzer == self
 	TeamUI.mikro_an(_mikro, meins and Sprache.nimmt_auf())
 	_chat._mikro.visible = false
-	_mikrotext.text = "Zum Sprechen fehlt ein OpenAI-Key (Einstellungen, KI-Zugänge)." if not Sprache.bereit() else "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "Antippen und sprechen"
+	_mikrotext.text = "Zum Sprechen erst den Spracherkenner laden: Mikrofon auf der Tastatur antippen." if not Sprache.hoert() else "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "Antippen und sprechen"
 	bewegt()
 
 

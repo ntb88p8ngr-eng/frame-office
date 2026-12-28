@@ -61,7 +61,7 @@ func _sprechen() -> void:
 func _sprachzustand(_z: String) -> void:
 	if not is_instance_valid(_mikro):
 		return
-	_mikro.visible = Sprache.bereit()
+	_mikro.visible = Sprache.hoert()
 	var meins: bool = Sprache.besitzer == self
 	_mikro.modulate = Color(1, 0.45, 0.4) if meins and Sprache.nimmt_auf() else Color.WHITE
 	if meins and Sprache.text_zustand():

@@ -226,9 +226,14 @@ func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:
 	_taste(MOUSE_BUTTON_LEFT, an, pixel, doppelt)
 
 
-## Rechte Maustaste an der letzten Zeigerstelle
+## Rechte Maustaste an der letzten Zeigerstelle. Über einem Textfeld öffnet sie das Menü zum Einfügen und Diktieren.
 func rechts(an: bool) -> void:
 	_wecken()
+	var k := ansicht.gui_get_hovered_control()
+	if k is LineEdit or k is TextEdit:
+		if an and k.editable:
+			TextMenue.oeffnen(ansicht, k, _letzte)
+		return
 	_taste(MOUSE_BUTTON_RIGHT, an, _letzte, false)
 
 

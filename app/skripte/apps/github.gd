@@ -154,7 +154,7 @@ func _konto() -> void:
 			_zeige("repos")
 	t.text_submitted.connect(nehmen)
 	var z := UI.zeile(14)
-	z.add_child(UI.dehnen(UI.knopf("Einfügen", func() -> void: t.text = DisplayServer.clipboard_get().strip_edges().left(300), false, 27)))
+	z.add_child(UI.dehnen(UI.knopf("Einfügen", func() -> void: t.text = (await Zwischenablage.holen()).strip_edges().left(300), false, 27)))
 	z.add_child(UI.dehnen(UI.knopf("Anmelden", nehmen, true, 27)))
 	a.add_child(z)
 	# Anmeldung mit Code
@@ -176,7 +176,7 @@ func _konto() -> void:
 	i.text_submitted.connect(los)
 	c.add_child(_schritt("3", "Tippe auf „Code holen“ und gib den Code auf GitHub ein.", "", Callable()))
 	var y := UI.zeile(14)
-	y.add_child(UI.dehnen(UI.knopf("Einfügen", func() -> void: i.text = DisplayServer.clipboard_get().strip_edges().left(60), false, 27)))
+	y.add_child(UI.dehnen(UI.knopf("Einfügen", func() -> void: i.text = (await Zwischenablage.holen()).strip_edges().left(60), false, 27)))
 	y.add_child(UI.dehnen(UI.knopf("Code holen", los, true, 27)))
 	c.add_child(y)
 
@@ -221,7 +221,7 @@ func _codeseite() -> void:
 	v.add_child(_absatz("Gib ihn auf github.com/login/device ein, hier im Browser oder am Handy. Diese Seite merkt von selbst, wenn du fertig bist. Der Code gilt eine Viertelstunde.", 29, UI.TEXT))
 	var y := UI.zeile(16)
 	y.add_child(UI.knopf("Im Browser öffnen", func() -> void: _im_browser("https://github.com/login/device", "GitHub-Anmeldung"), true, 29))
-	y.add_child(UI.knopf("Code kopieren", func() -> void: DisplayServer.clipboard_set(_code.code), false, 29))
+	y.add_child(UI.knopf("Code kopieren", func() -> void: Zwischenablage.setzen(_code.code), false, 29))
 	y.add_child(UI.knopf("Abbrechen", func() -> void:
 		Github.anmeldung_abbrechen()
 		_code = {}

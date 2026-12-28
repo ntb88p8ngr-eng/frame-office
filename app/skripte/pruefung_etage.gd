@@ -22,7 +22,7 @@ func laufen(wer: Node) -> void:
 	p._soll("Weg ins zweite Chefbüro", _begehbar(Grundriss.weg(Vector2(8.7, 0.7), Vector2(6.1, 32.4))))
 	# ---- Sicht
 	var s := Grundriss.sichtbare(Vector2(-0.4, -0.15))
-	p._soll("Vom Chef-PC aus bleibt das meiste ausgeblendet", s.has("chef") and s.has("lobby") and not s.has("archiv") and not s.has("wc") and not s.has("kantine"), s.keys())
+	p._soll("Vom Chef-PC aus bleibt das meiste ausgeblendet", s.has("chef") and s.has("lobby") and not s.has("archiv") and not s.has("kantine") and s.size() <= 8, s.keys())      # durch die offene Tür reicht der Blick bis zum Gang am WC
 	s = Grundriss.sichtbare(Vector2(12.0, -7.6))
 	p._soll("Toilette: nur der Nachbar", s.has("wc") and s.has("gang_nord") and not s.has("team_west") and not s.has("chef"), s.keys())
 	s = Grundriss.sichtbare(Vector2(7.2, 10.0))

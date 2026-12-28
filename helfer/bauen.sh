@@ -1,5 +1,6 @@
 #!/bin/sh
-# Baut Fensterhelfer und Kamerahelfer: bauen.sh ZIELORDNER [aarch64|x86_64]
+# Baut Fensterhelfer und Kamerahelfer: bauen.sh ZIELORDNER [aarch64|x86_64] [probe]
+# probe: dazu das Testfenster für den Selbsttest
 set -eu
 hier=$(cd "$(dirname "$0")" && pwd)
 ziel=$1
@@ -12,3 +13,4 @@ mkdir -p "$ziel"
 "$cc" -std=gnu11 -O2 -Wall -Wextra -o "$ziel/frame-office-kamera" "$hier/kamera.c" "$hier/fremd/fca/fca_client.c"
 "${cc%gcc}strip" "$ziel/frame-office-kamera" 2>/dev/null || strip "$ziel/frame-office-kamera"
 "${cc%gcc}strip" "$ziel/fenster" 2>/dev/null || strip "$ziel/fenster"
+[ "${3:-}" != probe ] || "$cc" -std=gnu11 -O2 -Wall -Wextra -o "$ziel/probe" "$hier/probe.c" -lX11

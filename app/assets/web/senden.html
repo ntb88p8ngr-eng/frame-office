@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Frame Office</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b0c10;color:#f3f4f7;font:17px/1.45 system-ui,sans-serif;display:flex;justify-content:center;padding:28px 18px}
+main{width:100%;max-width:520px}h1{font-size:26px;margin:0 0 6px}p{color:#a5a9b4;margin:0 0 20px}label{display:block;font-weight:600;margin:18px 0 8px}
+input,textarea{width:100%;background:#1b1d23;color:inherit;border:1px solid #34373f;border-radius:14px;padding:14px;font:inherit}
+input{font-size:26px;letter-spacing:.12em;text-transform:uppercase}textarea{height:170px;resize:vertical;word-break:break-all}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid #ff8533;outline-offset:1px}
+button{width:100%;margin-top:20px;padding:16px;border:0;border-radius:14px;background:#ff8533;color:#1b0d02;font:inherit;font-weight:700}button:disabled{opacity:.5}
+#s{min-height:28px;margin-top:16px;color:#f3f4f7}
+</style></head><body><main>
+<h1 id="h">An die Brille senden</h1><p id="p">Der Text landet im Feld, das in Frame Office gerade offen ist. Er wird mit dem Code verschlüsselt.</p>
+<form id="f"><label for="c" id="lc">Code aus der Brille</label><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" required>
+<label for="t" id="lt">Text oder API-Key</label><textarea id="t" autocomplete="off" spellcheck="false" maxlength="20000" required></textarea>
+<button id="b">Senden</button></form><div id="s" role="status"></div></main>
+<script>
+"use strict";
+const T=(navigator.language||"de").startsWith("de")?{l:"Verschlüssele …",ok:"Angekommen.",code:"Der Code stimmt nicht. Schau noch einmal in die Brille.",zu:"Die Brille wartet nicht mehr. Öffne dort „Vom Handy“ neu.",weg:"Keine Verbindung zur Brille."}
+:{h:"Send to the headset",p:"The text goes into the field that is open in Frame Office. It is encrypted with the code.",lc:"Code shown in the headset",lt:"Text or API key",b:"Send",l:"Encrypting …",ok:"Received.",code:"Wrong code. Check the headset again.",zu:"The headset is no longer waiting. Open “Vom Handy” there again.",weg:"No connection to the headset."};
+const $=i=>document.getElementById(i);if(T.h){document.documentElement.lang="en";for(const i of["h","p","lc","lt","b"])$(i).textContent=T[i]}
+const K=new Uint32Array(64),H0=new Uint32Array(8);{let n=0,x=2;const g=v=>(v-Math.floor(v))*4294967296;for(;n<64;x++){let q=true;for(let i=2;i*i<=x;i++)if(x%i===0){q=false;break}if(q){if(n<8)H0[n]=g(Math.sqrt(x));K[n++]=g(Math.cbrt(x))}}}
+function sha(m){const l=m.length,n=((l+72)>>6)<<6,b=new Uint8Array(n),v=new DataView(b.buffer),h=H0.slice(),w=new Uint32Array(64);b.set(m);b[l]=128;v.setUint32(n-8,Math.floor(l/536870912));v.setUint32(n-4,l<<3);
+for(let o=0;o<n;o+=64){for(let i=0;i<16;i++)w[i]=v.getUint32(o+i*4);for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=w[i-16]+w[i-7]+((a>>>7|a<<25)^(a>>>18|a<<14)^a>>>3)+((c>>>17|c<<15)^(c>>>19|c<<13)^c>>>10)}
+let[a,c,d,e,f,g,p,q]=h;for(let i=0;i<64;i++){const x=q+((f>>>6|f<<26)^(f>>>11|f<<21)^(f>>>25|f<<7))+(f&g^~f&p)+K[i]+w[i]|0,y=((a>>>2|a<<30)^(a>>>13|a<<19)^(a>>>22|a<<10))+(a&c^a&d^c&d)|0;q=p;p=g;g=f;f=e+x|0;e=d;d=c;c=a;a=x+y|0}
+h[0]+=a;h[1]+=c;h[2]+=d;h[3]+=e;h[4]+=f;h[5]+=g;h[6]+=p;h[7]+=q}
+const r=new Uint8Array(32),z=new DataView(r.buffer);h.forEach((x,i)=>z.setUint32(i*4,x));return r}
+const zu=(...a)=>{const r=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let o=0;for(const x of a){r.set(x,o);o+=x.length}return r},E=s=>new TextEncoder().encode(s),hex=a=>[...a].map(x=>x.toString(16).padStart(2,"0")).join("");
+function mac(k,m){const i=new Uint8Array(64).fill(54),o=new Uint8Array(64).fill(92);k.forEach((x,j)=>{i[j]^=x;o[j]^=x});return sha(zu(o,sha(zu(i,m))))}
+function dicht(code,text){const z=crypto.getRandomValues(new Uint8Array(16));let k=sha(zu(E(code),z));for(let i=0;i<20000;i++)k=sha(zu(k,z));
+const a=mac(k,E("enc")),b=mac(k,E("mac")),d=E(text);for(let i=0;i<d.length;i+=32){const s=mac(a,E(String(i/32)));for(let j=0;j<32&&i+j<d.length;j++)d[i+j]^=s[j]}
+return JSON.stringify({s:hex(z),d:hex(d),t:hex(mac(b,zu(z,d)))})}
+$("f").addEventListener("submit",async e=>{e.preventDefault();const b=$("b"),s=$("s");b.disabled=true;s.textContent=T.l;await new Promise(r=>setTimeout(r,30));
+try{const r=await fetch("/senden",{method:"POST",body:dicht($("c").value.toUpperCase().replace(/[^0-9A-Z]/g,""),$("t").value)});
+if(r.ok){s.textContent=T.ok;$("t").value=""}else s.textContent=r.status===403?T.code:T.zu}catch(x){s.textContent=T.weg}b.disabled=false});
+</script></body></html>

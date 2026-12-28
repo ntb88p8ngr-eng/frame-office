@@ -53,13 +53,26 @@ func _anbieter(a: String) -> Control:
 			_stand(a, e, s)
 			_pruefen(a, s)
 	e.text_submitted.connect(nehmen)
-	h.add_child(UI.knopf("Einfügen", func() -> void: nehmen.call(DisplayServer.clipboard_get()), false, 26))
+	h.add_child(UI.knopf("Einfügen", func() -> void: _aus_ablage(nehmen, s), false, 26))
+	h.add_child(UI.knopf("Vom Handy", func() -> void: SchwebeTastatur.jetzt.empfangen(nehmen), false, 26))
 	h.add_child(UI.knopf("Sichern", func() -> void: nehmen.call(e.text), true, 26))
 	h.add_child(UI.symbol("loeschen", func() -> void:
 		Ki.setze_schluessel(a, "")
 		_stand(a, e, s), 68))
 	_stand(a, e, s)
 	return k
+
+
+func _aus_ablage(nehmen: Callable, s: Label) -> void:
+	var t := (await Zwischenablage.holen()).strip_edges()
+	if not is_instance_valid(s):
+		return
+	# Ein Key ist ein Wort. Liegt etwas anderes in der Ablage, soll es keinen guten Key überschreiben.
+	if t.length() < 8 or t.length() > 400 or " " in t or "\n" in t:
+		s.text = "In der Zwischenablage liegt kein Key"
+		s.add_theme_color_override("font_color", UI.ROT)
+		return
+	nehmen.call(t)
 
 
 func _stand(a: String, e: LineEdit, s: Label) -> void:

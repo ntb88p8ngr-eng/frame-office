@@ -25,6 +25,7 @@ var _pause := 6
 var _rate := 0
 var _maus := Vector2i(-9999, -9999)
 var _taste_unten := false
+var _text := ""                   ## wartet noch aufs Tippen
 
 
 func laeuft() -> bool:
@@ -73,6 +74,7 @@ func verbinden(e: Dictionary) -> void:
 	_halt = false
 	_maus = Vector2i(-9999, -9999)
 	_taste_unten = false
+	_text = ""
 	_meldung = ""
 	_faden = Thread.new()
 	_faden.start(_lesen)
@@ -133,6 +135,8 @@ func _lesen() -> void:
 func _process(_dt: float) -> void:
 	if not laeuft():
 		return
+	if _text:
+		_weiter_tippen()
 	_schloss.lock()
 	var bild := _bild
 	_bild = null
@@ -174,7 +178,7 @@ func _befehl(z: String) -> void:
 ## Zeiger in Anteilen der Fensterfläche (0..1). Zittern um einen Punkt bleibt hier hängen: sonst blendet ein Video seine
 ## Bedienung nie aus. Vor einem Klick zählt die genaue Stelle.
 func zeiger(p: Vector2, genau := false) -> void:
-	var q := Vector2i(p * fenstermass)
+	var q := Vector2i(p * fenstermass + Vector2(0.01, 0.01))
 	if q == _maus or not genau and not _taste_unten and (q - _maus).length_squared() < 5:
 		return
 	_maus = q
@@ -196,6 +200,21 @@ func taste(e: InputEventKey) -> void:
 	var s := _keysym(e)
 	if s:
 		_senden("k %d %d" % [s, 1 if e.pressed else 0])
+
+
+## Schreibt Text ins Programm, Zeichen für Zeichen wie eine Tastatur. Das geht überall, auch wo Einfügen fehlt.
+func tippen(t: String) -> void:
+	_text += t.replace("\r", "").left(20000)
+
+
+func _weiter_tippen() -> void:
+	var z := ""
+	for c in _text.left(24):
+		var u := c.unicode_at(0)
+		var s := 0xff0d if u == 10 else 0xff09 if u == 9 else u if u < 0x100 else 0x01000000 + u
+		z += "k %d 1\nk %d 0\n" % [s, s]
+	_text = _text.substr(24)
+	_senden(z.strip_edges())
 
 
 static func _keysym(e: InputEventKey) -> int:

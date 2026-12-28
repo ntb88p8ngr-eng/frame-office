@@ -18,7 +18,7 @@ const BEREICHE := [
 	["durchsicht", "Durchsicht", "Echte Umgebung, Klarbild, Schärfe", "#2aa6c9"],
 	["bewegung", "Bewegung und Körper", "Höhe, Laufen, Teleport, Drehen", "#35c26b"],
 	["controller", "Controller", "Was welche Taste macht", "#7c6bff"],
-	["tastatur", "Tastatur", "Belegung und Art", "#5b6474"],
+	["tastatur", "Tastatur und Sprache", "Belegung, Art, Spracheingabe", "#5b6474"],
 	["ton", "Töne", "Geräusche, Flipper, Schritte", "#ff5a6e"],
 	["leistung", "Bild und Leistung", "Qualität, Bildrate", "#ff9f2e"],
 	["programme", "Programme und Stream", "Linux-Programme, Weitergabe", "#20b3a8"],
@@ -181,7 +181,7 @@ func _allgemein() -> void:
 		var kurz := UI.text("\n".join(zeilen.slice(0, 2) + zeilen.slice(2).slice(-26)), 21, 430, UI.LEISE)
 		kurz.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		_gruppe("Letzter Absturz", [["", kurz], ["", UI.knopf("Bericht kopieren", func() -> void:
-			DisplayServer.clipboard_set(bericht)
+			Zwischenablage.setzen(bericht)
 			os.hinweis("Bericht", "Der ganze Bericht liegt in der Zwischenablage."))]])
 
 
@@ -229,7 +229,7 @@ func _durchsicht() -> void:
 		["", lang.call("SteamVR gibt Apps keine Rohbilder. Das Klarbild braucht darum Frame Camera Access, ein freies Projekt von ZzzDevXR, nicht von Valve und nicht von mir. Es läuft als Dienst mit Systemrechten, fragt in der Brille um Erlaubnis und kann nach einem SteamOS-Update ausfallen. Lies es dir vorher an: github.com/ZzzDevXR/Steam-Frame-Camera-Access")],
 		["", lang.call("Wenn du das möchtest, führ im Desktop-Modus im Terminal aus:\n" + befehl)],
 		["", UI.knopf("Befehl kopieren", func() -> void:
-			DisplayServer.clipboard_set(befehl)
+			Zwischenablage.setzen(befehl)
 			os.hinweis("Durchsicht", "Der Befehl liegt in der Zwischenablage."))],
 		["", lang.call("Die Kamerabilder bleiben im Arbeitsspeicher der Brille. Frame Office speichert sie nicht, außer du machst selbst ein Foto, und gibt sie weder ChefAI noch den Mitarbeitern.")],
 	])
@@ -423,7 +423,7 @@ func _controller() -> void:
 	var l := []
 	for a: Array in [["Rechter Stick nach vorn", "Teleport: zielen, Stick drehen für die Blickrichtung, loslassen"], ["Rechter Stick zur Seite", "Drehen, nach hinten ein Schritt zurück"],
 		["Linker Stick", "Laufen; auf einem Bildschirm rollt er"], ["Abzug", "Klicken, Agents ansprechen, Gehaltenes benutzen"],
-		["Greifen", "Dinge nehmen und werfen, Fenster verschieben"], ["A oder X", "Handmenü"], ["B oder Y", "Startseite des Monitors, den du ansiehst"],
+		["Greifen", "Dinge nehmen und werfen, Fenster verschieben"], ["A oder X", "Handmenü"], ["B oder Y", "Rechtsklick, solange der Laser auf einem Bildschirm liegt, sonst Startseite des Monitors, den du ansiehst"], ["Menütaste", "Startseite; in einem Programm eine Sekunde halten gibt dir die Controller zurück"],
 		["Beide Greiftasten halten", "Gibt dir die Controller aus einem Programm zurück"]]:
 		var t := UI.text(a[1], 25, 450, UI.LEISE)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -443,6 +443,12 @@ func _tastatur() -> void:
 		["Tempo der Maus auf dem Tisch", _regler("maus_tempo", 0.3, 3)],
 		["", UI.knopf("Schwebende Tastatur zeigen", func() -> void: SchwebeTastatur.jetzt.auf())],
 	])
+	var da := Sprache.offline()
+	_gruppe("Spracheingabe", [["Spracherkenner auf der Brille" + (": bereit" if da else ""),
+		UI.knopf("Löschen", func() -> void:
+			await Sprache.entfernen()
+			zeigen("tastatur"), false, 26) if da else UI.knopf("Laden (520 MB)", func() -> void: SchwebeTastatur.jetzt.erklaeren(""), true, 26)]])
+	_inhalt.add_child(UI.text("Das Mikrofon auf jeder Tastatur schreibt, was du sagst, in das Feld oder Programm, in dem du gerade bist. Der Spracherkenner arbeitet ohne Netz. Ohne ihn geht die Aufnahme an OpenAI, falls dort ein Key hinterlegt ist.", 24, 430, UI.LEISE))
 
 
 func _ton() -> void:

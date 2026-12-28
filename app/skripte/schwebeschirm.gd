@@ -194,6 +194,15 @@ func druecken(an: bool, pixel := _letzte, doppelt := false) -> void:
 		quelle.klick(1, an)
 
 
+func rechts(an: bool) -> void:
+	if inhalt:
+		super(an)
+		return
+	if an:
+		quelle.zeiger(_letzte, true)
+	quelle.klick(3, an)
+
+
 func rollen(richtung: float) -> void:
 	if inhalt:
 		super(richtung)

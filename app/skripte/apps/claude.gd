@@ -146,7 +146,7 @@ func _einrichtung() -> Control:
 	e.text_submitted.connect(nehmen)
 	var z := UI.zeile(18)
 	z.alignment = BoxContainer.ALIGNMENT_CENTER
-	z.add_child(UI.knopf("Aus Zwischenablage", func() -> void: nehmen.call(DisplayServer.clipboard_get()), false, 30))
+	z.add_child(UI.knopf("Aus Zwischenablage", func() -> void: nehmen.call(await Zwischenablage.holen()), false, 30))
 	z.add_child(UI.knopf("Sichern", func() -> void: nehmen.call(e.text), true, 30))
 	z.add_child(UI.knopf("claude.ai öffnen", _web, false, 30))
 	v.add_child(z)

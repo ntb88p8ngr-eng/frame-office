@@ -275,7 +275,7 @@ func _anmelden() -> void:
 	var schritte := [
 		["1", "Öffne das Spotify-Dashboard, melde dich an und tippe auf „Create app“. Name und Beschreibung sind egal.", "Öffnen", func() -> void: _im_browser("https://developer.spotify.com/dashboard", "Spotify-Dashboard")],
 		["2", "Trag als Redirect URI genau das ein und wähle „Web API“:\n" + SpotifyDienst.rueckweg(), "Kopieren", func() -> void:
-			DisplayServer.clipboard_set(SpotifyDienst.rueckweg())
+			Zwischenablage.setzen(SpotifyDienst.rueckweg())
 			os.hinweis("Kopiert", SpotifyDienst.rueckweg())],
 		["3", "Kopiere die Client ID aus den Einstellungen deiner App und füg sie hier ein.", "", Callable()]]
 	for w: Array in schritte:
@@ -299,7 +299,7 @@ func _anmelden() -> void:
 	f.custom_minimum_size.y = 72
 	f.size_flags_horizontal = SIZE_EXPAND_FILL
 	h.add_child(f)
-	h.add_child(UI.knopf("Einfügen", func() -> void: f.text = DisplayServer.clipboard_get().strip_edges().left(64), false, 26))
+	h.add_child(UI.knopf("Einfügen", func() -> void: f.text = (await Zwischenablage.holen()).strip_edges().left(64), false, 26))
 	h.add_child(UI.knopf("Verbinden", func() -> void: _verbinden(f.text), true, 26))
 	f.text_submitted.connect(_verbinden)
 	_rechts.add_child(h)

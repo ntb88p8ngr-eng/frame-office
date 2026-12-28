@@ -14,6 +14,7 @@ const EBENEN := {
 var _ebene := "abc"
 var _reihen: VBoxContainer
 var _halten := 0.0
+var _mikro: Button
 
 
 func _ready() -> void:
@@ -21,6 +22,10 @@ func _ready() -> void:
 	_reihen = UI.spalte(12)
 	add_child(_reihen)
 	_bauen()
+	Sprache.zustand.connect(func(_z: String) -> void:
+		if is_instance_valid(_mikro):
+			var an := Sprache.nimmt_auf() and Sprache.besitzer == self
+			_mikro.add_theme_stylebox_override("normal", UI.box(Color(UI.AKZENT, 0.9) if an else Color(1, 1, 1, 0.06), 16, 18)))
 
 
 func _bauen() -> void:
@@ -51,9 +56,32 @@ func _bauen() -> void:
 	leer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	u.add_child(leer)
 	u.add_child(_zeichen(".", 110))
+	_mikro = _sonder("mikro", _sprechen, 110, Sprache.nimmt_auf() and Sprache.besitzer == self)
+	u.add_child(_mikro)
+	u.add_child(_sonder("einfuegen", _einfuegen, 110, false))
 	u.add_child(_sonder("tastatur_zu", func() -> void: schliessen.emit(), 130, false))
 	u.add_child(_text("Fertig", func() -> void: _taste(KEY_ENTER), 220, true))
 	_reihen.add_child(u)
+
+
+## Diktieren: noch einmal tippen oder eine Pause machen beendet
+func _sprechen() -> void:
+	var k := get_viewport().gui_get_focus_owner()
+	if not Sprache.hoert() or Zwischenablage.geheim(k):
+		SchwebeTastatur.jetzt.erklaeren("" if not Sprache.hoert() else "Keys nicht diktieren: einfügen oder vom Handy senden.")
+		return
+	Sprache.diktieren(self, func(t: String) -> void:
+		if t and is_instance_valid(k):
+			Zwischenablage.diktat(k, t))
+
+
+func _einfuegen() -> void:
+	var k := get_viewport().gui_get_focus_owner()
+	var t := await Zwischenablage.holen()
+	if t.is_empty():
+		SchwebeTastatur.jetzt.erklaeren("Es ist noch nichts kopiert.")
+	elif is_instance_valid(k):
+		Zwischenablage.ins_feld(k, t)
 
 
 func _process(dt: float) -> void:

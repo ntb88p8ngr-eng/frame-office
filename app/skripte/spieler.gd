@@ -34,6 +34,7 @@ var _sitz := 0.0                   ## Augenhöhe auf einem Sitzplatz, 0: keine b
 var _sitz_kopf := Vector2.ZERO     ## Kopfhöhe der Brille und eingestellte Höhe beim Hinsetzen
 var sitze: Sitze                   ## Stühle und Sofas zum Hinsetzen
 var _fuehrt := {}               ## Schirm -> Controller, der dort den Zeiger führt
+var rechts_auf := {}             ## Controller -> Schirm, auf dem er gerade rechts klickt
 var menue_tafel: HandMenue
 var ursprung: Node3D             ## Nullpunkt der Brille im Raum
 var griffe_belegt := false       ## Greifen gehört gerade dem Gamepad
@@ -115,10 +116,20 @@ func _hand(tracker: StringName) -> Dictionary:
 	ziel.button_pressed.connect(func(n: String) -> void:
 		if tasten_belegt or ziel.has_meta("maus"):
 			return
-		if n == "by_button" or n == "menu_button":
+		var auf := schirm_von(String(ziel.tracker))
+		if n == "by_button" and auf and auf.nimmt_tasten:      # Laser auf einem Bildschirm: rechte Maustaste
+			rechts_auf[ziel] = auf
+			auf.rechts(true)
+			ziel.trigger_haptic_pulse("haptic", 0, 0.3, 0.02, 0)
+		elif n == "by_button" or n == "menu_button":
 			menue.emit()
 		elif n == "ax_button":
 			menue_tafel.umschalten(ziel))
+	ziel.button_released.connect(func(n: String) -> void:
+		if n == "by_button" and rechts_auf.has(ziel):
+			if is_instance_valid(rechts_auf[ziel]):
+				rechts_auf[ziel].rechts(false)
+			rechts_auf.erase(ziel))
 	return {"ziel": ziel, "griff": griff, "modell": modell, "strahl": strahl, "punkt": punkt, "gedrueckt": false, "beruehrt": false, "schirm": null, "abstand": INF,
 		"roll": 0.0, "greift": false, "gedreht": false, "spur": [], "halt": null, "halt_seit": 0}
 

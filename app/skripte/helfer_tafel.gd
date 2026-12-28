@@ -106,9 +106,9 @@ func _frage_zeigen() -> void:
 
 func _sprachzustand() -> void:
 	_folgen.text = "Setz dich" if Einst.hole("helfer") == "folgt" else "Folg mir"
-	_mikro.visible = Sprache.bereit()
+	_mikro.visible = Sprache.hoert()
 	_chat._mikro.visible = false
 	var meins: bool = Sprache.besitzer == kopf
 	TeamUI.mikro_an(_mikro, meins and Sprache.nimmt_auf())
-	_mikrotext.text = "Zum Sprechen fehlt ein OpenAI-Key. Schreiben geht." if not Sprache.bereit() else "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "Klick mich an und sprich"
+	_mikrotext.text = "Zum Sprechen erst den Spracherkenner laden: Mikrofon auf der Tastatur antippen." if not Sprache.hoert() else "Ich höre zu …" if meins and Sprache.nimmt_auf() else "Verstehe …" if meins and Sprache.text_zustand() else "Klick mich an und sprich"
 	bewegt()

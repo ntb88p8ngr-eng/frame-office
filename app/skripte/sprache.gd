@@ -1,5 +1,7 @@
 extends Node
-## Sprechen und zuhören über einen OpenAI-Key (Transkription und Sprachausgabe). Autoload "Sprache".
+## Sprechen und zuhören. Autoload "Sprache".
+## Zuhören: mit dem Spracherkenner auf der Brille (starter/sprache-holen.sh, ohne Netz), sonst über einen OpenAI-Key.
+## Vorlesen: über den OpenAI-Key.
 ## Vorgelesen wird immer nacheinander, nie gleichzeitig, und nie während das Mikrofon an ist.
 
 signal zustand(z: String)
@@ -27,14 +29,68 @@ var _nr := 0
 var _redet := {}
 var _spieler: Node
 var _holt := false
+var _geduld := 1.5                 ## so lange Stille beendet eine Aufnahme, die von selbst aufhört
+var laedt := false                 ## der Spracherkenner wird gerade geladen
+var ladefehler := ""
+var hoerfehler := ""               ## warum die letzte Aufnahme keinen Text ergab, wenn es nicht an der Stille lag
 
 
 func _ready() -> void:
 	Ki.schluessel_geaendert.connect(func(_a: String) -> void: zustand.emit(_z))
 
 
+## Kann vorlesen
 func bereit() -> bool:
 	return Ki.schluessel("openai") != ""
+
+
+## Kann zuhören
+func hoert() -> bool:
+	return offline() or bereit()
+
+
+# ------------------------------------------------------------------ Spracherkenner auf der Brille
+func ordner() -> String:
+	var o := OS.get_environment("FRAME_OFFICE_SPRACHE")
+	if o:
+		return o
+	o = OS.get_environment("XDG_DATA_HOME")
+	return (o if o else OS.get_environment("HOME").path_join(".local/share")).path_join("frame-office-sprache")
+
+
+func offline() -> bool:
+	return FileAccess.file_exists(ordner().path_join("fertig"))
+
+
+## Lädt den Spracherkenner. Leer, wenn es geklappt hat, sonst der Grund.
+func laden() -> String:
+	if laedt:
+		return ""
+	laedt = true
+	ladefehler = ""
+	zustand.emit(_z)
+	var e := await Shell.warte(["env", "-u", "LD_PRELOAD", "-u", "LD_LIBRARY_PATH", "bash", Programme.skript("sprache-holen.sh")], true)
+	laedt = false
+	if e.code != 0:
+		var z := String(e.text).strip_edges().split("\n")
+		ladefehler = z[-1].left(200) if z[-1] else "Der Download hat nicht geklappt."
+	zustand.emit(_z)
+	return ladefehler
+
+
+## Anteil des Downloads, 0 bis 1
+func geladen() -> float:
+	var n := 0
+	for d: String in ["programm.tar.bz2", "modell.tar.bz2"]:
+		var f := FileAccess.open(ordner().path_join("laden").path_join(d), FileAccess.READ)
+		if f:
+			n += f.get_length()
+	return clampf(n / 516.2e6, 0.0, 1.0)
+
+
+func entfernen() -> void:
+	await Shell.warte(["bash", Programme.skript("sprache-holen.sh"), "weg"], true)
+	zustand.emit(_z)
 
 
 func nimmt_auf() -> bool:
@@ -52,9 +108,18 @@ func _setze(z: String) -> void:
 
 ## Fängt gleich an zuzuhören und hört nach einer Sprechpause selbst auf
 func zuhoeren(wer: Object, fertig: Callable) -> void:
-	if _z == "" and bereit():
+	if _z == "" and hoert():
 		umschalten(wer, fertig)
 		_selbst = true
+
+
+## Diktat: Der erste Aufruf nimmt auf, ein zweiter beendet. Eine längere Sprechpause beendet auch.
+func diktieren(wer: Object, fertig: Callable) -> void:
+	var neu := _z == ""
+	umschalten(wer, fertig)
+	if neu and _z == "auf":
+		_selbst = true
+		_geduld = 2.2
 
 
 ## Aufnahme verwerfen, z. B. wenn die Tafel zugeht
@@ -68,6 +133,7 @@ func abbrechen(wer: Object) -> void:
 
 func umschalten(wer: Object, fertig: Callable) -> void:
 	_selbst = false
+	_geduld = 1.5
 	if _z == "auf":
 		_stoppen()
 	elif _z == "":
@@ -122,14 +188,16 @@ func _pause_erkannt(laut: float, dt: float) -> bool:
 		_still = 0.0
 	else:
 		_still += dt
-	return (_gesprochen > 0.35 and _still > 1.5) or (_gesprochen <= 0.35 and _seit > 9.0)
+	return (_gesprochen > 0.35 and _still > _geduld) or (_gesprochen <= 0.35 and _seit > 9.0)
 
 
 func _stoppen() -> void:
 	var w := _aufnahme.get_recording()
 	_aufnahme.set_recording_active(false)
 	_mikro.stop()
+	hoerfehler = ""
 	if w == null or w.data.size() < 8000 or not is_instance_valid(besitzer) or (_selbst and _gesprochen <= 0.35):
+		hoerfehler = "Ich habe nichts gehört."
 		_setze("")
 		return
 	_setze("schreibt")
@@ -158,6 +226,8 @@ static func wav(w: AudioStreamWAV) -> PackedByteArray:
 
 
 func hoeren(ton: PackedByteArray) -> String:
+	if offline():
+		return await _hier(ton)
 	for m in ["gpt-4o-mini-transcribe", "whisper-1"]:
 		var g := "frameoffice%d" % Time.get_ticks_usec()
 		var b := PackedByteArray()
@@ -173,6 +243,34 @@ func hoeren(ton: PackedByteArray) -> String:
 			return String(d.get("text", "")).strip_edges() if d is Dictionary else ""
 		if e.code not in [400, 403, 404]:
 			break
+	hoerfehler = "OpenAI hat nicht geantwortet."
+	return ""
+
+
+## Erkennt die Aufnahme auf der Brille. Sie liegt nur dafür kurz im Arbeitsspeicher.
+func _hier(ton: PackedByteArray) -> String:
+	var p := "/dev/shm/frame-office-sprache-%d.wav" % OS.get_process_id()
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	if f == null:
+		hoerfehler = "Die Aufnahme ließ sich nicht ablegen."
+		return ""
+	FileAccess.set_unix_permissions(p, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
+	f.store_buffer(ton)
+	f.close()
+	var m := ordner().path_join("modell")
+	var e := await Shell.warte(["env", "-u", "LD_PRELOAD", "-u", "LD_LIBRARY_PATH", "timeout", "90", ordner().path_join("bin/sherpa-onnx-offline"),
+		"--num-threads=%d" % clampi(OS.get_processor_count() / 2, 2, 4), "--model-type=nemo_transducer", "--encoder=" + m.path_join("encoder.int8.onnx"),
+		"--decoder=" + m.path_join("decoder.int8.onnx"), "--joiner=" + m.path_join("joiner.int8.onnx"), "--tokens=" + m.path_join("tokens.txt"), p], true)
+	DirAccess.remove_absolute(p)
+	for z in String(e.text).split("\n"):
+		if z.begins_with("{"):
+			var d: Variant = JSON.parse_string(z)
+			if d is Dictionary and d.has("text"):
+				var t := String(d.text).strip_edges()
+				if t.is_empty():
+					hoerfehler = "Ich habe nichts verstanden."
+				return t
+	hoerfehler = "Der Spracherkenner ist nicht angelaufen."
 	return ""
 
 

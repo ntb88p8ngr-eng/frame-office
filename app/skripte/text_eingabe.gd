@@ -26,7 +26,7 @@ func _init(platzhalter: String, schrift: int, tun: Callable, knopf := "Abschicke
 	var mik := UI.symbol("mikro", func() -> void: Sprache.umschalten(self, func(t: String) -> void:
 		if t:
 			feld.text = (feld.text + " " + t).strip_edges()), int(schrift * 2.4))
-	mik.visible = Sprache.bereit()
+	mik.visible = Sprache.hoert()
 	z.add_child(mik)
 	z.add_child(UI.knopf(knopf, func() -> void:
 		if feld.text.strip_edges():

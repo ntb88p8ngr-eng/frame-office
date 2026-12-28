@@ -209,7 +209,7 @@ func klick() -> void:
 		Sprache.umschalten(kopf, _gehoert)
 		return
 	_freut = 0.7
-	if tafel.visible and not Sprache.bereit():
+	if tafel.visible and not Sprache.hoert():
 		zu()
 		return
 	_oeffnen()
@@ -217,7 +217,7 @@ func klick() -> void:
 
 
 func hoeren() -> void:
-	if not Sprache.bereit() or kopf.laeuft():
+	if not Sprache.hoert() or kopf.laeuft():
 		return
 	Sprache.verstummen(kopf)
 	if Sprache.nimmt_auf():
