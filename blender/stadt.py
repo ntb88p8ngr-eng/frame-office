@@ -104,7 +104,7 @@ def himmel(b):
 
 
 print("Himmel ...", flush=True)
-sky = himmel(B)
+sky = himmel(B // 2)                   # weich genug, spart viel Speicher; wird am Ende vergrößert
 kl = himmel(1024)
 
 # --------------------------------------------------------------- Szene
@@ -806,7 +806,8 @@ a = a[..., :3]
 
 # Kamera blickt nach +Y in der Bildmitte; unser Himmel nutzt Blenders Weltformel -> Versatz angleichen
 # Weltbild: u=0.5 -> phi=0 -> +X. Kamerabild: Mitte = +Y -> phi = pi/2 -> u = 0.25
-sky = np.roll(sky, int(B * .25), axis=1)
+import cv2  # noqa: E402
+sky = np.roll(cv2.resize(sky.astype(np.float32), (B, H), interpolation=cv2.INTER_LINEAR), int(B * .25), axis=1)
 ganz = sky.copy()
 ganz[z0:z1] = a + sky[z0:z1] * (1 - alpha)
 ganz[z1:] = np.array([.012, .013, .020], np.float32)

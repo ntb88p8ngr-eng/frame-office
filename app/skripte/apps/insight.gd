@@ -46,6 +46,13 @@ func bauen() -> void:
 		elif _faellig and WidgetBasis.gesehen(self):
 			_neu())
 	add_child(_wache)
+	# Im Statistikraum stehen bis zu den ersten echten Zahlen gekennzeichnete Beispiele
+	if os.kennung.begins_with("statistik") and not Chronik.v.hat_daten():
+		_beispiel = Verlauf.beispiel()
+		Chronik.geaendert.connect(func() -> void:
+			if _beispiel and Chronik.v.hat_daten():
+				_beispiel = null
+				_neu())
 	Chronik.geaendert.connect(_neu)
 	Team.projekt_geaendert.connect(_neu)
 	Team.ziel_geaendert.connect(_neu)

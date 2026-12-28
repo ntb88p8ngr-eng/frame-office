@@ -15,6 +15,9 @@ var schwebende: Array[SchwebeSchirm] = []
 var _gehalten := {}
 var einrichtung: Einrichtung
 var _farbton := 0.0
+var helfer: Helfer
+var wald: Wald
+var fahrstuhl: Fahrstuhl
 var lebendig: Lebendig
 var scharf: Scharf
 var pflanzen: Pflanzen
@@ -68,9 +71,13 @@ func _ready() -> void:
 	add_child(einrichtung)
 	Programme.schweben_gewuenscht.connect(schweben)
 	spieler.greifen.connect(_greifen)
+	fahrstuhl = Fahrstuhl.new(self)
+	add_child(fahrstuhl)
 	lebendig = Lebendig.new()
 	add_child(lebendig)
 	_lebendig()
+	helfer = Helfer.new(self)
+	add_child(helfer)
 	scharf = Scharf.new(spieler)
 	add_child(scharf)
 	_schirme_sammeln()
@@ -112,6 +119,10 @@ func _schirme_sammeln() -> void:
 	for s in schwebende:
 		l.append(s)
 		l.append(s.leiste)
+	if fahrstuhl:
+		l.append_array(fahrstuhl.schirme)
+	if helfer:
+		l.append_array(helfer.schirme())
 	if lebendig:
 		l.append_array(lebendig.schirme())
 	spieler.schirme = l
@@ -148,10 +159,10 @@ func _dazu(s: SchwebeSchirm) -> void:
 
 
 ## Ein weiteres Chef-OS, das frei im Raum schwebt
-func os_fenster(app := "") -> SchwebeSchirm:
+func os_fenster(app := "", kennung := "schwebend") -> SchwebeSchirm:
 	var o := ChefOS.new()
 	o.nebenan = true
-	o.kennung = "schwebend"
+	o.kennung = kennung
 	var s := SchwebeSchirm.new({}, spieler, o)
 	s.set_meta("titel", "Chef-OS")
 	add_child(s)
@@ -234,6 +245,21 @@ func foto() -> void:
 	var p := o.path_join("Büro %s.jpg" % Time.get_datetime_string_from_system(false, true).replace(":", "-"))
 	if b and b.save_jpg(p, 0.92) == OK:
 		_os_im_blick().hinweis("Foto gespeichert", p.get_file(), "Aufhängen", func() -> void: bild_aufhaengen(p))
+
+
+## Der Traumfänger führt an einen geheimen Ort
+func in_den_wald() -> void:
+	if wald == null:
+		wald = Wald.new(self)
+		add_child(wald)
+		wald.zurueck.connect(aus_dem_wald)
+	spieler.mit_blende(wald.betreten)
+
+
+func aus_dem_wald() -> void:
+	spieler.mit_blende(func() -> void:
+		wald.verlassen()
+		spieler.setzen("medi"))
 
 
 ## Licht in dem Zimmer, in dem man steht

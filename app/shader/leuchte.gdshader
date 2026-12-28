@@ -16,6 +16,9 @@ void fragment() {
 	vec3 c;
 	if (art < 0.5) {
 		c = mix(warm_farbe, vec3(1.0), 0.25) * (0.05 + 6.0 * warm_staerke * schalter.x);
+	} else if (art > 2.5) {
+		// Salzlampe: innen heller als am Rand
+		c = vec3(1.0, 0.34, 0.09) * (0.03 + 1.9 * warm_staerke * schalter.x) * (1.25 - 0.55 * fract(ort.y * 2.2));
 	} else if (art < 1.5) {
 		c = (akzent_licht * 6.0 + vec3(0.35) * dot(akzent_licht, vec3(0.333))) * schalter.y + vec3(0.02);
 	} else {

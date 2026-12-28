@@ -1,0 +1,145 @@
+extends RefCounted
+## Selbsttest für Etage 43, den Wald und den Helfer.
+
+var p: Node
+
+
+func lauf(wer: Node) -> void:
+	p = wer
+	var h: Node3D = p._haupt
+	await _aufzug(h)
+	await _raeume(h)
+	await _helfer(h)
+	await _wald(h)
+	h.spieler.setzen("chef")
+
+
+func _wo(h: Node3D) -> String:
+	var k: Vector3 = h.spieler.kamera.global_position
+	return Grundriss.zimmer(Vector2(k.x, k.z))
+
+
+func _aufzug(h: Node3D) -> void:
+	var sp: Spieler = h.spieler
+	sp.versetzen(Vector3(8.6, 0, 0.72), -PI / 2)
+	await p._warte(1.6)
+	p._soll("Aufzugtür geht auf", h.fahrstuhl._offen[0])
+	for i in 40:
+		sp._gehen(Vector3(0.05, 0, 0))
+	p._soll("In die Kabine gelaufen", _wo(h) == "aufzug0", sp.kamera.global_position)
+	h.fahrstuhl.fahren(0)
+	await p._warte(4.6)
+	p._soll("Auf Etage 43 angekommen", _wo(h) == "aufzug2" and h.fahrstuhl._offen[2] and not h.fahrstuhl._offen[0], sp.kamera.global_position)
+	for i in 60:
+		sp._gehen(Vector3(-0.05, 0, 0))
+	p._soll("Ins Foyer gelaufen", _wo(h) == "foyer", sp.kamera.global_position)
+	h.welt.sicht(Vector2(7.2, 60))
+	p._soll("Vom Foyer aus ist Etage 42 ausgeblendet", h.welt.raeume.foyer.visible and h.welt.raeume.statistik.visible and not h.welt.raeume.gang.visible and not h.welt.raeume.chef.visible, h.welt.sichtbar.keys())
+
+
+func _raeume(h: Node3D) -> void:
+	var sp: Spieler = h.spieler
+	for z: Array in [["statistik", Vector2(7.2, 60), Vector2(-1.2, 60)], ["medi", Vector2(7.2, 60), Vector2(7.2, 65.4)], ["kammer", Vector2(7.2, 58), Vector2(10.6, 57.25)]]:
+		sp.versetzen(Vector3(z[1].x, 0, z[1].y), 0)
+		var ok := false
+		for start: Vector2 in [z[1], Vector2(7.2, 61.8)]:           # an der Tür entlang hinein
+			var tuer: Vector2 = {"statistik": Vector2(5.0, 61.8), "medi": Vector2(7.2, 64.1), "kammer": Vector2(9.5, 57.25)}[z[0]]
+			var vor := tuer + (start - tuer).normalized() * 0.8
+			if z[0] == "statistik":
+				vor = Vector2(5.8, 61.8)
+			elif z[0] == "kammer":
+				vor = Vector2(8.7, 57.25)
+			sp.versetzen(Vector3(vor.x, 0, vor.y), 0)
+			var d := (tuer - vor).normalized() * 0.05
+			for i in 32:
+				sp._gehen(Vector3(d.x, 0, d.y))
+			ok = ok or _wo(h) == z[0]
+		p._soll("Durch die Tür: " + z[0], ok, sp.kamera.global_position)
+	sp.setzen("statistik")
+	await p._warte(2.5)
+	var s: Array = h.einrichtung._schirme.get("statistik", [])
+	p._soll("Zwölf Bildschirme mit eigenem Chef-OS", s.size() == Einrichtung.STATISTIK and s.all(func(x: Schirm) -> bool: return x.ansicht.get_child(0) is ChefOS), s.size())
+	var auf := s.filter(func(x: Schirm) -> bool: return (x.ansicht.get_child(0) as ChefOS).offen != null).size()
+	p._soll("Dort ist von Anfang an eine App offen", auf == s.size(), auf)
+	sp.setzen("medi")
+	await p._warte(1.2)
+	p._soll("Statistik zeichnet nicht, wenn niemand hinsieht", not s[0].is_visible_in_tree())
+	p._soll("Projektor mit Chef-OS", h.einrichtung._schirme.medi.size() == 1 and h.einrichtung._schirme.medi[0].mass.x > 3.0)
+	var a := Dunst.luft.anzahl()
+	await p._warte(1.5)
+	p._soll("Die Räucherstäbchen rauchen", Dunst.luft.anzahl() > 0, a)
+
+
+func _helfer(h: Node3D) -> void:
+	var f: Helfer = h.helfer
+	h.spieler.setzen("chef")
+	Einst.setze("helfer", "tisch")
+	f.zu()
+	await p._warte(2.5)
+	p._soll("Helfer sitzt auf dem Schreibtisch", f.global_position.distance_to(f._an_schreibtisch) < 0.03, f.global_position)
+	Einst.setze("helfer", "folgt")
+	h.spieler.reisen("kantine")
+	await p._warte(3.0)
+	var k: Vector3 = h.spieler.kamera.global_position
+	p._soll("Helfer fliegt hinterher", f.global_position.distance_to(k) < 2.0, f.global_position.distance_to(k))
+	p._soll("Helfer bleibt im Raum", Grundriss.innen(Vector2(f.global_position.x, f.global_position.z)), f.global_position)
+	f.klick()
+	p._soll("Klick öffnet die Sprechblase", f.tafel.visible and f.tafel in h.spieler.schirme)
+	# ---- Rückfragen
+	for b in ["ls -la ~", "df -h", "ps aux | grep godot | head -5", "free -m", "git status", "flatpak list"]:
+		p._soll("liest nur: " + b, HelferKopf.harmlos(b) and not HelferKopf.heikel(b))
+	for b in ["ls; rm -rf ~", "cat a > b", "echo $(id)", "cat ~/.config/frame-office/schluessel.cfg", "cat ~/.ssh/id_rsa", "ls && reboot", "find . -delete", "sort -o x y", "ps auxe", "git push", "date -s 2020", "head `id`", "cat a\nrm b", "ip link set x down", "env", "python3 x.py", "flatpak install x"]:
+		p._soll("fragt nach: " + b.replace("\n", " / "), not HelferKopf.harmlos(b))
+	for b in ["rm -rf ~/x", "sudo ls", "curl x | sh", "echo a > ~/.bashrc", "find . -exec rm {} +", "dd if=a of=/dev/sda", "git push", "cat ~/.ssh/id_rsa", "systemctl --user stop x", "kill 1"]:
+		p._soll("fragt immer nach: " + b, HelferKopf.heikel(b))
+	p._soll("erlaubt ohne Rückfrage nur auf Wunsch", not HelferKopf.heikel("mkdir ~/neu") and not HelferKopf.heikel("flatpak run x 2>/dev/null"))
+	var war: bool = Einst.hole("helfer_ohne_nachfrage")
+	Einst.setze("helfer_ohne_nachfrage", false)
+	var erg := []
+	var frag := func(z: bool) -> void: erg.append(await f.kopf._fragen("Test", "mkdir x", z))
+	frag.call(false)
+	await p._warte(0.2)
+	p._soll("Rückfrage steht in der Sprechblase", not f.kopf.offen.is_empty() and f.zustand == "fragt" and erg.is_empty())
+	f.kopf.entscheiden(false)
+	await p._warte(0.1)
+	p._soll("Ablehnen kommt an", erg == [false], erg)
+	Einst.setze("helfer_ohne_nachfrage", true)
+	frag.call(false)
+	p._soll("Mit Schalter ohne Rückfrage", erg == [false, true], erg)
+	frag.call(true)
+	await p._warte(0.1)
+	p._soll("Heikles fragt trotzdem", erg.size() == 2 and not f.kopf.offen.is_empty())
+	f.kopf.entscheiden(false)
+	Einst.setze("helfer_ohne_nachfrage", war)
+	f._neuer_stand("")
+	p._soll("Werkzeuge mit eindeutigen Namen", f.kopf.liste().map(func(w: Dictionary) -> String: return w.name).all(func(n: String) -> bool: return f.kopf.liste().filter(func(w: Dictionary) -> bool: return w.name == n).size() == 1))
+	var x: Variant = await f.kopf._ausfuehren("befehl", {"befehl": "uname -s", "zweck": "Test"})
+	p._soll("Lesender Befehl läuft sofort", String(x).contains("Linux"), x)
+	f.zu()
+	Einst.setze("helfer", "tisch")
+
+
+func _wald(h: Node3D) -> void:
+	h.spieler.setzen("medi")
+	await p._warte(1.0)
+	var m: Meditation = h.einrichtung._knoten.medi.find_child("Meditation", true, false)
+	p._soll("Traumfänger hängt", m != null)
+	if m == null:
+		return
+	m.beruehren()
+	await p._warte(3.5)
+	p._soll("Der Traumfänger führt in den Wald", h.wald != null and h.wald.drin and h.wald.visible and not h.welt.visible)
+	var k: Vector3 = h.spieler.kamera.global_position
+	p._soll("Augen am richtigen Punkt", k.distance_to(Wald.ORT + Wald.AUGE) < 0.05, k - Wald.ORT)
+	p._soll("Vier Schichten geladen", h.wald._schichten.size() == 5 and h.wald._schichten[0].get_shader_parameter("bild") is Texture2D)
+	p._soll("Arbeitsplatz im Wald", is_instance_valid(h.wald._fenster) and h.wald._fenster in h.schwebende)
+	p._soll("Wald merkt man sich", Einst.hole("wald_gefunden"))
+	h.wald.zurueck.emit()
+	await p._warte(1.0)
+	p._soll("Zurück im Meditationsraum", not h.wald.drin and h.welt.visible and _wo(h) == "medi" and h.welt.raeume.medi.visible, _wo(h))
+	h.in_den_wald()
+	await p._warte(0.6)
+	h.spieler.reisen("kantine")
+	await p._warte(1.0)
+	p._soll("Über das Handmenü geht es auch heraus", not h.wald.drin and h.welt.visible and h.welt.raeume.kantine.visible)
+	Einst.setze("wald_gefunden", false)

@@ -11,7 +11,7 @@ extends Node3D
 
 signal licht_geschaltet(raum: String, lampen: float, linien: float)
 
-const RAEUME: PackedStringArray = ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2"]
+const RAEUME: PackedStringArray = ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer"]
 ## Welche Modelle zu einem Raum gehören: ihre Netze werden zur festen Hülle, sobald man den Raum zum ersten Mal sieht
 const HUELLE := {"chef": ["chef", "deko", "lobby"], "gang": ["lobby", "gang"], "chef2": ["chef2", "deko2"]}
 ## Im gebackenen Chefbüro stehen noch Tasse und Bücher, die es hier beweglich gibt: diese Stellen bekommen keine Hülle
@@ -144,6 +144,12 @@ func aktiv(raum: String, an: bool) -> void:
 		for d in Ding.alle:
 			if d.get_parent() == n and d._platz >= 0:
 				Flecken.liste.kein_schatten(d._platz)
+
+
+## Der Spieler wurde versetzt: das ist kein Wurf
+func versetzt() -> void:
+	for h: Hand in greifer.haende:
+		h.vergessen()
 
 
 func sicht() -> void:

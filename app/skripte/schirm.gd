@@ -29,6 +29,9 @@ var _seit := 0.0
 var _aktiv_bis := 0
 
 
+var eigener_faktor := 0.0      ## feste Schärfe, wenn größer 0 (Statistikraum)
+
+
 func _init(pixel := Vector2i(1920, 1080), mass_ := Vector2(1.7, 0.956), geteilt: SubViewport = null) -> void:
 	mass = mass_
 	material = ShaderMaterial.new()
@@ -66,7 +69,7 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	if not _eigen:
+	if not _eigen or not (is_visible_in_tree() or geschwister.any(func(g: Schirm) -> bool: return g.is_visible_in_tree())):
 		return
 	_seit += dt
 	var soll := 60.0
@@ -91,7 +94,7 @@ func zeichnen() -> void:
 ## Schärfe der Oberfläche ändern: gleiche Aufteilung, mehr Bildpunkte
 func schaerfen() -> void:
 	if _eigen and masse.x > 0:
-		ansicht.size = Vector2i((Vector2(masse) * faktor).round())
+		ansicht.size = Vector2i((Vector2(masse) * (eigener_faktor if eigener_faktor > 0.0 else faktor)).round())
 		zeichnen()
 
 

@@ -7,6 +7,8 @@ import subprocess
 import sys
 
 import numpy as np
+
+math_sin = lambda x: float(np.sin(np.pi * x))
 from scipy.signal import butter, sosfilt
 
 SR = 32000
@@ -631,6 +633,140 @@ def radio():
     return y + hoch(rausch(s), 3000)[:len(y)] * .002
 
 
+# ------------------------------------------------------------- Etage 43 und Wald
+@ton
+def gong():
+    s = 7.0
+    t = zeit(s)
+    y = sum(a * np.sin(2 * np.pi * f * t + 1.2 * np.sin(2 * np.pi * v * t) + rng.uniform(0, 6)) * ab(t, d) * (1 - np.exp(-t / e))
+            for f, a, d, v, e in [(86, 1, 2.6, .7, .01), (131, .7, 2.2, 1.1, .03), (172, .6, 2.0, .9, .05), (229, .5, 1.7, 1.6, .09), (311, .4, 1.3, 2.1, .14), (407, .3, 1.0, 2.7, .20), (563, .22, .8, 3.1, .25)])
+    return y + tief(rausch(s), 900) * ab(t, .05) * .5
+
+
+@ton
+def klangschale():
+    s = 9.0
+    t = zeit(s)
+    y = sum(a * np.sin(2 * np.pi * f * t) * (1 + .35 * np.sin(2 * np.pi * v * t + p)) * ab(t, d) for f, a, d, v, p in [(261, 1, 3.4, .9, 0), (262.1, .5, 3.4, .6, 1), (716, .45, 2.2, 1.7, 2), (1339, .22, 1.3, 2.6, 0), (2088, .10, .8, 3.3, 1)])
+    return y * an(t, .004)
+
+
+@ton
+def windspiel():
+    s = 5.0
+    toene_ = [784, 880, 1047, 1175, 1397, 1568, 1760, 2093]
+    return mische(s, [(w, modal(2.4, [(f, 1, .9), (f * 2.76, .35, .35), (f * 5.4, .12, .12)], .05), k) for w, f, k in [(i * .11 + rng.uniform(0, .09), toene_[i % 8] * (1 if i < 8 else .5), rng.uniform(.3, .9)) for i in range(15)]])
+
+
+@ton
+def plasma():
+    s = 4.0
+    t = zeit(s)
+    y = band(rausch(s), 260, 1500) * .5 + tief(rausch(s), 220) * .6
+    y += .30 * np.sin(2 * np.pi * 118 * t + 2 * np.sin(2 * np.pi * 3 * t)) + .16 * np.sin(2 * np.pi * 236 * t + np.sin(2 * np.pi * 5 * t))
+    return schleife(y, .5)
+
+
+@ton
+def fahrstuhl():
+    s = 3.4
+    t = zeit(s)
+    h = np.clip(np.minimum(t / .7, (s - t) / .7), 0, 1)
+    f = 52 + 16 * h
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = (np.sin(ph) + .4 * np.sin(2.01 * ph) + .2 * np.sin(5.02 * ph)) * h * .7 + band(rausch(s), 90, 700) * h * .35
+    pling = modal(.9, [(1319, 1, .28), (1976, .4, .18)])
+    return mische(s, [(0, y, 1), (s - .9, pling, .55)])
+
+
+@ton
+def fahrstuhl_tuer():
+    s = .95
+    t = zeit(s)
+    h = np.sin(np.pi * np.clip(t / .85, 0, 1)) ** .6
+    return band(rausch(s), 200, 1600) * h * .4 + np.sin(2 * np.pi * (170 + 40 * h) * t) * h * .12 + mische(s, [(.84, modal(.1, [(210, 1, .02), (90, 1, .03)], .4), .8)])
+
+
+@ton
+def bach():
+    s = 9.0
+    y = band(rausch(s), 300, 3200) * .30 + band(rausch(s), 90, 420) * .35
+    y *= 1 + .25 * np.interp(np.arange(len(y)), np.linspace(0, len(y), 60), rng.uniform(-1, 1, 60))
+    blub = []
+    for _ in range(520):                                     # platzende Blasen: kurze steigende Töne
+        d = rng.uniform(.012, .05)
+        t = zeit(d)
+        f = rng.uniform(380, 1700)
+        blub.append((rng.uniform(0, s - .06), np.sin(2 * np.pi * (f * t + f * 5 * t * t)) * ab(t, d * .35) * an(t, .002), rng.uniform(.05, .28)))
+    return schleife(y + mische(s, blub), .8)
+
+
+def _pfiff(d, f0, f1, triller=0.0, tempo=28, obert=.12):
+    t = zeit(d)
+    f = np.interp(t, np.linspace(0, d, 5), [f0, (f0 + f1) / 2 * 1.06, f1, f1 * .98, f1 * .92]) * (1 + triller * np.sin(2 * np.pi * tempo * t))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(ph) + obert * np.sin(2 * ph)) * np.sin(np.pi * t / d) ** .7
+
+
+@ton
+def vogel_meise():
+    s = 1.9
+    return mische(s, [(i * .30, _pfiff(.12, 4700, 4500), .8) for i in range(6)] + [(i * .30 + .14, _pfiff(.13, 3500, 3350), .7) for i in range(6)])
+
+
+@ton
+def vogel_amsel():
+    s = 3.2
+    teile, w = [], 0
+    while w < 2.7:
+        d = rng.uniform(.10, .34)
+        a = rng.uniform(1700, 3100)
+        teile.append((w, _pfiff(d, a, a * rng.uniform(.75, 1.35), rng.choice([0, 0, .05]), 34, .18), rng.uniform(.4, .9)))
+        w += d + rng.uniform(.02, .10)
+    return mische(s, teile)
+
+
+@ton
+def vogel_kuckuck():
+    s = 1.6
+    return mische(s, [(0, _pfiff(.22, 690, 665, 0, 1, .05), 1), (.38, _pfiff(.30, 555, 535, 0, 1, .05), .95)])
+
+
+@ton
+def specht():
+    n = 17
+    return mische(1.3, [(sum(.045 + .0012 * j for j in range(i)), modal(.05, [(820, 1, .007), (1450, .5, .004), (310, .6, .012)], .5), .5 + .5 * math_sin(i / n)) for i in range(n)])
+
+
+@ton
+def eule():
+    s = 2.8
+    return mische(s, [(0, _pfiff(.35, 390, 372, .01, 9, .10), .8), (.95, _pfiff(.16, 372, 380, 0, 1, .1), .5), (1.2, _pfiff(.9, 395, 360, .02, 7, .12), 1)])
+
+
+@ton
+def wind_wald():
+    s = 10.0
+    y = band(rausch(s), 160, 1100) + .5 * band(rausch(s), 1400, 4200)
+    k = np.interp(np.arange(len(y)), np.linspace(0, len(y), 14), rng.uniform(.25, 1, 14))
+    return schleife(tief(y, 3800) * k, 1.0)
+
+
+@ton
+def zikaden():
+    s = 6.0
+    t = zeit(s)
+    y = band(rausch(s), 3900, 5600) * (np.sin(2 * np.pi * 26 * t) > .1) * (.6 + .4 * np.sin(2 * np.pi * .5 * t))
+    return schleife(y, .5)
+
+
+@ton
+def frosch():
+    s = .75
+    t = zeit(s)
+    return mische(s, [(w, band(np.sign(np.sin(2 * np.pi * 74 * zeit(.24))) * np.sin(np.pi * zeit(.24) / .24), 420, 1700), k) for w, k in ((0, 1), (.34, .8))])
+
+
 if __name__ == "__main__":
     os.makedirs(AUS, exist_ok=True)
     nur = sys.argv[1:]
@@ -642,7 +778,7 @@ if __name__ == "__main__":
         y = np.asarray(f(), np.float64)
         y = y - y.mean()
         y = y / max(np.abs(y).max(), 1e-9) * .85
-        if name not in ("giessen", "hahn", "foen", "kaffee", "fl_rollen", "fl_schiene", "robo_fahrt", "raumton", "stadt", "aquarium", "server", "flamme", "radio", "glut"):
+        if name not in ("giessen", "hahn", "foen", "kaffee", "fl_rollen", "fl_schiene", "robo_fahrt", "raumton", "stadt", "aquarium", "server", "flamme", "radio", "glut", "bach", "wind_wald", "zikaden", "plasma"):
             n = min(len(y), int(.012 * SR))
             y[-n:] *= np.linspace(1, 0, n)
         ziel = os.path.join(AUS, name + ".ogg")

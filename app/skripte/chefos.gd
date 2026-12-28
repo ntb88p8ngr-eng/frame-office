@@ -182,7 +182,7 @@ static func monitorname(k: String) -> String:
 	var nr := k.lstrip("abcdefghijklmnopqrstuvwxyz_-")
 	if k == "chef2":
 		return "Zweites Chefbüro"
-	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
+	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
 
 
 func _start_app_oeffnen() -> void:

@@ -21,6 +21,7 @@ const STANDARD := {
 	"stimme_agents": true, "sprechen_sofort": true, "tafeln": {},
 	"widgets": [["uhr", "mittel"], ["wetter", "mittel"], ["musik", "mittel"], ["finanzen", "klein"], ["system", "klein"], ["agents", "mittel"], ["schnell", "mittel"]],
 	"finanzen": [{"art": "etf", "id": "EUNL.DE", "name": "iShares Core MSCI World"}, {"art": "krypto", "id": "bitcoin", "kurz": "BTC", "name": "Bitcoin"}, {"art": "krypto", "id": "ethereum", "kurz": "ETH", "name": "Ethereum"}, {"art": "aktie", "id": "AAPL", "name": "Apple"}, {"art": "aktie", "id": "SAP.DE", "name": "SAP"}],
+	"helfer": "tisch", "helfer_ohne_nachfrage": false, "helfer_modell": "", "helfer_stimme": true, "wald_gefunden": false,
 	"start_apps": {}, "insight": {}, "github_repos": {},
 	"weltuhr": ["America/New_York", "Asia/Tokyo", "Europe/London", "America/Los_Angeles", "Asia/Dubai", "Australia/Sydney"],
 }

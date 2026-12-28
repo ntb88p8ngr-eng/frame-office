@@ -6,6 +6,7 @@ extends Node3D
 signal schirme_geaendert
 
 const BREIT := Vector2i(1920, 1080)
+const STATISTIK := 12               ## Bildschirme im Statistikraum
 const KLEIN := Vector2i(1280, 720)
 
 var belegschaft: Belegschaft
@@ -44,7 +45,7 @@ func schirme() -> Array[Schirm]:
 
 
 func _sicht() -> void:
-	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2"]:
+	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer"]:
 		var an := _welt.zeigt(r)
 		if an and not _gebaut.has(r):
 			_gebaut[r] = true
@@ -101,8 +102,38 @@ func _bauen(r: String) -> void:
 			_fuellen(w, Dashboard.new("chef"))
 			_knoten[r].add_child(w)
 			_schirme[r].append(w)
+		"statistik":
+			for i in STATISTIK:
+				_chefos(r, "stat%d" % i, "statistik%d" % (i + 1), 1.0 if i < 9 else 1.2)
+			var m := StatistikModell.new()
+			m.transform = _welt.lage("stat_modell")
+			_knoten[r].add_child(m)
+		"medi":
+			_chefos(r, "tv_medi", "medi", 1.0)
+			var me := Meditation.new(_haupt)
+			_knoten[r].add_child(me)
+			me.traum.connect(_haupt.in_den_wald)
+		"kammer":
+			_chefos(r, "tv_kammer", "kammer", 0.0)
 		_:
 			_setze(r, "tv_" + r, BREIT, Dashboard.new(r))
+
+
+## Ein Bildschirm mit eigenem Chef-OS
+func _chefos(r: String, ort: String, kennung: String, schaerfe: float) -> Schirm:
+	var b: float = _welt.lagen[ort][4]
+	var s := Schirm.new(BREIT, Vector2(b, b * 9.0 / 16.0))
+	s.eigener_faktor = schaerfe
+	s.transform = _welt.lage(ort)
+	var o := ChefOS.new()
+	o.nebenan = true
+	o.schlicht = r == "statistik"
+	o.kennung = kennung
+	s.ansicht.add_child(o)
+	_knoten[r].add_child(s)
+	_haupt.koppeln(s, o)
+	_schirme[r].append(s)
+	return s
 
 
 func _setze(r: String, ort: String, pixel: Vector2i, inhalt: Control) -> Schirm:

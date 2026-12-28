@@ -127,6 +127,10 @@ static func _kurz(t: String) -> String:
 
 
 func _befehl(b: String) -> String:
+	return await _befehl_fuer(b)
+
+
+static func _befehl_fuer(b: String) -> String:
 	var e := await Shell.warte(["timeout", "120", "bash", "-c", "cd \"$HOME\"; exec </dev/null; " + b], true)
 	var t: String = e.text.strip_edges()
 	return _kurz("%s%s" % [t if t else "(keine Ausgabe)", "\n[Zeitlimit von 120 s erreicht]" if e.code == 124 else "\n[Fehlercode %d]" % e.code if e.code != 0 else ""])

@@ -28,6 +28,7 @@ var _schleier: MeshInstance3D    ## kurzes Abdunkeln beim Versetzen
 var _tunnel: MeshInstance3D      ## engeres Sichtfeld beim Laufen
 var _tunnel_soll := 0.0
 var _unterwegs := false
+var boden := 0.0                    ## Versatz der Höhe an besonderen Orten (Wald)
 var _war_schon_da := false
 var _fuehrt := {}               ## Schirm -> Controller, der dort den Zeiger führt
 var menue_tafel: HandMenue
@@ -199,6 +200,18 @@ func reisen(platz: String) -> void:
 	springen(o[1], o[2], o[3])
 
 
+## Kurz abdunkeln, dann etwas tun
+func mit_blende(tun: Callable) -> void:
+	if not vr:
+		tun.call()
+		return
+	var tw := create_tween()
+	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, 0.35)
+	tw.tween_callback(tun)
+	tw.tween_interval(0.25)
+	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, 0.6)
+
+
 func springen(ort: Vector3, blick: float, sitzend := false) -> void:
 	if not vr:
 		versetzen(ort, blick, sitzend)
@@ -207,6 +220,13 @@ func springen(ort: Vector3, blick: float, sitzend := false) -> void:
 	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, 0.07)
 	tw.tween_callback(versetzen.bind(ort, blick, sitzend))
 	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, 0.12)
+
+
+## Ohne Drehung an eine Stelle im selben Abstand, z. B. im Aufzug
+func verschieben(um: Vector3) -> void:
+	_wurzel.position += um
+	if not vr:
+		_flach_kamera()
 
 
 func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
@@ -227,7 +247,7 @@ func versetzen(ort: Vector3, blick: float, sitzend := false) -> void:
 ## Wer im Sitzen spielt, geht trotzdem auf Augenhöhe durchs Büro
 func _anheben() -> float:
 	var h := kamera.transform.origin.y
-	return float(Einst.hole("kopfhoehe")) + _stehhoehe(h)
+	return float(Einst.hole("kopfhoehe")) + _stehhoehe(h) + boden
 
 
 ## Augenhöhe über dem Boden, so wie sie gerade ist

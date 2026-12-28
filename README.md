@@ -43,6 +43,20 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Augenhöhe, Sticks 
 Chefbüro mit Studio-Tisch und Flipper, Lobby mit Aufzügen, zwei Teamräume, Büroleitung, Archiv mit Leinwand, Besprechung, Fitness, Cafeteria, Toiletten und ein zweites Chefbüro für später.
 Fast alles darin lässt sich nehmen, werfen und zerbrechen. Aufräumen geht im Handmenü oder macht der Putzroboter. Jeder Raum hat eigene Lichtschalter.
 
+### Etage 43
+
+Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
+
+- **Statistik:** zwölf Bildschirme, jeder mit eigenem Chef-OS. Sie zeigen von Anfang an Insight-Ansichten (Ausgaben, Projekte, Leute je Monat …), GitHub und Überwachung. Welche App ein Monitor beim Start öffnet, stellst du dort unter Einstellungen → Bildschirme ein. Ohne echte Zahlen laufen gekennzeichnete Beispiele.
+- **Meditation:** Projektor mit Touch, Räucherstäbchen, Gong, Klangschale, Brunnen. Der Traumfänger am Fenster lässt sich anklicken.
+- **Gaming-Kammer:** Sitzsack, Mini-PC und Wandmonitor.
+
+### ChefAI
+
+Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Sprechen braucht er einen OpenAI-Key, zum Denken einen Anthropic-Key (oder einen anderen eingetragenen Anbieter).
+
+Einfache lesende Befehle laufen sofort. Alles andere fragt vorher nach. Der Schalter „Ohne Rückfrage handeln“ hebt das auf, außer bei Löschen, Systemeingriffen, Downloads, geschützten Dateien und Entlassungen.
+
 ## Chef-PC
 
 Apps: Steam Link, Claude, Überwachung, Fenster, Desktop, YouTube TV, Programme, Taskmanager, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Spotify, Finanzen, FruitBasket, Einstellungen.

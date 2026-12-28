@@ -148,6 +148,7 @@ func _schnell() -> void:
 			visible = false
 			haupt.foto()],
 		["Bild aufhängen", func() -> void: _zeigen("bilder")],
+		["ChefAI rufen", _dann(func() -> void: haupt.helfer.rufen())],
 		["Fernbedienung", func() -> void: SchwebeTastatur.jetzt.fern()],
 		["Taskmanager", _dann(func() -> void: haupt.os_fenster("aufgaben"))],
 	])
@@ -186,6 +187,8 @@ func _orte() -> void:
 	var l := []
 	for o: String in Grundriss.orte:
 		l.append([Grundriss.orte[o][0], _dann(func() -> void: reisen.emit(o))])
+	if Einst.hole("wald_gefunden"):
+		l.append(["Geheimer Wald", _dann(func() -> void: haupt.in_den_wald())])
 	_kacheln(l)
 	_inhalt.add_child(UI.trenner())
 	var z := UI.zeile(14)

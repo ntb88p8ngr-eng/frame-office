@@ -19,6 +19,7 @@ const BEREICHE := [
 	["ton", "Töne", "Geräusche, Flipper, Schritte", "#ff5a6e"],
 	["leistung", "Bild und Leistung", "Qualität, Bildrate", "#ff9f2e"],
 	["programme", "Programme und Stream", "Linux-Programme, Weitergabe", "#20b3a8"],
+	["helfer", "ChefAI", "Fliegender Helfer, Rückfragen", "#4aa8e0"],
 	["zugaenge", "KI-Zugänge", "API-Keys für Claude und die Agents", "#d9774f"],
 ]
 
@@ -303,6 +304,22 @@ func _programme() -> void:
 	_gruppe("Linux-Programme", [["Eigene Umgebung je Programm", _an_aus("programme_eigen")]])
 	_inhalt.add_child(UI.text("Hängt ein Programm unsichtbar im Hintergrund, beendest du es im Taskmanager.", 24, 430, UI.LEISE))
 	_gruppe("", [["", UI.knopf("Programme verwalten", func() -> void: os.oeffnen("programme")), UI.knopf("Taskmanager", func() -> void: os.oeffnen("aufgaben"))]])
+
+
+func _helfer() -> void:
+	_gruppe("Wo er ist", [["", _wahl(["Schreibtisch", "Folgt mir", "Aus"], "helfer", ["tisch", "folgt", "aus"], 210)], ["Liest Antworten vor", _an_aus("helfer_stimme")]])
+	var m := [["Schnellstes", ""]]
+	for x: Dictionary in Ki.modelle.get(HelferKopf.anbieter(), []):
+		m.append([x.name, x.id])
+	if m.size() > 1:
+		var r := _raster(3)
+		for a: Array in m.slice(0, 9):
+			r.add_child(_kachel(a[0], Einst.hole("helfer_modell") == a[1], func() -> void:
+				Einst.setze("helfer_modell", a[1])
+				zeigen("helfer")))
+		_gruppe("Modell", [["", r]])
+	_gruppe("Linux und Büro", [["Ohne Rückfrage handeln", _an_aus("helfer_ohne_nachfrage")]])
+	_inhalt.add_child(TeamUI.absatz("Einfache lesende Befehle laufen immer sofort. Mit diesem Schalter startet er auch andere Befehle, schreibt Dateien und vergibt bezahlte Aufträge, ohne zu fragen. Löschen, Systemeingriffe, Downloads, Umleitungen in Dateien, geschützte Dateien und Entlassungen fragen immer nach.", 25, 440, UI.LEISE))
 
 
 func _zugaenge() -> void:

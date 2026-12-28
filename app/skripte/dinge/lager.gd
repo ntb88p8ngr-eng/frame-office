@@ -16,6 +16,10 @@ static var raeume := {
 	"kantine": {"flaeche": Rect2(5, -18.5, 11.4, 8.5), "a": Vector3(0.34, 0.29, 0.23), "b": Vector3(0.14, 0.14, 0.14), "c": Vector3(0.045, 0.045, 0.070), "stadt": Vector3(0, 0.25, -0.95)},
 	"chef2": {"flaeche": Rect2(-0.8, 31, 8, 10), "a": Vector3(0.34, 0.29, 0.23), "b": Vector3(0.17, 0.17, 0.17), "c": Vector3(0.045, 0.045, 0.070), "stadt": Vector3(-0.55, 0.25, 0.80)},
 	"wc": {"flaeche": Rect2(9.6, -9.8, 6.8, 3.6), "a": Vector3(0.46, 0.42, 0.36), "b": Vector3(0.10, 0.10, 0.10), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 1, 0)},
+	"foyer": {"flaeche": Rect2(5, 56, 5.9, 8), "a": Vector3(0.30, 0.26, 0.21), "b": Vector3(0.24, 0.24, 0.24), "c": Vector3(0.02, 0.02, 0.03), "stadt": Vector3(0, 0.3, -0.9)},
+	"statistik": {"flaeche": Rect2(-8, 55, 13, 8.95), "a": Vector3(0.24, 0.21, 0.17), "b": Vector3(0.20, 0.20, 0.20), "c": Vector3(0.03, 0.03, 0.05), "stadt": Vector3(0, 0.25, -0.95)},
+	"medi": {"flaeche": Rect2(2, 64.2, 10, 10), "a": Vector3(0.30, 0.22, 0.14), "b": Vector3(0.10, 0.10, 0.10), "c": Vector3(0.04, 0.04, 0.065), "stadt": Vector3(-0.6, 0.25, 0.75)},
+	"kammer": {"flaeche": Rect2(9.6, 56.05, 2.9, 2.4), "a": Vector3(0.16, 0.14, 0.11), "b": Vector3(0.40, 0.40, 0.40), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 1, 0)},
 }
 static var _netze := {}
 static var _scherben := {}

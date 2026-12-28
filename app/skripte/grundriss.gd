@@ -8,9 +8,12 @@ const ZIMMER := {
 	"team_west": Rect2(-2, 6.2, 7, 9.6), "team_ost": Rect2(9.4, 6.2, 7, 9.6), "leiter": Rect2(-2, 16.2, 7, 7.1), "gym": Rect2(9.4, 16.2, 7, 7.1),
 	"archiv": Rect2(-2, 23.7, 7, 6.8), "treff": Rect2(9.4, 23.7, 7, 6.8), "kantine": Rect2(5, -18.5, 11.4, 8.5), "wc": Rect2(9.6, -9.8, 6.8, 3.6),
 	"chef2": Rect2(-0.8, 31, 8, 10), "aufzug0": Rect2(9.4, 0.14, 1.5, 1.16), "aufzug1": Rect2(9.4, -1.30, 1.5, 1.16),
+	# Etage 43, 60 m weiter südlich; dorthin fährt der Aufzug
+	"foyer": Rect2(5, 56, 4.4, 8), "statistik": Rect2(-8, 55, 13, 8.95), "medi": Rect2(2, 64.2, 10, 10), "kammer": Rect2(9.6, 56.05, 2.9, 2.4),
+	"aufzug2": Rect2(9.4, 60.14, 1.5, 1.16), "aufzug3": Rect2(9.4, 58.70, 1.5, 1.16),
 }
 const NAMEN := {"chef": "Chefbüro", "lobby": "Lobby", "gang_sued": "Flur", "gang_nord": "Galerie", "team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung",
-	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro"}
+	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro", "foyer": "Etage 43", "statistik": "Statistik", "medi": "Meditation", "kammer": "Gaming-Kammer"}
 ## Wo man durchsehen kann (auch durch Glas): Zimmer A, Zimmer B, von, bis
 const SICHT := [
 	["chef", "lobby", Vector2(5, -4), Vector2(5, 4)], ["lobby", "gang_sued", Vector2(5, 6), Vector2(9.4, 6)], ["lobby", "gang_nord", Vector2(5, -6), Vector2(9.4, -6)],
@@ -19,11 +22,14 @@ const SICHT := [
 	["gang_sued", "archiv", Vector2(5, 25.3), Vector2(5, 26.4)], ["gang_sued", "treff", Vector2(9.4, 23.7), Vector2(9.4, 30.5)],
 	["gang_sued", "chef2", Vector2(5, 31), Vector2(7.2, 31)], ["gang_nord", "kantine", Vector2(5, -10), Vector2(9.4, -10)],
 	["gang_nord", "wc", Vector2(9.5, -8.5), Vector2(9.5, -7.4)], ["lobby", "aufzug0", Vector2(9.3, 0.14), Vector2(9.3, 1.30)], ["lobby", "aufzug1", Vector2(9.3, -1.30), Vector2(9.3, -0.14)],
+	["foyer", "statistik", Vector2(5, 56), Vector2(5, 63.95)], ["foyer", "medi", Vector2(6.6, 64.1), Vector2(7.8, 64.1)], ["foyer", "kammer", Vector2(9.5, 56.85), Vector2(9.5, 57.65)],
+	["foyer", "aufzug2", Vector2(9.3, 60.14), Vector2(9.3, 61.30)], ["foyer", "aufzug3", Vector2(9.3, 58.70), Vector2(9.3, 59.86)],
 ]
 ## Wo man durchgehen kann
 const TUEREN: Array[Rect2] = [
 	Rect2(4.6, 2.45, 0.9, 1.1), Rect2(5, 5.6, 4.4, 0.8), Rect2(5, -6.4, 4.4, 0.8), Rect2(4.6, 10.45, 0.9, 1.1), Rect2(8.9, 10.45, 0.9, 1.1), Rect2(4.6, 17.1, 0.9, 1.1), Rect2(8.9, 17.1, 0.9, 1.1),
 	Rect2(4.6, 25.3, 0.9, 1.1), Rect2(8.9, 25.3, 0.9, 1.1), Rect2(5.65, 30.6, 1.1, 0.9), Rect2(5, -10.4, 4.4, 0.8), Rect2(9.0, -8.5, 1.1, 1.1), Rect2(8.9, 0.14, 0.9, 1.16), Rect2(8.9, -1.30, 0.9, 1.16),
+	Rect2(4.6, 61.2, 0.9, 1.2), Rect2(6.6, 63.6, 1.2, 1.0), Rect2(9.0, 56.85, 1.0, 0.8), Rect2(8.9, 60.14, 0.9, 1.16), Rect2(8.9, 58.70, 0.9, 1.16),
 ]
 ## Ziele im Reisemenü: Name, Standort, Blickrichtung (Gier), im Sitzen
 static var orte := {
@@ -34,6 +40,7 @@ static var orte := {
 	"kantine": ["Cafeteria", Vector3(8.0, 0, -10.6), -0.55, false], "gym": ["Fitness", Vector3(10.4, 0, 17.7), -2.2, false],
 	"wc": ["Toiletten", Vector3(10.4, 0, -7.9), -PI / 2, false], "lobby": ["Aufzüge", Vector3(7.6, 0, 0.0), -PI / 2, false],
 	"chef2": ["Zweites Chefbüro", Vector3(6.1, 0, 32.4), 2.6, false],
+	"statistik": ["Statistik", Vector3(-1.2, 0, 60.0), PI / 2, false], "medi": ["Meditation", Vector3(7.2, 0, 65.4), PI, false], "kammer": ["Gaming-Kammer", Vector3(10.62, 0, 57.25), -PI / 2, true],
 }
 const RAND := 0.18
 const DECKE := 3.3
@@ -124,7 +131,7 @@ static func bahn(von: Vector3, richtung: Vector3) -> Dictionary:
 static func _netz_bauen() -> void:
 	laden()
 	_netz = AStarGrid2D.new()
-	_netz.region = Rect2i(0, 0, int(_abstand.get_width() / 4.0), int(_abstand.get_height() / 4.0))
+	_netz.region = Rect2i(0, 0, int(_abstand.get_width() / 4.0), int(minf(_abstand.get_height(), (42.0 - _ursprung.y) * _je_meter) / 4.0))     # Figuren bleiben auf Etage 42
 	_netz.cell_size = Vector2.ONE * 4.0 / _je_meter
 	_netz.offset = _ursprung + _netz.cell_size / 2
 	_netz.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
