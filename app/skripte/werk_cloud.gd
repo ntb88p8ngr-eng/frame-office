@@ -108,7 +108,9 @@ func _anlegen() -> bool:
 		var quellen := []
 		if Projekt.repo_name(String(Team.projekt_von(m).get("repo", ""))):
 			var r := {"type": "github_repository", "url": "https://github.com/" + String(Team.projekt_von(m).repo), "mount_path": "/workspace/repo"}
-			if Ki.github_token():
+			# Ohne Freigabe geht kein Token mit: öffentliche Repos kann Claude dann lesen, aber nirgends schreiben
+			if Projekt.mit_github(Team.projekt_von(m)):
+				await Github.frisch()
 				r["authorization_token"] = Ki.github_token()
 			quellen.append(r)
 		else:
@@ -536,7 +538,7 @@ func _sitzungsfehler(f: Dictionary) -> void:
 	var text := String(f.get("message", "Unbekannter Fehler"))
 	var art := String(f.get("type", ""))
 	if "repository" in art:
-		text = "Das GitHub-Repo ließ sich nicht laden. Prüfe Adresse und Token in der Überwachung unter Projekte. (%s)" % text.left(120)
+		text = "Das GitHub-Repo ließ sich nicht laden. Prüfe die Adresse und gib es in der App GitHub frei. (%s)" % text.left(120)
 	elif "billing" in art:
 		text = "Das Guthaben bei Claude ist leer."
 	m.notiere("fehler", text)

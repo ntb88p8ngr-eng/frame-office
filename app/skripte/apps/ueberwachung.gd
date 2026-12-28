@@ -393,7 +393,7 @@ func _projekte() -> void:
 			Ki.setze_github_token(t.text)
 			t.text = ""
 			t.placeholder_text = "GitHub-Token hinterlegt"
-		m.text = "Gesichert." if Team.projekt_repo(r.text) else "Das ist keine Repo-Adresse. Schreib sie so: name/repo"
+		m.text = ("Gesichert." if r.text.strip_edges().is_empty() or Github.erlaubt(Team.projekt.repo) else "Gesichert. Schreiben dürfen deine Leute erst, wenn du das Repo in der App GitHub freigibst.") if Team.projekt_repo(r.text) else "Das ist keine Repo-Adresse. Schreib sie so: name/repo"
 	r.text_submitted.connect(sichern)
 	t.text_submitted.connect(sichern)
 	h.add_child(UI.knopf("Einfügen", func() -> void: t.text = DisplayServer.clipboard_get(), false, 25))

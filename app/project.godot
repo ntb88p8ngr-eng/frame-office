@@ -29,6 +29,8 @@ Team="*res://skripte/team.gd"
 Medien="*res://skripte/medien.gd"
 Boerse="*res://skripte/boerse.gd"
 Obstladen="*res://skripte/obstladen.gd"
+Chronik="*res://skripte/chronik.gd"
+Github="*res://skripte/github.gd"
 
 [display]
 

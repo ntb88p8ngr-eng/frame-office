@@ -72,6 +72,13 @@ icon("spotify", "#2b3a33", "#0d1411",
 icon("finanzen", "#1d8f72", "#0b3446",
      f'<rect x="54" y="150" width="28" height="48" rx="8" fill="{W}" opacity=".55"/><rect x="96" y="126" width="28" height="72" rx="8" fill="{W}" opacity=".55"/><rect x="138" y="138" width="28" height="60" rx="8" fill="{W}" opacity=".55"/><rect x="180" y="102" width="28" height="96" rx="8" fill="{W}" opacity=".55"/>'
      + strich("M56 116 L104 84 L146 102 L200 54", 14, "#ffd257") + strich("M166 52 H202 V88", 14, "#ffd257"))
+icon("insight", "#6a5cd6", "#251a57",
+     f'<circle cx="104" cy="112" r="56" fill="none" stroke="{W}" stroke-width="22" opacity=".35"/>' + strich("M104 56 A56 56 0 0 1 152.5 140", 22, "#ffb84d")
+     + "".join(f'<rect x="{x}" y="{y}" width="24" height="{202 - y}" rx="7" fill="{f}"/>' for x, y, f in ((116, 156, W), (150, 122, W), (184, 86, "#6fe0a0"))))
+# Verzweigung mit Commits, kein Markenzeichen
+icon("github", "#3a4252", "#12151c",
+     strich("M88 72 V184", 14) + strich("M88 144 Q88 116 124 116 Q168 116 168 92 V84", 14)
+     + f'<circle cx="88" cy="64" r="21" fill="{W}"/><circle cx="88" cy="192" r="21" fill="{W}"/><circle cx="168" cy="70" r="21" fill="#5fd38a"/>')
 # Obstkorb: Apfel, Birne und Trauben hinter einem geflochtenen Korb
 icon("fruitbasket", "#ffb25a", "#e0523a",
      strich("M62 132 Q62 44 128 44 Q194 44 194 132", 11, "#8a4a22")
@@ -104,6 +111,6 @@ open(os.path.join(HIER, "z_play.svg"), "w").write(
 KREIS = "M128 52 A76 76 0 1 1 127 52"
 for n, d in {"uhr": KREIS + " M128 84 V128 L160 148", "wetter": "M84 188 Q52 188 52 158 Q52 130 82 128 Q90 92 128 92 Q164 92 172 128 Q204 130 204 160 Q204 188 174 188 Z", "musik": "M104 176 V76 L180 60 V160 M104 176 A22 18 0 1 1 103 170 M180 160 A22 18 0 1 1 179 154",
              "finanzen": "M52 184 L104 124 L144 152 L204 76 M164 72 H206 V114", "kalender": "M56 72 H200 V200 H56 Z M56 112 H200 M92 48 V84 M164 48 V84", "notiz": "M64 48 H192 V208 H64 Z M92 92 H164 M92 128 H164 M92 164 H132",
-             "system": "M40 140 H84 L104 84 L140 188 L164 116 L176 140 H216", "agents": "M128 60 A28 28 0 1 1 127 60 M68 200 Q68 140 128 140 Q188 140 188 200", "schnell": "M144 40 L76 140 H124 L112 216 L184 112 H134 Z", "weltuhr": KREIS + " M52 128 H204 M128 52 Q172 128 128 204 Q84 128 128 52", "foto": "M48 64 H208 V192 H48 Z M56 184 L104 128 L136 160 L160 138 L200 180 M164 96 A8 8 0 1 1 163 96"}.items():
+             "system": "M40 140 H84 L104 84 L140 188 L164 116 L176 140 H216", "agents": "M128 60 A28 28 0 1 1 127 60 M68 200 Q68 140 128 140 Q188 140 188 200", "schnell": "M144 40 L76 140 H124 L112 216 L184 112 H134 Z", "weltuhr": KREIS + " M52 128 H204 M128 52 Q172 128 128 204 Q84 128 128 52", "commits": "M88 88 V168 M88 136 Q88 116 118 116 Q168 116 168 92 M88 60 A18 18 0 1 1 87 60 M88 176 A18 18 0 1 1 87 176 M168 56 A18 18 0 1 1 167 56", "foto": "M48 64 H208 V192 H48 Z M56 184 L104 128 L136 160 L160 138 L200 180 M164 96 A8 8 0 1 1 163 96"}.items():
     open(os.path.join(HIER, "w_" + n + ".svg"), "w").write(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 256 256">{strich(d, 17)}</svg>')

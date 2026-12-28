@@ -107,12 +107,13 @@ func _hinzufuegen(nr: int) -> void:
 	add_child(s)
 	var o := ChefOS.new()
 	o.nebenan = true
+	o.kennung = "studio%d" % (nr + 1)
 	s.ansicht.add_child(o)
 	_monitore.append({"schirm": s, "os": o})
 	neuer_monitor.emit(s, o)
 	# Zuletzt offene App wiederherstellen und merken
 	var app: String = Einst.hole("studio_apps")[nr]
-	if app and o.info(app):
+	if app and o.info(app) and ChefOS.start_app(o.kennung).is_empty():
 		o.oeffnen.call_deferred(app)
 	o.app_gewechselt.connect(func(id: String) -> void:
 		var l: Array = Array(Einst.hole("studio_apps")).duplicate()

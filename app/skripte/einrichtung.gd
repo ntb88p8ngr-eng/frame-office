@@ -91,6 +91,7 @@ func _bauen(r: String) -> void:
 			s.transform = t * Transform3D(Basis(Vector3.UP, PI / 2), _welt.ort("pc_schirm") + Vector3(0.002, 0, 0))
 			var o := ChefOS.new()
 			o.nebenan = true
+			o.kennung = "chef2"
 			s.ansicht.add_child(o)
 			_knoten[r].add_child(s)
 			_haupt.koppeln(s, o)

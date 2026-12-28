@@ -59,6 +59,8 @@ func github_token() -> String:
 
 func setze_github_token(t: String) -> void:
 	_cfg.set_value("github", "token", t.strip_edges())
+	_cfg.set_value("github", "refresh", "")          # gehörte zur vorigen Anmeldung
+	_cfg.set_value("github", "ablauf", "")
 	_sichern()
 	schluessel_geaendert.emit("github")
 

@@ -35,6 +35,7 @@ func _ready() -> void:
 	monitor.rotation.y = PI / 2
 	add_child(monitor)
 	os_ = ChefOS.new()
+	os_.kennung = "chef"
 	monitor.ansicht.add_child(os_)
 	wand = Schirm.new(Vector2i.ZERO, Vector2(2.9, 1.631), monitor.ansicht)
 	wand.position = welt.ort("wand_schirm") + Vector3(0, 0, -0.004)
@@ -150,6 +151,7 @@ func _dazu(s: SchwebeSchirm) -> void:
 func os_fenster(app := "") -> SchwebeSchirm:
 	var o := ChefOS.new()
 	o.nebenan = true
+	o.kennung = "schwebend"
 	var s := SchwebeSchirm.new({}, spieler, o)
 	s.set_meta("titel", "Chef-OS")
 	add_child(s)

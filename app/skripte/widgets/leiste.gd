@@ -15,6 +15,7 @@ const ARTEN := {
 	"system": {"name": "System", "groessen": ["klein", "mittel"]},
 	"agents": {"name": "Agents", "groessen": ["klein", "mittel"]},
 	"schnell": {"name": "Schnellschalter", "groessen": ["klein", "mittel"]},
+	"commits": {"name": "Commits", "groessen": ["mittel", "gross"]},
 	"weltuhr": {"name": "Weltuhr", "groessen": ["mittel", "gross"]},
 	"foto": {"name": "Foto", "groessen": ["klein", "mittel", "gross"]},
 }

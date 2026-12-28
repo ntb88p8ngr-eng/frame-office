@@ -18,6 +18,8 @@ const APPS := [
 	{"id": "spotify", "name": "Spotify", "icon": "spotify", "farbe": Color(0.08, 0.2, 0.15)},
 	{"id": "fruitbasket", "name": "FruitBasket", "icon": "fruitbasket", "farbe": Color(0.8, 0.4, 0.2)},
 	{"id": "finanzen", "name": "Finanzen", "icon": "finanzen", "farbe": Color(0.07, 0.38, 0.36)},
+	{"id": "insight", "name": "Insight", "icon": "insight", "farbe": Color(0.2, 0.16, 0.45)},
+	{"id": "github", "name": "GitHub", "icon": "github", "farbe": Color(0.13, 0.15, 0.2)},
 	{"id": "aufgaben", "name": "Taskmanager", "icon": "aufgaben", "farbe": Color(0.1, 0.35, 0.3)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
 	{"id": "notizen", "name": "Notizen", "icon": "notizen", "farbe": Color(0.8, 0.55, 0.1)},
@@ -66,6 +68,8 @@ var _akku: Label
 var _hinweise: VBoxContainer
 var widgets: WidgetLeiste
 var _widgetwahl: Control
+var kennung := ""               ## welcher Monitor das ist, z. B. "chef", "studio2", "statistik3"; vor add_child setzen
+var schlicht := false           ## für viele Monitore: ruhiger Hintergrund, Startseite erst beim Heimgehen, keine Mitteilungen des Teams
 var _pfeil: Control
 var _letzter_zeiger := 0
 var _bewegt_bis := 0
@@ -75,20 +79,23 @@ func _ready() -> void:
 	theme = UI.thema()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var h := ColorRect.new()
+	h.color = UI.GRUND.lightened(0.03)
 	h.set_anchors_preset(PRESET_FULL_RECT)
 	h.mouse_filter = MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shader/hintergrund.gdshader")
-	h.material = m
+	if not schlicht:
+		m.shader = load("res://shader/hintergrund.gdshader")
+		h.material = m
+		_faerben(m)
 	add_child(h)
-	_faerben(m)
 	Einst.geaendert.connect(func(n: String) -> void:
-		if n == "hintergrund":
+		if n == "hintergrund" and not schlicht:
 			_faerben(m)
-		elif n == "programme":
+		elif n == "programme" and _start:
 			_raster_bauen())
 	add_child(fenster)
-	_startseite()
+	if not schlicht:
+		_startseite()
 	_rueck = ColorRect.new()
 	_rueck.color = UI.GRUND.darkened(0.3)
 	_rueck.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -125,7 +132,8 @@ func _ready() -> void:
 	_hinweise.custom_minimum_size = Vector2(580, 0)
 	_hinweise.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hinweise)
-	add_child(TeamMeldungen.new(self))
+	if not schlicht:
+		add_child(TeamMeldungen.new(self))
 	get_viewport().gui_focus_changed.connect(_fokus)
 	_pfeil = Control.new()
 	_pfeil.mouse_filter = MOUSE_FILTER_IGNORE
@@ -141,6 +149,48 @@ func _ready() -> void:
 	t.timeout.connect(_sekunde)
 	add_child(t)
 	_sekunde()
+	_start_app_oeffnen.call_deferred()
+
+
+# ------------------------------------------------------------------ App beim Start
+## Was dieser Monitor beim Start öffnet, als [App, Ziel]. Leer heißt Startseite. Liegt im Einst-Schlüssel "start_apps".
+static func start_app(k: String) -> Array:
+	var a: Variant = (Einst.hole("start_apps") as Dictionary).get(k)
+	if a is Array and a.size() == 2:
+		return a if a[0] else []
+	if k.begins_with("statistik"):               # der Statistikraum zeigt von Anfang an etwas
+		var l := ziele("insight").map(func(z: Array) -> Array: return ["insight", z[0]])
+		l.append_array([["github", "commits"], ["ueberwachung", ""]])
+		return l[posmod(int(k.trim_prefix("statistik")) - 1, l.size())]
+	return []
+
+
+static func setze_start_app(k: String, app: String, ziel := "") -> void:
+	var d: Dictionary = (Einst.hole("start_apps") as Dictionary).duplicate()
+	d[k] = [app, ziel]
+	Einst.setze("start_apps", d)
+
+
+## Ansichten, die eine App direkt öffnen kann: [[Ziel, Name], …], aus ihrer Konstante ZIELE
+static func ziele(app: String) -> Array:
+	var p := "res://skripte/apps/%s.gd" % app
+	return (load(p) as GDScript).get_script_constant_map().get("ZIELE", []) if ResourceLoader.exists(p) else []
+
+
+## Name des Monitors für die Einstellungen
+static func monitorname(k: String) -> String:
+	var nr := k.lstrip("abcdefghijklmnopqrstuvwxyz_-")
+	if k == "chef2":
+		return "Zweites Chefbüro"
+	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
+
+
+func _start_app_oeffnen() -> void:
+	var a := start_app(kennung)
+	if a and info(a[0]) and offen == null:
+		oeffnen(a[0], a[1] if a[1] else null)
+	elif _start == null and offen == null:
+		_startseite()
 
 
 func _faerben(m: ShaderMaterial) -> void:
@@ -165,6 +215,8 @@ func _input(e: InputEvent) -> void:
 func _process(_dt: float) -> void:
 	if _pfeil.visible and Time.get_ticks_msec() - _letzter_zeiger > 2500:
 		_pfeil.visible = false
+		if offen and offen.rate < 1.0:       # steht das Bild sonst still, muss der Zeiger noch verschwinden
+			_bewegt(60)
 
 
 ## Gewünschte Bilder pro Sekunde ohne Eingaben: ruhige Flächen kosten so fast nichts
@@ -184,6 +236,8 @@ func _startseite() -> void:
 	_start.set_anchors_preset(PRESET_FULL_RECT)
 	_start.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_start)
+	if _rueck:
+		move_child(_start, _rueck.get_index())    # später gebaut: trotzdem unter den Apps
 	widgets = WidgetLeiste.new(self)
 	widgets.position = Vector2(96, 96)
 	widgets.size = Vector2(500, 760)
@@ -468,11 +522,15 @@ static func akku() -> int:
 
 func _sekunde() -> void:
 	var t := Time.get_datetime_dict_from_system()
+	var alt := _uhr.text
 	_uhr.text = "%02d:%02d" % [t.hour, t.minute]
-	widgets.takt()
+	if widgets:
+		widgets.takt()
 	if t.second % 20 == 0 or _akku.text.is_empty():
 		var a := akku()
 		_akku.text = "%d %%" % a if a >= 0 else "Netz"
+	if alt != _uhr.text and _leiste.visible and offen and offen.rate < 1.0:
+		_bewegt(60)
 
 
 # ------------------------------------------------------------------ Apps
@@ -483,7 +541,8 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		return
 	if offen:
 		_schliessen(false)
-	widgets.setze_bearbeiten(false)
+	if widgets:
+		widgets.setze_bearbeiten(false)
 	if not _apps.has(id):
 		var a: AppBasis = load("res://skripte/apps/%s.gd" % id).new()
 		a.os = self
@@ -504,6 +563,14 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 	var r: Control = offen.get_parent()
 	r.visible = true
 	_ebene.move_child(r, -1)
+	_balken.visible = true
+	if _start == null:                       # schlichter Monitor ohne Startseite: ohne Umweg zeigen
+		r.scale = Vector2.ONE
+		r.modulate.a = 1.0
+		_rueck.visible = true
+		offen.gezeigt(ziel)
+		app_gewechselt.emit(id)
+		return
 	var k: Control = _icons[id]
 	var mitte := k.global_position + k.size / 2
 	r.pivot_offset = mitte
@@ -516,12 +583,13 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 	tw.chain().tween_callback(func() -> void:
 		_start.visible = offen == null
 		_rueck.visible = offen != null)
-	_balken.visible = true
 	offen.gezeigt(ziel)
 	app_gewechselt.emit(id)
 
 
 func nach_hause() -> void:
+	if _start == null:
+		_startseite()
 	if offen:
 		_schliessen(true)
 		app_gewechselt.emit("")

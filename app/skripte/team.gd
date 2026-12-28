@@ -12,6 +12,9 @@ signal kommt_ins_buero(m: Mitarbeiter)
 signal bild_neu(m: Mitarbeiter, pfad: String)
 signal aufgabe_fertig(m: Mitarbeiter)
 signal mitteilung(m: Mitarbeiter, text: String)
+signal auftrag_begonnen(m: Mitarbeiter)
+signal verbucht(m: Mitarbeiter, tokens: int, usd: float)
+signal datei_neu(m: Mitarbeiter, name_: String)
 signal ziel_geaendert
 signal projekt_geaendert
 signal vorfuehrung_gewuenscht(projekt_id: String, erklaeren: bool)   ## der Schirm im Präsentationsraum hört darauf
@@ -315,6 +318,7 @@ func auftrag(id: String, text: String) -> bool:
 	m.cloud["auftrag_ab"] = m.kosten
 	m.cloud["zusatz"] = 0.0
 	m.seit = int(Time.get_unix_time_from_system())
+	auftrag_begonnen.emit(m)
 	_los(m, _auftragstext(m, text))
 	sichern(false)
 	return true
@@ -339,11 +343,23 @@ func _auftragstext(m: Mitarbeiter, text: String) -> String:
 	if ziel:
 		t += "\nZiel des ganzen Büros (nur zur Einordnung): " + ziel
 	if Projekt.mit_github(projekt):
-		t += "\nArbeite im Git-Zweig %s (leg ihn an, falls er fehlt), mach kleine Commits, hol vor jedem Push den neuesten Stand und schieb nie direkt auf den Hauptzweig." % Projekt.zweig(projekt)
+		if Github.haupt_erlaubt(projekt.repo):
+			t += "\nArbeite direkt im Git-Zweig %s, mach kleine Commits und hol vor jedem Push den neuesten Stand. Schreib keine Geschichte um (kein force-push)." % Projekt.zweig(projekt)
+		else:
+			t += "\nArbeite im Git-Zweig %s (leg ihn an, falls er fehlt), mach kleine Commits, hol vor jedem Push den neuesten Stand und schieb nie direkt auf den Hauptzweig. Pull Requests legt der Chef selbst an." % Projekt.zweig(projekt)
+		if werk(m.id) is WerkCloud:
+			t += "\n" + git_einrichten(m)
 	var da := leute.filter(func(x: Mitarbeiter) -> bool: return x != m)
 	if da:
 		t += "\nKollegen: " + ", ".join(da.map(func(x: Mitarbeiter) -> String: return "%s (%s)" % [x.name, x.rolle]))
 	return t + "\n\nDeine Aufgabe:\n" + text
+
+
+## Damit man später sieht, wer was gemacht hat: Name als Autor und zwei Zeilen am Ende jeder Nachricht
+static func git_einrichten(m: Mitarbeiter) -> String:
+	var a := Github.autor(m.name)
+	var zeilen := ["Agent: " + Github.sauber(m.name), "Agent-Rolle: " + Github.sauber(m.rolle)]
+	return "Richte Git vor dem ersten Commit einmal so ein, damit deine Commits deinen Namen tragen:\ncd /workspace/repo && git config user.name \"%s\" && git config user.email \"%s\" && printf '%%s\\n' '#!/bin/sh' 'git interpret-trailers --in-place --if-exists doNothing --trailer \"%s\" --trailer \"%s\" \"$1\"' > .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg" % [a.name, a.email, zeilen[0], zeilen[1]]
 
 
 func _los(m: Mitarbeiter, prompt: String) -> void:
@@ -755,6 +771,8 @@ func datei(m: Mitarbeiter, name_: String, inhalt: PackedByteArray) -> void:
 	name_ = name_.get_file()
 	var r := Projekt.schreiben(projekt_von(m), m.name + "/" + name_, inhalt)
 	m.notiere("fehler" if r.begins_with("Fehler") else "info", r if r.begins_with("Fehler") else "Abgelegt: " + name_)
+	if not r.begins_with("Fehler"):
+		datei_neu.emit(m, name_)
 	if Projekt.bildart(inhalt):
 		bild(m, inhalt, name_)
 	elif name_.get_extension().to_lower() == "svg":
@@ -792,6 +810,7 @@ func verbuchen(m: Mitarbeiter, ein: int, aus: int, usd: float, bekannt: bool) ->
 	h.usd = float(h.usd) + usd
 	h.tokens = maxi(0, int(h.tokens) + ein + aus)
 	verbrauch[heute()] = h
+	verbucht.emit(m, ein + aus, usd)
 	if projekt:
 		projekt["kosten"] = float(projekt.get("kosten", 0.0)) + usd
 		projekt["tokens"] = maxi(0, int(projekt.get("tokens", 0)) + ein + aus)
