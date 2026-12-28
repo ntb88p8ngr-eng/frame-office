@@ -258,6 +258,10 @@ func _controller() -> void:
 		var t := UI.text(a[1], 25, 450, UI.LEISE)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.append([a[0], t])
+	_gruppe("Hände", [
+		["Haut", _wahl(["Hell", "Mittel", "Braun", "Dunkel", "Handschuh"], "hand_haut", ["hell", "mittel", "braun", "dunkel", "handschuh"], 100)],
+		["Neigung der Hand am Griff", _regler("hand_neigung", -20, 40)],
+	])
 	_gruppe("Belegung", l)
 
 
