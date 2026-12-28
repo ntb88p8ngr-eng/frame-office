@@ -20,9 +20,30 @@ static func lauf(argumente: PackedStringArray, mit_fehlern := false) -> Dictiona
 
 ## Wie lauf(), aber ohne das Bild anzuhalten
 static func warte(argumente: PackedStringArray, mit_fehlern := false) -> Dictionary:
-	var erg := {}
-	var id := WorkerThreadPool.add_task(func() -> void: erg.merge(lauf(argumente, mit_fehlern)))
+	return await im_hintergrund(lauf.bind(argumente, mit_fehlern))
+
+
+static var _offen := {}                 ## laufende Aufgaben, damit beim Beenden keine übrig bleibt
+
+
+## Rechnet etwas in einem anderen Faden und liefert das Ergebnis
+static func im_hintergrund(tun: Callable) -> Variant:
+	var erg := []
+	var id := WorkerThreadPool.add_task(func() -> void: erg.append(tun.call()))
+	_offen[id] = true
 	while not WorkerThreadPool.is_task_completed(id):
 		await Engine.get_main_loop().process_frame
 	WorkerThreadPool.wait_for_task_completion(id)
-	return erg
+	_offen.erase(id)
+	return erg[0]
+
+
+## Beim Beenden: Läuft noch ein Befehl, bricht Godot sonst hart ab, und der Starter sieht nicht mehr, ob neu gestartet werden soll
+static func abschliessen(ms := 4000) -> void:
+	var ende := Time.get_ticks_msec() + ms
+	for id: int in _offen.keys():
+		while not WorkerThreadPool.is_task_completed(id) and Time.get_ticks_msec() < ende:
+			OS.delay_msec(5)
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+	_offen.clear()

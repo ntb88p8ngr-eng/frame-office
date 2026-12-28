@@ -304,12 +304,6 @@ func _raster_bauen() -> void:
 			_punkte.add_child(b)
 
 
-## Seite, auf der ein Symbol liegt; -1 für das Dock
-func seite_von(id: String) -> int:
-	var k: Control = _icons.get(id)
-	return floori((k.global_position.x - _band.global_position.x) / 1200.0) if k and _band.is_ancestor_of(k) else -1
-
-
 func blaettern(s: int) -> void:
 	_seite = clampi(s, 0, _seitenzahl - 1)
 	_bewegt()
@@ -678,7 +672,15 @@ func hinweis(titel: String, inhalt: String, aktion := "", tun := Callable(), dau
 	k.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
 			weg.call())
+	# Höchstens drei auf einmal, sonst verdecken sie die Bedienung. Bleibende Fragen des Teams zählen nicht.
+	k.set_meta("kurz", true)
+	var da := _hinweise.get_children().filter(func(x: Node) -> bool: return x.has_meta("kurz"))
+	for x: Node in da.slice(0, maxi(0, da.size() - 2)):
+		_hinweise.remove_child(x)
+		x.queue_free()
 	_hinweise.add_child(k)
 	k.modulate.a = 0
 	k.create_tween().tween_property(k, "modulate:a", 1.0, 0.2)
-	get_tree().create_timer(dauer).timeout.connect(weg)
+	var frist := k.create_tween()               # endet mit der Karte, falls sie vorher weggetippt wird
+	frist.tween_interval(dauer)
+	frist.tween_callback(weg)

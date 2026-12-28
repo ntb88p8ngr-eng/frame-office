@@ -164,7 +164,7 @@ gh = {"abfragen": 0, "prs": [], "zweige": {"main": "a1", "frame-office/inselfluc
 
 def github(h, m, pfad, q, inhalt):
     """Ausschnitt der GitHub-REST-Schnittstelle"""
-    if h.headers.get("Authorization") not in ("Bearer " + gh["token"], "Bearer github_pat_probeprobeprobe"):
+    if h.headers.get("Authorization") not in ("Bearer " + gh["token"], "Bearer github_pat_probeprobeprobe01"):
         return h.antwort(401, {"message": "Bad credentials"})
     d = json.loads(inhalt) if inhalt else {}
     if pfad == "/user":

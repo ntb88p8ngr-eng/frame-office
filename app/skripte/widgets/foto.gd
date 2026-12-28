@@ -42,13 +42,9 @@ func _suchen() -> void:
 
 
 static func _durchsuchen(o: Array, dann: Callable) -> void:
-	var erg := []
-	var id := WorkerThreadPool.add_task(func() -> void: erg.append(AppBasis.dateien(o, ["png", "jpg", "jpeg", "webp"], 3, 200)))
-	while not WorkerThreadPool.is_task_completed(id):
-		await Engine.get_main_loop().process_frame
-	WorkerThreadPool.wait_for_task_completion(id)
+	var l: PackedStringArray = await Shell.im_hintergrund(func() -> PackedStringArray: return AppBasis.dateien(o, ["png", "jpg", "jpeg", "webp"], 3, 200))
 	if dann.is_valid():
-		dann.call(erg[0])
+		dann.call(l)
 
 
 func _zeigen() -> void:

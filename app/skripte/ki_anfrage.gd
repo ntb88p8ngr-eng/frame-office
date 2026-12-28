@@ -12,6 +12,7 @@ const STILLE := 240.0             ## so lange darf ein Anbieter schweigen
 static var _offene := []
 
 var stille := STILLE
+var grenze := 0                   ## größte erlaubte Antwort in Bytes, 0 = beliebig
 var takt := 6                     ## ms zwischen zwei Blicken aufs Netz; lange Ströme schauen seltener
 var _faden: Thread
 var _halt := false
@@ -125,6 +126,9 @@ func _arbeiten(art: int, url: String, kopf: PackedStringArray, inhalt: Variant) 
 		else:
 			frist = Time.get_ticks_msec() + int(stille * 1000)
 			puffer.append_array(stueck)
+			if grenze > 0 and puffer.size() > grenze:
+				erg.code = 0
+				return erg
 			if strom and erg.code == 200:
 				puffer = _zerlegen(puffer)
 		if _halt:

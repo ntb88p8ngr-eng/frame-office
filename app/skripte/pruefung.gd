@@ -25,6 +25,12 @@ func _warte(s: float) -> void:
 
 ## Klick über den echten Weg: Strahl von der Kamera auf die Bildfläche
 func _klick(k: Control) -> void:
+	# Liegt ein Symbol auf einer anderen Seite der Startseite, erst dorthin blättern
+	if _os.offen == null and _os._band and _os._band.is_ancestor_of(k):
+		var s := floori((k.global_position.x - _os._band.global_position.x) / 1200.0)
+		if s != _os._seite:
+			_os.blaettern(s)
+			await _warte(0.5)
 	var px: Vector2 = k.get_global_rect().get_center()
 	var m: Schirm = _haupt.monitor
 	var p := Vector3((px.x / 1920 - 0.5) * m.mass.x, (0.5 - px.y / 1080) * m.mass.y, 0)
@@ -108,17 +114,12 @@ func _lauf() -> void:
 	var apps := PruefungApps.new()
 	apps.vorbereiten()
 	for a: Dictionary in ChefOS.APPS:
-		if _os.seite_von(a.id) >= 0 and _os.seite_von(a.id) != _os._seite:
-			_os.blaettern(_os.seite_von(a.id))
-			await _warte(0.45)
 		await _klick(_os._icons[a.id])
 		await _warte(0.5)
 		_soll("App öffnet: " + a.name, _os.offen != null and _os.offen.info.id == a.id)
 		await _klick(_os._balken)
 		await _warte(0.45)
 		_soll("zurück zum Start", _os.offen == null and _os._start.visible)
-	_os.blaettern(0)
-	await _warte(0.45)
 
 	# Rechner
 	await _klick(_os._icons.rechner)
@@ -197,9 +198,14 @@ func _lauf() -> void:
 	_soll("Hand: Abzug öffnet App", _os.offen != null and _os.offen.info.id == "licht")
 	_os.nach_hause()
 	await _warte(0.4)
+	# Hier zählt der vorgegebene Punkt, nicht die Kuppe des Handmodells: Das steht im Test woanders
+	var modell: Variant = hand.get("modell")
+	hand.erase("modell")
 	for t in [0.10, 0.04, -0.01, -0.01, 0.05]:
 		_haupt.spieler.fuehren(hand, wo + Vector3(t + 0.03, 0, 0), Vector3(-1, 0, 0), 0.0, 0.0, 0.016)
 		await get_tree().process_frame
+	if modell:
+		hand["modell"] = modell
 	await _warte(0.4)
 	_soll("Hand: Berühren öffnet App", _os.offen != null and _os.offen.info.id == "licht")
 	_os.nach_hause()

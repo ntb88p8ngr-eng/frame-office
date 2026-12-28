@@ -438,7 +438,7 @@ func _herunterladen(id: String, url: String, ziel: String, gross: float, von: fl
 		return "Die Adresse ist nicht erlaubt."
 	var a: Dictionary = auftraege[id]
 	_lader = HTTPRequest.new()
-	_lader.use_threads = true
+	_lader.download_chunk_size = 262144         # ohne eigenen Faden, der hielte beim Beenden die ganze App auf
 	_lader.download_file = ziel
 	add_child(_lader)
 	var l := _lader
@@ -460,15 +460,6 @@ func _herunterladen(id: String, url: String, ziel: String, gross: float, von: fl
 		DirAccess.remove_absolute(ziel)
 		return "Der Download hat nicht geklappt. Prüfe das WLAN."
 	return ""
-
-
-static func _im_hintergrund(tun: Callable) -> Variant:
-	var erg := []
-	var id := WorkerThreadPool.add_task(func() -> void: erg.append(tun.call()))
-	while not WorkerThreadPool.is_task_completed(id):
-		await Engine.get_main_loop().process_frame
-	WorkerThreadPool.wait_for_task_completion(id)
-	return erg[0]
 
 
 func _android(id: String) -> void:
@@ -537,7 +528,7 @@ func _android_holen(id: String, a: Dictionary) -> String:
 		if id not in pakete:
 			pakete.append(id)
 		var soll := str(kopf.index.get("sha256", "")).to_lower()
-		var apps: Variant = await _im_hintergrund(func() -> Variant: return aus_index(pfad, pakete) if FileAccess.get_sha256(pfad) == soll else null)
+		var apps: Variant = await Shell.im_hintergrund(func() -> Variant: return aus_index(pfad, pakete) if FileAccess.get_sha256(pfad) == soll else null)
 		DirAccess.remove_absolute(pfad)
 		if apps == null:
 			return "Das Verzeichnis von F-Droid passt nicht zu seiner Prüfsumme. Versuch es später nochmal."
@@ -550,13 +541,13 @@ func _android_holen(id: String, a: Dictionary) -> String:
 	if i.is_empty():
 		return "F-Droid hat davon keine Fassung für den Prozessor der Brille."
 	var ziel := _apk(id, i)
-	var da: bool = FileAccess.file_exists(ziel) and await _im_hintergrund(func() -> String: return FileAccess.get_sha256(ziel)) == i.sha256
+	var da: bool = FileAccess.file_exists(ziel) and await Shell.im_hintergrund(func() -> String: return FileAccess.get_sha256(ziel)) == i.sha256
 	if not da:
 		a.text = "Lädt " + groesse(i.groesse)
 		var f := await _herunterladen(id, fdroid + String(i.datei).uri_encode().replace("%2F", "/"), ziel, i.groesse, 0.7, 0.97)
 		if f:
 			return f
-		if await _im_hintergrund(func() -> String: return FileAccess.get_sha256(ziel)) != i.sha256:
+		if await Shell.im_hintergrund(func() -> String: return FileAccess.get_sha256(ziel)) != i.sha256:
 			DirAccess.remove_absolute(ziel)
 			return "Die Datei passt nicht zur Prüfsumme von F-Droid und wurde gelöscht."
 	return ""
