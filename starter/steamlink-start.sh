@@ -11,9 +11,11 @@ auftrag="$TMPDIR/launch_cmdline.txt"
 rm -f "$auftrag"
 qt=$(ls -d "$oben"/Qt* "$oben"/qt* 2>/dev/null | sort -V | tail -1)
 export PATH="$oben/bin:$PATH"
-export LD_LIBRARY_PATH="$oben/lib${qt:+:$qt/lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$oben/lib${qt:+:$qt/lib}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}:$oben/lib-debian"
 [ -n "$qt" ] && export QTDIR="$qt" QT_PLUGIN_PATH="$qt/plugins"
 export SDL_GAMECONTROLLERCONFIG_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/Valve Corporation/SteamLink/controller_map.txt"
+# Ohne das startet der Videodecoder von Qualcomm bei jedem Bildwechsel neu und das Bild bleibt grün
+export STEAMLINK_V4L2_RESET_AFTER_LAST_BUF="${STEAMLINK_V4L2_RESET_AFTER_LAST_BUF:-1}"
 unset QT_QPA_PLATFORM QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME
 
 fehlt=$(for b in "$oben/bin/shell" "$oben/bin/streaming_client" "${qt:-$oben}"/plugins/platforms/libqxcb.so; do [ -f "$b" ] && ldd "$b" 2>/dev/null; done | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')

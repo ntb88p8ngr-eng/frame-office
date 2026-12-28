@@ -44,6 +44,8 @@ func _kopien() -> void:
 
 
 func _daten() -> void:
+	var link: GDScript = load("res://skripte/apps/steamlink.gd")
+	p._soll("Steam Link: fehlende Bibliotheken werden erkannt", link.fehlende("x\nDer Brille fehlen Bibliotheken für Steam Link: libjpeg.so.62 libavif.so.16 \nende") == PackedStringArray(["libjpeg.so.62", "libavif.so.16"]) and link.fehlende("alles gut").is_empty())
 	var ids := Startseite.bekannt()
 	var soll := ids.duplicate()
 	soll.sort()

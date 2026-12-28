@@ -154,6 +154,12 @@ func _link_los() -> void:
 	var f: Dictionary = await Programme.starten({"name": "Steam Link", "befehl": "bash " + Programme._q(_skript("steamlink-start.sh")) + " --size 1600x900", "symbol": "", "terminal": false})
 	_mond_laeuft = false
 	if f.is_empty():
+		var log_ := FileAccess.get_file_as_string(Programme.protokoll())
+		var offen := fehlende(log_)
+		if offen:
+			_link_text.text = "Steam Link ist für Debian gebaut, der Brille fehlen dafür %d Bibliotheken: %s" % [offen.size(), ", ".join(offen).left(200)]
+			os.hinweis("Steam Link", "Es fehlen Bibliotheken. Ich kann sie aus Debian in den Ordner von Steam Link laden, geprüft mit Debians Signatur. Am System ändert das nichts.", "Holen und starten", _teile_holen, 30)
+			return
 		_link_text.text = "Steam Link zeigt kein Fenster. " + Programme.fehler.right(400)
 		os.hinweis("Steam Link", "Der Start hat nicht geklappt. Mit dem Bericht lässt sich der Grund finden.", "Bericht kopieren", func() -> void:
 			DisplayServer.clipboard_set(FileAccess.get_file_as_string(Programme.protokoll()).right(6000)), 20)
@@ -163,6 +169,31 @@ func _link_los() -> void:
 		_zeigen()
 	else:
 		os.oeffnen("steamlink")
+
+
+## Welche Bibliotheken der letzte Start vermisst hat, aus dem Protokoll von steamlink-start.sh
+static func fehlende(text: String) -> PackedStringArray:
+	var m := RegEx.create_from_string("Der Brille fehlen Bibliotheken für Steam Link: ([^\\n]+)").search_all(text)
+	return m[-1].get_string(1).strip_edges().split(" ", false) if m else PackedStringArray()
+
+
+func _teile_holen() -> void:
+	if _mond_laeuft:
+		return
+	_mond_laeuft = true
+	_link_text.text = "Lade die fehlenden Bibliotheken aus Debian. Das dauert eine Minute …"
+	var aus := []
+	var code := [1]
+	var id := WorkerThreadPool.add_task(func() -> void:
+		code[0] = OS.execute("sh", ["-c", "unset LD_PRELOAD LD_LIBRARY_PATH; bash " + Programme._q(_skript("steamlink-teile.sh"))], aus, true))
+	while not WorkerThreadPool.is_task_completed(id):
+		await get_tree().create_timer(0.5).timeout
+	WorkerThreadPool.wait_for_task_completion(id)
+	_mond_laeuft = false
+	if code[0] != 0:
+		_link_text.text = "Das hat nicht geklappt: " + "".join(aus).strip_edges().right(300)
+		return
+	_link_los()
 
 
 func _mond_los() -> void:

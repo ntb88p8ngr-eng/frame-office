@@ -68,7 +68,7 @@ Apps: Steam Link, Claude, Überwachung, Fenster, Desktop, YouTube TV, Programme,
 **PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
 Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, beide in der App Steam Link:
 
-- **Steam Link** in Valves Fassung für ARM64 (gedacht für den Raspberry Pi). Die App holt sie direkt von Valve und prüft Valves Signatur. Auf der Steam Frame noch nicht erprobt.
+- **Steam Link** in Valves Fassung für ARM64 (gedacht für den Raspberry Pi). Die App holt sie direkt von Valve und prüft Valves Signatur. Fehlen der Brille Bibliotheken, lädt sie die auf Wunsch aus Debian nach, geprüft mit Debians Signatur. Auf der Steam Frame noch nicht erprobt.
 - **[Moonlight](https://flathub.org/apps/com.moonlight_stream.Moonlight)** mit Sunshine auf dem PC: installieren, einmal koppeln, verbinden. Auf Wunsch verbindet es sich bei jedem Start selbst.
 
 **Steam Link** nutzt das vorinstallierte Steam. Läuft der PC-Stream in einem anderen Tab, erkennt die App sein Fenster und zeigt es auf dem Monitor.
