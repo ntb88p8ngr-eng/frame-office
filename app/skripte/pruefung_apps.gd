@@ -43,6 +43,7 @@ func lauf(wer: Node) -> void:
 	if not bereit:
 		print("  –       Apps: Prüfung mit Attrappe übersprungen (python3 fehlt)")
 		return
+	p._haupt.spieler.setzen("chef")
 	for t: Array in [["Widgets", _widgets], ["Musik", _musik], ["Spotify", _spotify], ["Finanzen", _finanzen], ["FruitBasket", _laden], ["Android", _android]]:
 		await t[1].call()
 		p._os.nach_hause()
@@ -56,7 +57,8 @@ func _hat(l: Array, f: String, w: Variant) -> bool:
 
 # ------------------------------------------------------------------ Rechnen und Lesen
 func _ohne_netz() -> void:
-	p._soll("Widgets: Seiten füllen sich der Reihe nach", WidgetLeiste.verteilen([["uhr", "mittel"], ["finanzen", "klein"], ["system", "klein"], ["musik", "mittel"], ["foto", "gross"]]) == [Vector3i(0, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 1, 1), Vector3i(0, 0, 2), Vector3i(1, 0, 0)] as Array[Vector3i])
+	var orte: Array[Vector3i] = [Vector3i(0, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 1, 1), Vector3i(0, 0, 2), Vector3i(1, 0, 0)]
+	p._soll("Widgets: Seiten füllen sich der Reihe nach", WidgetLeiste.verteilen([["uhr", "mittel"], ["finanzen", "klein"], ["system", "klein"], ["musik", "mittel"], ["foto", "gross"]]) == orte)
 	p._soll("Zahlen deutsch", Boerse.zahl(1234567.891, 2) == "1.234.567,89" and Boerse.zahl(-0.5, 1) == "−0,5" and Boerse.prozent(-1.234) == "↓ −1,23 %" and Boerse.prozent(2.0) == "↑ +2,00 %", [Boerse.zahl(1234567.891, 2), Boerse.zahl(-0.5, 1), Boerse.prozent(-1.234)])
 	var k: Script = load("res://skripte/widgets/kalender.gd")
 	p._soll("Kalenderwochen", k.kalenderwoche(2026, 12, 28) == 53 and k.kalenderwoche(2027, 1, 3) == 53 and k.kalenderwoche(2027, 1, 4) == 1, [k.kalenderwoche(2026, 12, 28), k.kalenderwoche(2027, 1, 3), k.kalenderwoche(2027, 1, 4)])
@@ -238,12 +240,16 @@ func _laden() -> void:
 	# Installieren mit Fortschritt
 	var e: Dictionary = (await Obstladen.suchen("malkasten"))[0]
 	app._detail(e)
+	p._soll("Detailseite nennt die Größe", await p._warte_auf(func() -> bool: return app._inhalt.find_children("*", "Label", true, false).any(func(x: Label) -> bool: return x.text == "135 MB")))
+	await p._warte(0.2)
 	var schritte := []
 	var merke := func(id: String) -> void: schritte.append(Obstladen.auftraege[id].anteil)
 	Obstladen.fortschritt.connect(merke)
+	OS.set_environment("ATTRAPPE_PAUSE", "0.4")
 	await p._klick(p._knopf(app, "Holen"))
 	p._soll("Installation läuft durch", await p._warte_auf(func() -> bool: return Obstladen.ist_da(e) and not Obstladen.arbeitet(), 15.0), Obstladen.auftraege)
 	Obstladen.fortschritt.disconnect(merke)
+	OS.set_environment("ATTRAPPE_PAUSE", "0.12")
 	p._soll("Fortschritt steigt", schritte.size() >= 3 and schritte.any(func(x: float) -> bool: return x > 0.05 and x < 0.95), schritte)
 	p._soll("Nur für den Benutzer installiert", "install --user -y flathub org.example.Malkasten" in FileAccess.get_file_as_string(_ordner + "/aufrufe"))
 	p._soll("Liegt auf der Startseite", _hat(Programme.auf_startseite(), "id", "org.example.Malkasten.desktop") and o._icons.has("linux:org.example.Malkasten.desktop"))

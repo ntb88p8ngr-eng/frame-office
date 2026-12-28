@@ -204,7 +204,7 @@ func _sichtbarkeit(alle := false) -> void:
 
 
 func takt() -> void:
-	if not is_visible_in_tree():
+	if not is_inside_tree() or not WidgetBasis.gesehen(self):
 		return
 	var s := int(Time.get_unix_time_from_system())
 	for w in widgets:

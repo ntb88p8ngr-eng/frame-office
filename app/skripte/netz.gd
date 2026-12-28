@@ -15,7 +15,7 @@ static func erlaubt(url: String) -> bool:
 
 
 ## {"code", "text", "kopf", "roh"}; code 0 heißt keine Verbindung
-static func rufen(url: String, kopf := PackedStringArray(), methode := HTTPClient.METHOD_GET, koerper := "", grenze := 12 << 20) -> Dictionary:
+static func rufen(url: String, kopf := PackedStringArray(), methode := HTTPClient.METHOD_GET, koerper := "", grenze := 12 << 20, nur_roh := false) -> Dictionary:
 	var leer := {"code": 0, "text": "", "kopf": PackedStringArray(), "roh": PackedByteArray()}
 	if not erlaubt(url):
 		return leer
@@ -35,7 +35,7 @@ static func rufen(url: String, kopf := PackedStringArray(), methode := HTTPClien
 	if a[0] != HTTPRequest.RESULT_SUCCESS:
 		return leer
 	var roh: PackedByteArray = a[3]
-	return {"code": a[1], "text": roh.get_string_from_utf8(), "kopf": a[2], "roh": roh}
+	return {"code": a[1], "text": "" if nur_roh else roh.get_string_from_utf8(), "kopf": a[2], "roh": roh}
 
 
 ## Antwort als Dictionary oder Array, sonst null
@@ -67,7 +67,7 @@ static func bild(url: String, breite: int, dann: Callable) -> void:
 	if url.begins_with("file://"):
 		roh = FileAccess.get_file_as_bytes(url.trim_prefix("file://").uri_decode())
 	else:
-		roh = (await rufen(url, [], HTTPClient.METHOD_GET, "", 6 << 20)).roh
+		roh = (await rufen(url, [], HTTPClient.METHOD_GET, "", 6 << 20, true)).roh
 	var erg := []
 	if roh.size() > 16:
 		var id := WorkerThreadPool.add_task(func() -> void: erg.append(_entpacken(roh, breite)))
@@ -110,7 +110,9 @@ static func bildfeld(url: String, breite: int, ersatz: Texture2D = null) -> Text
 	var t := UI.bildflaeche(ersatz)
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if url:
+		var wer := weakref(t)
 		bild(url, breite, func(x: Texture2D) -> void:
-			if x and is_instance_valid(t):
-				t.texture = x)
+			var ziel: TextureRect = wer.get_ref()
+			if x and ziel:
+				ziel.texture = x)
 	return t

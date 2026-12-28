@@ -30,6 +30,14 @@ func flaeche(farbe: Color, innen := 26) -> void:
 	add_theme_stylebox_override("panel", UI.box(farbe, 36, innen))
 
 
+## Sichtbar und der Monitor im Blick? Sonst lohnt keine Abfrage.
+static func gesehen(k: Control) -> bool:
+	if not k.is_visible_in_tree():
+		return false
+	var s := k.get_viewport().get_parent()
+	return s._im_blick() if s is Schirm else true
+
+
 func klein() -> bool:
 	return groesse == "klein"
 

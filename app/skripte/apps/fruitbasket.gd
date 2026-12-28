@@ -498,9 +498,9 @@ func _detail_fuellen(v: VBoxContainer, e: Dictionary, laedt: bool) -> void:
 	weg.pressed.connect(func() -> void:
 		if weg.text == "Entfernen":
 			weg.text = "Wirklich entfernen?"
-			get_tree().create_timer(4.0).timeout.connect(func() -> void:
-				if is_instance_valid(weg):
-					weg.text = "Entfernen")
+			var zurueck := weg.create_tween()
+			zurueck.tween_interval(4.0)
+			zurueck.tween_callback(weg.set_text.bind("Entfernen"))
 		else:
 			weg.text = "Entfernen"
 			Obstladen.auftrag(e, "entfernen"))

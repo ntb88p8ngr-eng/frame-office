@@ -343,7 +343,7 @@ func _nachsehen() -> void:
 	var t := ""
 	if f:
 		f.seek(maxi(0, f.get_length() - 6000))
-		t = f.get_buffer(6000).get_string_from_utf8()
+		t = f.get_buffer(6000).get_string_from_ascii()       # der Schnitt kann mitten in einem Zeichen liegen
 	var ende := t.rfind("@ENDE ")
 	if ende < 0:
 		if not OS.is_process_running(a.pid):

@@ -23,6 +23,7 @@ var _rechts: VBoxContainer
 var _lauf := 0
 var _uhr := 0.0
 var _frage := ""
+var _versuch := 0
 
 
 func bauen() -> void:
@@ -106,7 +107,10 @@ func bauen() -> void:
 		os.hinweis("Spotify", text)
 		if gut:
 			os.fenster.trennen("")
-			os.oeffnen("spotify"))
+			os.oeffnen("spotify")
+			for a in await Aufgaben.liste():
+				if a.art == "eigen" and String(a.name).begins_with("Spotify-"):
+					Aufgaben.beenden(a))
 	Obstladen.fortschritt.connect(func(_id: String) -> void:
 		if is_visible_in_tree() and _reiter == "start":
 			_zeige("start"))
@@ -269,7 +273,7 @@ func _anmelden() -> void:
 	_rechts.add_child(UI.text("Spotify verbinden", 38, 700))
 	_rechts.add_child(_absatz("Spotify verlangt dafür eine eigene Client-ID. Sie ist kostenlos, dein Konto braucht aber Premium."))
 	var schritte := [
-		["1", "Öffne das Spotify-Dashboard, melde dich an und tippe auf „Create app“. Name und Beschreibung sind egal.", "Öffnen", func() -> void: _im_browser("https://developer.spotify.com/dashboard")],
+		["1", "Öffne das Spotify-Dashboard, melde dich an und tippe auf „Create app“. Name und Beschreibung sind egal.", "Öffnen", func() -> void: _im_browser("https://developer.spotify.com/dashboard", "Spotify-Dashboard")],
 		["2", "Trag als Redirect URI genau das ein und wähle „Web API“:\n" + SpotifyDienst.rueckweg(), "Kopieren", func() -> void:
 			DisplayServer.clipboard_set(SpotifyDienst.rueckweg())
 			os.hinweis("Kopiert", SpotifyDienst.rueckweg())],
@@ -315,11 +319,14 @@ func _verbinden(t: String) -> void:
 		os.hinweis("Spotify", "Der Anschluss %d ist belegt. Starte Frame Office neu und versuch es nochmal." % SpotifyDienst.PORT)
 		return
 	os.hinweis("Spotify", "Melde dich im Browserfenster an und bestätige den Zugriff.")
-	_im_browser(u)
+	_versuch += 1
+	_im_browser(u, "Spotify-Anmeldung %d" % _versuch)
 
 
-func _im_browser(u: String) -> void:
-	os.programm({"id": "browser", "name": "Browser", "befehl": "", "symbol": "kachel:welt:3f78c9", "terminal": false, "web": u}, false)
+## Gleiches Profil für alle Schritte, damit man sich nur einmal anmeldet. Der Name ist je Versuch neu,
+## sonst käme das alte Fenster wieder.
+func _im_browser(u: String, name_: String) -> void:
+	os.programm({"id": "web:spotify-konto", "name": name_, "befehl": "", "symbol": "kachel:welt:3f78c9", "terminal": false, "web": u}, false)
 
 
 func _laden(t := "Lade …") -> Label:

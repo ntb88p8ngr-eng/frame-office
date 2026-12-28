@@ -16,6 +16,7 @@ var _wahl := ""
 var _abgefragt := 0
 var _laeuft := false
 var _runde := 0
+var _ruhe := 0
 var _abdruck := ""
 var _gesperrt_bis := 0                 ## kurz nach einem Tastendruck gilt unsere Vermutung
 
@@ -27,7 +28,9 @@ func _ready() -> void:
 	t.wait_time = TAKT
 	t.autostart = true
 	t.timeout.connect(func() -> void:
-		if _sichtbar():
+		_ruhe += 1
+		# Spielt nirgends etwas, reicht alle sechs Sekunden ein Blick
+		if (alle or _ruhe % 3 == 0) and _sichtbar():
 			abfragen())
 	add_child(t)
 
@@ -45,7 +48,7 @@ func brauche(k: Control) -> void:
 
 
 func _sichtbar() -> bool:
-	return _kunden.any(func(k: Control) -> bool: return is_instance_valid(k) and k.is_visible_in_tree())
+	return _kunden.any(func(k: Control) -> bool: return is_instance_valid(k) and WidgetBasis.gesehen(k))
 
 
 ## Die Musik-App meldet sich, sobald sie spielt
