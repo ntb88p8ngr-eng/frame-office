@@ -10,6 +10,7 @@ const WEITE := 5.5
 var spieler: Spieler
 var _plaetze: Array[Platz] = []
 var _zuteilen := 0.0
+static var _rund := -1
 
 
 class Platz:
@@ -19,6 +20,7 @@ class Platz:
 	var flach := OpenXRCompositionLayerQuad.new()
 	var rund := OpenXRCompositionLayerCylinder.new()
 	var schirm: Schirm
+	var belegt := false
 	var _bgr := ShaderMaterial.new()
 
 	func _init(eltern: Node3D) -> void:
@@ -38,12 +40,18 @@ class Platz:
 			e.visible = false
 			eltern.add_child(e)
 
+	## Zeigt der Platz noch etwas, obwohl sein Bildschirm geschlossen ist?
+	func verwaist() -> bool:
+		return belegt and not is_instance_valid(schirm)
+
 	func nehmen(s: Schirm) -> void:
-		if schirm == s:
+		if schirm == s and belegt == (s != null):
 			return
 		if is_instance_valid(schirm):
 			schirm.als_ebene(false)
 		schirm = s
+		belegt = s != null
+		bild.texture = null
 		for e: OpenXRCompositionLayer in [flach, rund]:
 			e.visible = false
 			e.layer_viewport = null
@@ -53,10 +61,7 @@ class Platz:
 
 	func folgen(ursprung: Node3D) -> void:
 		if not is_instance_valid(schirm):
-			schirm = null
 			nehmen(null)
-			flach.visible = false
-			rund.visible = false
 			return
 		var q: Dictionary = schirm.ebenenmass()
 		var tex: Texture2D = q.textur
@@ -104,13 +109,23 @@ static func moeglich() -> bool:
 	return x != null and x.is_initialized()
 
 
+static func _rund_geht() -> bool:
+	if _rund < 0:
+		var e := OpenXRCompositionLayerCylinder.new()
+		_rund = 1 if e.is_natively_supported() else 0
+		e.free()
+	return _rund == 1
+
+
 func _process(dt: float) -> void:
 	_zuteilen -= dt
 	if _zuteilen <= 0:
 		_zuteilen = 0.3
 		_verteilen()
 	for p in _plaetze:
-		if p.schirm != null:
+		if p.verwaist():                    # Fenster geschlossen: seine scharfe Kopie muss mit weg
+			p.nehmen(null)
+		elif p.schirm != null:
 			p.folgen(spieler.ursprung)
 
 
@@ -119,7 +134,10 @@ func _verteilen() -> void:
 	if Einst.hole("schirm_ebenen") and Waechter.ebenen_frei and spieler.vr and moeglich():
 		var k := spieler.kamera.global_transform
 		for s in spieler.schirme:
-			if not is_instance_valid(s) or not s.is_visible_in_tree() or s.ebenenmass().is_empty():
+			if not is_instance_valid(s) or not s.is_visible_in_tree():
+				continue
+			var mass := s.ebenenmass()
+			if mass.is_empty() or mass.radius < INF and not _rund_geht():     # SteamVR auf der Frame kennt nur flache Ebenen
 				continue
 			var d := s.global_position - k.origin
 			if d.length() > WEITE or (-k.basis.z).dot(d.normalized()) < 0.1 or s.global_basis.z.dot(d) > 0:

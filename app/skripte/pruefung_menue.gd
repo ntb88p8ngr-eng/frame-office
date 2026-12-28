@@ -7,6 +7,7 @@ var p: Node
 func lauf(wer: Node) -> void:
 	p = wer
 	_daten()
+	await _kopien()
 	await _oberflaeche()
 
 
@@ -20,6 +21,22 @@ func _alle(d: Dictionary) -> Array:
 	l.append_array(d.aus)
 	l.sort()
 	return l
+
+
+## Schließt man ein Fenster, darf seine scharfe Kopie nicht in der Luft hängen bleiben
+func _kopien() -> void:
+	var h: Node3D = p.get_tree().current_scene
+	var platz := Scharf.Platz.new(h.spieler.ursprung)
+	h.scharf._plaetze.append(platz)
+	h.os_fenster()
+	var s: SchwebeSchirm = h.schwebende[-1]
+	platz.nehmen(s)
+	platz.folgen(h.spieler.ursprung)
+	var da := platz.flach.visible or platz.rund.visible
+	h._schweben_weg(s)
+	await p._warte(0.3)
+	p._soll("Geschlossenes Fenster lässt keine Kopie zurück", da and not platz.flach.visible and not platz.rund.visible and not platz.belegt and platz.flach.layer_viewport == null, [da, platz.flach.visible, platz.rund.visible, platz.belegt])
+	p._soll("Ebenen auf den Linsen sind ab Werk aus", not Einst.hole("schirm_ebenen"))
 
 
 func _daten() -> void:

@@ -19,6 +19,17 @@ unset QT_QPA_PLATFORM QT_STYLE_OVERRIDE QT_QPA_PLATFORMTHEME
 fehlt=$(for b in "$oben/bin/shell" "$oben/bin/streaming_client" "${qt:-$oben}"/plugins/platforms/libqxcb.so; do [ -f "$b" ] && ldd "$b" 2>/dev/null; done | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')
 [ -n "$fehlt" ] && echo "Der Brille fehlen Bibliotheken für Steam Link: $fehlt"
 
+bericht() { # was man zur Fehlersuche wissen muss
+	echo "----- Bericht Steam Link -----"
+	sed -n 's/^PRETTY_NAME=//p;s/^VERSION_ID=//p' /etc/os-release 2>/dev/null
+	echo "Paket: $(cat "$oben/version.txt" "$oben/.version" 2>/dev/null | head -2 | tr '\n' ' ')  Qt: ${qt:-keins}"
+	echo "Fehlende Bibliotheken: ${fehlt:-keine}"
+	file -b "$oben/bin/shell" 2>/dev/null | cut -c1-120
+	ls "$oben" "$oben/bin" "$oben/lib" 2>/dev/null | head -60 | tr '\n' ' '
+	echo
+	command -v podman distrobox flatpak
+}
+
 while true; do
 	beginn=$(date +%s)
 	"$oben/bin/shell" -platform xcb "$@"
@@ -36,6 +47,6 @@ while true; do
 		set --
 		continue
 	fi
-	[ "$code" -ne 0 ] && echo "Steam Link endete mit Code $code."
+	[ "$code" -ne 0 ] && { bericht; echo "Steam Link endete mit Code $code."; }
 	exit "$code"
 done

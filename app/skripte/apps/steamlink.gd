@@ -155,6 +155,8 @@ func _link_los() -> void:
 	_mond_laeuft = false
 	if f.is_empty():
 		_link_text.text = "Steam Link zeigt kein Fenster. " + Programme.fehler.right(400)
+		os.hinweis("Steam Link", "Der Start hat nicht geklappt. Mit dem Bericht lässt sich der Grund finden.", "Bericht kopieren", func() -> void:
+			DisplayServer.clipboard_set(FileAccess.get_file_as_string(Programme.protokoll()).right(6000)), 20)
 		return
 	os.fenster.verbinden(f)
 	if os.offen == self:

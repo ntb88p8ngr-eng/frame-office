@@ -15,7 +15,7 @@ const STANDARD := {
 	"tastatur_layout": "de", "tastatur_licht": true, "maus_tempo": 1.0, "hand_haut": "hell", "hand_neigung": 12, "tastatur_art": "schwebend", "eigene_orte": [], "startpunkt": "chef", "letzter_ort": {}, "steuerung_je_programm": {}, "bilder": [],
 	"effekte": 0.8, "umgebung": 0.5, "schritte": true, "flipper_ton": 0.9, "flipper_liste": [], "rekord_boxsack": 0, "rekord_papier": 0.0,
 	"licht_raeume": {}, "wand_inhalt": "dashboard",
-	"schirm_schaerfe": 1.3333, "schirm_ebenen": true,
+	"schirm_schaerfe": 1.3333, "schirm_ebenen": false, "ebenen_erprobt": false,
 	"leistung": 0, "stufe": 2, "randschaerfe": false,
 	"frage_geduld": 180.0, "leiter_ohne_frage": 3, "leiter_takt": 15.0, "leiter_anbieter": "", "leiter_modell": "", "budget_auftrag": 3.0, "budget_ziel": 15.0, "tokens_auftrag": 600000,
 	"stimme_agents": true, "sprechen_sofort": true, "tafeln": {},
@@ -36,6 +36,9 @@ var _schmutzig := false
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ordner())
 	_cfg.load(DATEI)
+	if not hole("ebenen_erprobt"):              # auf der Steam Frame zittern die Ebenen: einmal ausschalten, wer mag, schaltet sie wieder ein
+		_cfg.set_value("allgemein", "schirm_ebenen", false)
+		_cfg.set_value("allgemein", "ebenen_erprobt", true)
 	anwenden_ton()
 
 
