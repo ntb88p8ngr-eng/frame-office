@@ -33,6 +33,7 @@ var _gut := 0
 var _sperre := 0.0            # bis dahin keine höhere Stufe
 var _rueckfaelle := 0
 var _sichtbar := true
+var _sparstufe := 0
 var _traege := 0              ## so oft hintereinander kam ein Video zu langsam
 
 
@@ -49,6 +50,11 @@ func _ready() -> void:
 		_xr.connect("session_visible", func() -> void: _aktiv(false))
 	stufe = clampi(Einst.hole("stufe"), 0, STUFEN.size() - 1)
 	neu_einstellen()
+	Strom.geaendert.connect(func() -> void:
+		if _sparstufe != Strom.stufe:
+			_sparstufe = Strom.stufe
+			stufe = maxi(stufe, Strom.qualitaet())
+			_anwenden())
 
 
 func _aktiv(an: bool) -> void:
@@ -72,7 +78,7 @@ func _anwenden() -> void:
 	v.msaa_3d = Viewport.MSAA_2X if Waechter.sicher else Viewport.MSAA_4X
 	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
 	Fenster.hoechstens(s.stream, s.grob)
-	Schirm.grenze = s.schirm
+	Schirm.grenze = minf(s.schirm, Strom.STUFEN[Strom.stufe].schirm)
 	v.vrs_mode = Viewport.VRS_XR if _xr and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED
 	if _xr:
 		_xr.set("render_target_size_multiplier", s.aufl)
@@ -80,7 +86,7 @@ func _anwenden() -> void:
 		if raten:
 			raten.sort()
 			var ziel: float = raten[-1] if not raten.has(90.0) else 90.0
-			if stufe >= STUFEN.size() - 1:
+			if stufe >= STUFEN.size() - 1 or Strom.sparen():
 				for r: float in raten:
 					if r >= 72.0:
 						ziel = r
@@ -139,6 +145,8 @@ func _auswerten() -> void:
 	var n := entscheiden(stufe, float(_verpasst) / _n, 1.0 if _traege >= 3 else last, Time.get_ticks_msec() / 1000.0)
 	if _traege >= 3:
 		_traege = 0
+	if Strom.sparen():                      # beim Sparen nicht schöner werden, und bei wenig Akku nicht über seine Grenze
+		n = maxi(n, maxi(stufe, Strom.qualitaet()))
 	if n != stufe:
 		stufe = n
 		Einst.setze("stufe", n)

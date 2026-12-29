@@ -160,6 +160,11 @@ func senden(text: String) -> void:
 	if kennung.is_empty():
 		kennung = Gespraeche.kennung()
 	zeilen.append({"art": "ich", "text": text.strip_edges()})
+	if Strom.flug:
+		zeilen.append({"art": "fehler", "text": "Der Flugmodus ist an, ohne Netz kann ich nicht denken. Schalt ihn im Handmenü aus."})
+		_sichern()
+		fehler.emit(zeilen[-1].text)
+		return
 	if Abo.an():
 		stand.emit("denkt")
 		_weg(true, "")
@@ -276,6 +281,7 @@ func liste() -> Array[Dictionary]:
 		Werk.werkzeug("ziel_steuern", "Hält das ganze Büro an, lässt es weiterarbeiten oder schließt das Ziel ab.", {"aktion": {"type": "string", "enum": ["pause", "weiter", "abschliessen"]}}, ["aktion"]),
 		Werk.werkzeug("chef_bringen", "Bringt den Chef an einen Ort im Büro. Nur auf seine Bitte. Orte: " + ", ".join(Grundriss.orte.keys()), {"ort": Werk.feld("Kennung des Orts")}, ["ort"]),
 		Werk.werkzeug("fenster_schweben", "Öffnet ein schwebendes Chef-OS vor dem Chef, auf Wunsch mit einer App.", {"app": Werk.feld("Kennung der App, optional")}, []),
+		Werk.werkzeug("strom", "Akkustand der Brille ansehen oder den Stromsparmodus schalten.", {"sparen": {"type": "string", "enum": ["an", "aus", "auto"], "description": "Leer lassen, um nur nachzusehen"}}, []),
 		Werk.werkzeug("raumlicht", "Schaltet das Licht in dem Raum, in dem der Chef steht.", {"an": {"type": "boolean"}}, ["an"]),
 		Werk.werkzeug("fruehere_gespraeche", "Sucht in deinen früheren Gesprächen mit dem Chef, zum Beispiel wenn er fragt, was ihr neulich besprochen habt. Ohne Suchwort kommen die neuesten.", {"suche": Werk.feld("Ein oder zwei Suchwörter, optional")}, []),
 		Werk.werkzeug("selbst", "Dein eigener Platz: dem Chef folgen, dich auf den Schreibtisch setzen oder zu ihm kommen.", {"aktion": {"type": "string", "enum": ["folgen", "setzen", "herkommen"]}}, ["aktion"]),
@@ -359,6 +365,10 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 		"fenster_schweben":
 			haupt.os_fenster(String(a.get("app", "")))
 			return "Das Fenster schwebt vor dem Chef."
+		"strom":
+			if String(a.get("sparen", "")) in ["an", "aus", "auto"]:
+				Einst.setze("strom_sparen", a.sparen)
+			return "Akku: %s. Stromsparmodus: %s." % ["%d Prozent%s" % [Strom.prozent, ", lädt" if Strom.laedt else ""] if Strom.prozent >= 0 else "unbekannt", Strom.text()]
 		"raumlicht":
 			var k: Vector3 = haupt.spieler.kamera.global_position
 			var w := 1.0 if a.get("an", true) else 0.0
@@ -389,6 +399,8 @@ static func _beschreiben(n: String, a: Dictionary) -> String:
 			return "Bringt dich zu %s" % a.get("ort", "")
 		"fenster_schweben":
 			return "Öffnet ein Fenster"
+		"strom":
+			return "Sieht nach dem Akku" if String(a.get("sparen", "")).is_empty() else "Stromsparmodus: %s" % a.sparen
 		"raumlicht":
 			return "Schaltet das Licht"
 		"fruehere_gespraeche":

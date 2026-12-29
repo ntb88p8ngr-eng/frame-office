@@ -53,4 +53,5 @@ void fragment() {
 	float stufe = 4.0;
 	vec3 bild = textureLod(spiegel_a, uv, stufe).rgb * max(warm, 0.10) + textureLod(spiegel_b, uv, stufe).rgb * akzent;
 	ALBEDO = tonwert(mix(aus, mix(fluid, wachs, k), an) + min(bild, vec3(1.5)) * f + hervor * f);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

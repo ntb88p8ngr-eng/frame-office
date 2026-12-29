@@ -76,4 +76,5 @@ void fragment() {
 	float rand = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
 	float glanz = pow(max(dot(n, normalize(v + vec3(0.2, 1.0, 0.1))), 0.0), 28.0) * 0.12;
 	ALBEDO = tonwert(g * l * 1.35 + (rand * 0.10 + glanz) * (licht_a * warm_staerke + licht_b * akzent_licht + licht_c));
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

@@ -92,10 +92,11 @@ void fragment() {
 	vec3 farbe_aus = tonwert(mix(blech, glas, scheibe));
 	// Tief unten geht das Haus im Dunst der Stadt auf
 	vec3 r = normalize(ort - CAMERA_POSITION_WORLD);
-	float dunst = smoothstep(-45.0, -125.0, ort.y);
-	if (dunst > 0.0) {
+	float tief = smoothstep(-45.0, -125.0, ort.y);
+	if (tief > 0.0) {
 		vec3 e = pow(textureLod(stadt, richtung_uv(r), max(ruhige_stufe(dFdx(r), dFdy(r), textureSize(stadt, 0).x) + 0.4, 0.0)).rgb, vec3(0.45454545));
-		farbe_aus = mix(farbe_aus, tonwert(dekodieren(e)), dunst);
+		farbe_aus = mix(farbe_aus, tonwert(dekodieren(e)), tief);
 	}
 	ALBEDO = farbe_aus;
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

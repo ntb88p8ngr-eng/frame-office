@@ -24,4 +24,5 @@ void fragment() {
 	// Glas ist nur ein Hauch Licht auf der Scheibe, ohne Spiegelbild
 	vec3 licht = vec3(0.010, 0.011, 0.014) + vec3(0.010, 0.008, 0.006) * warm_staerke * schalter.x + akzent_licht * schalter.y * 0.004;
 	ALBEDO = tonwert(licht * (0.6 + glanz * 4.0));
+	ALBEDO *= 1.0 - dunst(length(VERTEX));
 }

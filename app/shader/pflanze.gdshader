@@ -20,4 +20,5 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = tonwert(licht);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

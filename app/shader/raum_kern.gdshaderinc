@@ -70,4 +70,5 @@ void fragment() {
 	schein = mix(vec3(dot(schein, vec3(0.30, 0.59, 0.11))), schein, 0.45) * (0.72 + 0.28 * n.y);
 	vec3 blank = schein * farbe;
 	ALBEDO = tonwert(mix(matt, blank, metall));
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

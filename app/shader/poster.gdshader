@@ -15,4 +15,5 @@ void fragment() {
 	float h = max(dot(l, vec3(0.333)), 1e-4);
 	l = mix(l, vec3(h), 0.45) * 2.6;               // Farben bleiben erkennbar, auch in warmem Licht
 	ALBEDO = mix(tonwert(t * l), t, leuchtet);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

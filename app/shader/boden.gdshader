@@ -29,7 +29,7 @@ void fragment() {
 	vec3 licht = texture(licht_a, UV2, -0.5).rgb * warm + texture(licht_b, UV2, -0.5).rgb * akzent + texture(licht_c, UV2, -0.5).rgb;
 	float nv = clamp(v.y, 0.0, 1.0);
 	float f = 0.030 + 0.26 * pow(1.0 - nv, 4.0);
-	vec3 matt = tonwert(farbe * licht);
+	vec3 matt = mix(tonwert(farbe * licht), nebel.rgb, dunst(length(VERTEX)));
 	if (planar > 0.5) {
 		// darunter liegt der gespiegelte Raum
 		ALBEDO = matt;

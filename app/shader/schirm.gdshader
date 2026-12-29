@@ -7,6 +7,7 @@ uniform sampler2D bild : source_color, filter_linear, repeat_disable;
 uniform float helligkeit = 1.0;
 uniform float bgr = 0.0;
 uniform float schaerfe = 0.35;
+global uniform vec4 nebel;
 
 void fragment() {
 	vec2 g = vec2(textureSize(bild, 0));
@@ -32,4 +33,5 @@ void fragment() {
 		c /= float(n * n);
 	}
 	ALBEDO = mix(c, c.bgr, bgr) * helligkeit;
+	if (nebel.w > 0.0) ALBEDO = mix(ALBEDO, nebel.rgb, smoothstep(nebel.w * 0.5, nebel.w * 0.97, length(VERTEX)));
 }

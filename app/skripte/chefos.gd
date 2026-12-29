@@ -57,7 +57,7 @@ var _balken: Button
 var _tastatur: Tastatur
 var _tast_an := false
 var _uhr: Label
-var _akku: Label
+var _netz := {}                 ## Name -> Symbol in der Statusleiste
 var _hinweise: VBoxContainer
 var widgets: WidgetLeiste
 var kennung := ""               ## welcher Monitor das ist, z. B. "chef", "studio2", "statistik3"; vor add_child setzen
@@ -340,30 +340,31 @@ func _statusleiste() -> void:
 	_uhr = UI.text("", 27, 650)
 	_uhr.position = Vector2(56, 18)
 	_leiste.add_child(_uhr)
-	var r := UI.zeile(14)
-	r.position = Vector2(1690, 18)
-	r.custom_minimum_size = Vector2(174, 0)
+	var r := UI.zeile(16)
+	r.position = Vector2(1470, 10)
+	r.custom_minimum_size = Vector2(394, 48)
 	r.alignment = BoxContainer.ALIGNMENT_END
-	for s in ["wlan", "akku"]:
-		var i := UI.bildflaeche(load("res://icons/z_%s.svg" % s))
-		i.custom_minimum_size = Vector2(34, 34)
-		if s == "akku":
-			_akku = UI.text("", 24, 600)
-			r.add_child(i)
-			r.add_child(_akku)
-		else:
-			r.add_child(i)
+	for n in ["flug", "wlan"]:
+		var i := UI.bildflaeche(load("res://icons/z_%s.svg" % n))
+		i.custom_minimum_size = Vector2(42, 42)
+		i.size_flags_vertical = SIZE_SHRINK_CENTER
+		_netz[n] = i
+		r.add_child(i)
+	r.add_child(AkkuSymbol.new(46.0))
+	Strom.geaendert.connect(_strom_zeigen)
+	_strom_zeigen()
 	_leiste.add_child(r)
 
 
+func _strom_zeigen() -> void:
+	_netz.flug.visible = Strom.flug
+	_netz.wlan.visible = not Strom.flug
+	if _leiste.visible:
+		_bewegt(60)
+
+
 static func akku() -> int:
-	var d := DirAccess.open("/sys/class/power_supply")
-	if d:
-		for n in d.get_directories():
-			var p := "/sys/class/power_supply/%s/" % n
-			if FileAccess.get_file_as_string(p + "type").strip_edges() == "Battery" and FileAccess.file_exists(p + "capacity"):
-				return int(FileAccess.get_file_as_string(p + "capacity"))
-	return -1
+	return Strom.prozent
 
 
 func _sekunde() -> void:
@@ -372,9 +373,6 @@ func _sekunde() -> void:
 	_uhr.text = "%02d:%02d" % [t.hour, t.minute]
 	if widgets:
 		widgets.takt()
-	if t.second % 20 == 0 or _akku.text.is_empty():
-		var a := akku()
-		_akku.text = "%d %%" % a if a >= 0 else "Netz"
 	if alt != _uhr.text and _leiste.visible and offen and offen.rate < 1.0:
 		_bewegt(60)
 

@@ -42,4 +42,5 @@ void fragment() {
 	c += akzent_licht * (licht_an * (s * 0.62 + 0.10 * (1.0 - tief) * (1.0 - tief)) + COLOR.a * (0.05 + s * 0.8));
 	c += hervor * vec3(1.0, 0.72, 0.45) * 0.05;
 	ALBEDO = tonwert(c);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

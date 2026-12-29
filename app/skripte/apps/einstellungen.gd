@@ -20,7 +20,7 @@ const BEREICHE := [
 	["controller", "Controller", "Was welche Taste macht", "#7c6bff"],
 	["tastatur", "Tastatur und Sprache", "Belegung, Art, Spracheingabe", "#5b6474"],
 	["ton", "Töne", "Geräusche, Flipper, Schritte", "#ff5a6e"],
-	["leistung", "Bild und Leistung", "Qualität, Bildrate", "#ff9f2e"],
+	["leistung", "Bild und Leistung", "Qualität, Stromsparen, Flugmodus", "#ff9f2e"],
 	["programme", "Programme und Stream", "Linux-Programme, Weitergabe", "#20b3a8"],
 	["helfer", "ChefAI und Figuren", "Aussehen, Helfer, Rückfragen", "#4aa8e0"],
 	["zugaenge", "KI-Zugänge", "API-Keys für Claude und die Agents", "#d9774f"],
@@ -570,6 +570,23 @@ func _leistung() -> void:
 		["Stufe", _wahl(["Automatisch", "Schön", "Ausgewogen", "Schnell"], "leistung", [0, 1, 2, 3], 110)],
 		["", _messung],
 	])
+	var strom := UI.text("", 27, 480, UI.LEISE)
+	var flug := UI.schalter(Strom.flug, func(w: bool) -> void: Strom.flug_setzen(w))
+	var malen := func() -> void:
+		strom.text = "%s  ·  Akku %s" % [Strom.text(), "%d %%%s" % [Strom.prozent, ", lädt" if Strom.laedt else ""] if Strom.prozent >= 0 else "nicht gefunden"] if not Strom.meldung else Strom.meldung
+		flug.set_pressed_no_signal(Strom.flug)
+		flug.set_meta("x", 1.0 if Strom.flug else 0.0)
+		flug.queue_redraw()
+	Strom.geaendert.connect(malen)
+	strom.tree_exiting.connect(func() -> void: Strom.geaendert.disconnect(malen))
+	_gruppe("Strom", [
+		["Stromsparmodus", _wahl(["Aus", "An", "Automatisch"], "strom_sparen", ["aus", "an", "auto"], 130)],
+		["Automatisch ab", _wahl(["40 %", "30 %", "20 %", "10 %"], "strom_ab", [40, 30, 20, 10], 100)],
+		["", strom],
+		["Flugmodus", flug],
+	])
+	malen.call()
+	_inhalt.add_child(TeamUI.absatz("Stromsparen verkürzt zuerst nur die Sicht: Die Ferne verschwindet im Nebel und wird nicht mehr gezeichnet, die Bildqualität bleibt. Erst unter 15 Prozent wird auch das Bild einfacher. Der Flugmodus schaltet das WLAN ab, ein laufender PC-Stream endet dabei. Bluetooth bleibt an, damit deine Controller verbunden bleiben.", 24, 440, UI.LEISE))
 	_gruppe("Einzelheiten", [
 		["Boden wie ein Spiegel", _an_aus("boden_spiegel")],
 		["Bildrand gröber zeichnen (Versuch)", _an_aus("randschaerfe")],

@@ -37,4 +37,5 @@ void fragment() {
 		}
 	}
 	ALBEDO = tonwert(c);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

@@ -497,7 +497,7 @@ func _leiter_sagen(text: String) -> void:
 ## Antwort beendet, ohne etwas zu verteilen, wenn sein Anbieter gerade nicht antwortet oder nach einem Neustart.
 ## Dann stößt ihn das Büro an, erst von selbst, nach dem dritten Mal entscheidet der Chef.
 func _stillstand() -> void:
-	if ziel_stand != "laeuft" or leiter == null or not _werke.has(leiter.id):
+	if ziel_stand != "laeuft" or leiter == null or not _werke.has(leiter.id) or Strom.flug:      # im Flugmodus wartet das Büro einfach
 		_still_seit = 0
 		return
 	var w: WerkLeiter = _werke[leiter.id]

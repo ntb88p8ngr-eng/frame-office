@@ -27,4 +27,5 @@ void fragment() {
 		c = akzent_licht * schalter.y * mix(1.0, 2.6, smoothstep(0.0, 3.0, y)) * mix(0.8, 1.1, welle) + vec3(0.02);
 	}
 	ALBEDO = tonwert(c);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

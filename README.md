@@ -200,6 +200,10 @@ Licht und Spiegelbilder sind in Blender vorberechnet, zur Laufzeit gibt es keine
 Dazu misst die App Bildrate und Grafikzeit und wählt aus fünf Qualitätsstufen. Fehlen Bilder, geht sie sofort eine Stufe zurück.
 Die Messwerte stehen unter Einstellungen → Leistung, dort lässt sich die Stufe auch fest wählen.
 
+### Strom und Flugmodus
+
+Der Stromsparmodus (Einstellungen → Bild und Leistung, Handmenü oder ChefAI) schaltet sich auf Wunsch von selbst ein, wenn der Akku unter 20 Prozent fällt. Zuerst wird nur die Sicht kürzer: Die Ferne verschwindet im Nebel und wird nicht mehr gezeichnet. Erst unter 15 Prozent wird auch das Bild einfacher. Der Flugmodus schaltet das WLAN der Brille ab, Bluetooth bleibt für die Controller an.
+
 ## Updates
 
 Jeder Push auf `main` wird geprüft und als Release gebaut. Frame Office startet sofort mit der installierten Version und lädt Neues nebenher. Ein abgebrochener Download geht beim nächsten Mal weiter, die Prüfsumme wird immer geprüft. Ist alles da, bietet die App einen Neustart an. Danach sucht sie alle 30 Minuten.

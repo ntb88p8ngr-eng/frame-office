@@ -64,4 +64,5 @@ void fragment() {
 	vec3 leucht = mix(vec3(1.0), farbe * 1.5, 0.55) * 2.6 * zeilen;
 	vec3 c = vec3(0.006) + umgebung * (0.03 + rand * 0.7 + 0.25 * smoothstep(0.35, 0.8, n.y));
 	ALBEDO = tonwert(mix(c, leucht, an) + farbe * schein);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

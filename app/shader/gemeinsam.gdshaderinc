@@ -1,6 +1,12 @@
 global uniform float warm_staerke;
 global uniform vec3 akzent_licht;
 global uniform float belichtung;
+global uniform vec4 nebel;          // rgb: Farbe, w: ab hier ist alles Nebel (Meter), 0 = keiner
+
+// Stromsparen: Die Ferne geht in Nebel über, dahinter wird nichts mehr gezeichnet
+float dunst(float abstand) {
+	return nebel.w > 0.0 ? smoothstep(nebel.w * 0.38, nebel.w * 0.96, abstand) : 0.0;
+}
 
 // AgX-Tonwertkurve (vereinfachte Fassung), Ergebnis wieder linear für die Ausgabe
 vec3 tonwert(vec3 c) {

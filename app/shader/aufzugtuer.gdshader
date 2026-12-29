@@ -35,4 +35,5 @@ void fragment() {
 	}
 	c *= vec3(0.33, 0.29, 0.24) * warm_staerke * schalter.x + akzent_licht * 0.30 * schalter.y + vec3(0.010, 0.012, 0.018);
 	ALBEDO = tonwert(c);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

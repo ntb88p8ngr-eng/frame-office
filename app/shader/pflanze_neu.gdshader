@@ -79,4 +79,5 @@ void fragment() {
 	// durchscheinendes Licht ist gelbgrün
 	vec3 farbe = mix(f, f * vec3(1.25, 1.15, 0.6), durch * (1.0 - oben));
 	ALBEDO = tonwert(farbe * licht * 1.9);
+	ALBEDO = mix(ALBEDO, nebel.rgb, dunst(length(VERTEX)));
 }

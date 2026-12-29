@@ -9,6 +9,62 @@ func lauf(wer: Node) -> void:
 	_daten()
 	await _kopien()
 	await _oberflaeche()
+	await _strom()
+
+
+## Akku lesen, Stufen des Stromsparens (erst Nebel, dann Qualität), Flugmodus mit nachgestelltem nmcli
+func _strom() -> void:
+	var o := OS.get_cache_dir().path_join("fo-strom-%d" % OS.get_process_id())
+	for n in ["BAT0", "controller"]:
+		DirAccess.make_dir_recursive_absolute(o.path_join(n))
+	var schreib := func(n: String, t: String) -> void:
+		var f := FileAccess.open(o.path_join(n), FileAccess.WRITE)
+		f.store_string(t + "\n")
+		f.close()
+	schreib.call("controller/type", "Battery")
+	schreib.call("controller/scope", "Device")
+	schreib.call("controller/capacity", "7")
+	schreib.call("BAT0/type", "Battery")
+	schreib.call("BAT0/capacity", "18")
+	schreib.call("BAT0/status", "Discharging")
+	var vorher := Strom.ordner
+	var wahl: String = Einst.hole("strom_sparen")
+	var h: Node3D = p.get_tree().current_scene
+	Einst.setze("strom_sparen", "auto")
+	Strom.ordner = o
+	Strom.messen()
+	p._soll("Akku: der der Brille, nicht der des Controllers", Strom.prozent == 18 and not Strom.laedt, Strom.prozent)
+	p._soll("Stromsparen: von selbst unter 20 Prozent, noch ohne Abstriche am Bild", Strom.stufe == 2 and Strom.qualitaet() == 0, Strom.stufe)
+	h.spieler.setzen("chef")
+	for i in 60:
+		await p._warte(0.1)
+		if h.spieler.kamera.far <= 15.51:
+			break
+	p._soll("Stromsparen: Sicht endet im Nebel", is_equal_approx(h.spieler.kamera.far, 15.5), h.spieler.kamera.far)
+	schreib.call("BAT0/capacity", "12")
+	Strom.messen()
+	p._soll("Stromsparen: bei wenig Akku auch einfacheres Bild", Strom.stufe == 3 and Strom.qualitaet() == 3 and h.leistung.stufe >= 3, [Strom.stufe, h.leistung.stufe])
+	schreib.call("BAT0/status", "Charging")
+	Strom.messen()
+	p._soll("Stromsparen: am Kabel wieder aus", Strom.stufe == 0 and Strom.laedt)
+	p._soll("Stromsparen: von Hand auch am Kabel", Strom.stufe_fuer("an", 20, 90, true) == 1 and Strom.stufe_fuer("aus", 20, 3, false) == 0 and Strom.stufe_fuer("auto", 20, -1, false) == 0)
+	for i in 80:
+		await p._warte(0.1)
+		if h.spieler.kamera.far == 200.0:
+			break
+	p._soll("Stromsparen: Nebel zieht wieder ab", h.spieler.kamera.far == 200.0, h.spieler.kamera.far)
+	schreib.call("nmcli", "#!/bin/sh\n[ -n \"$3\" ] && { [ \"$3\" = off ] && echo disabled > %s/funk || echo enabled > %s/funk; }\ncat %s/funk 2>/dev/null || echo enabled" % [o, o, o])
+	OS.execute("chmod", ["+x", o.path_join("nmcli")])
+	var pfad := OS.get_environment("PATH")
+	OS.set_environment("PATH", o + ":" + pfad)
+	await Strom.flug_setzen(true)
+	var an := Strom.flug and Strom.meldung.is_empty()
+	await Strom.flug_setzen(false)
+	p._soll("Flugmodus: WLAN aus und wieder an", an and not Strom.flug, [an, Strom.flug, Strom.meldung])
+	OS.set_environment("PATH", pfad)
+	Einst.setze("strom_sparen", wahl)
+	Strom.ordner = vorher
+	Strom.messen()
 
 
 func _alle(d: Dictionary) -> Array:
