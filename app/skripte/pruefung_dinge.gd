@@ -763,7 +763,7 @@ func _raeume(r: Dictionary) -> void:
 	for d in Ding.alle:
 		n[d.heim_raum] = n.get(d.heim_raum, 0) + 1
 	p._soll("Jeder Raum hat seine Dinge", n.get("gym", 0) >= 20 and n.get("kantine", 0) >= 30 and n.get("team_ost", 0) >= 10 and n.get("treff", 0) >= 8 and n.get("chef2", 0) >= 10, n)
-	p._soll("Schalter in jedem Raum", x.schalter.size() == 15, x.schalter.keys())
+	p._soll("Schalter in jedem Raum", x.schalter.size() == Lebendig.RAEUME.size(), x.schalter.keys())
 	for raum: String in ["gym", "team_ost", "leiter", "treff", "chef2", "kantine"]:
 		h.spieler.setzen(raum)
 		await _bild()

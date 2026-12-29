@@ -97,6 +97,7 @@ func _tippen(ta: Tischtastatur, r: Dictionary, li: Dictionary) -> void:
 	var l: LineEdit = c.get_node("Text")
 	h.spieler.aktiv = h.monitor
 	l.grab_focus()
+	Tischtastatur.warten = 4000                    # ein Bild dauert hier manchmal länger als die Zeit bis zur Wiederholung
 	d._hin(li, Vector3(-0.3, 1.0, 1.0))
 	var ort := ta.global_transform
 	d._tipp(r, ta.ort_von(ta.nummer(KEY_H)) + Vector3(0, 0.03, 0), VORN)
@@ -117,8 +118,10 @@ func _tippen(ta: Tischtastatur, r: Dictionary, li: Dictionary) -> void:
 	await _taste(ta, r, ta.nummer(KEY_E))
 	p._soll("Akzent wartet auf den Buchstaben", l.text.ends_with("@é"), l.text)
 	var vorher := l.text.length()
+	Tischtastatur.warten = 440
 	await _taste(ta, r, ta.nummer(KEY_BACKSPACE), 0.75)
 	p._soll("Gehaltene Taste wiederholt", vorher - l.text.length() >= 5, [vorher, l.text])
+	Tischtastatur.warten = 4000
 	l.text = "weg damit"
 	await _taste(ta, r, ta.nummer(KEY_CTRL))
 	await _taste(ta, r, ta.nummer(KEY_A))

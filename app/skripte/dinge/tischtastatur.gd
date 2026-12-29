@@ -11,12 +11,12 @@ const NEIGUNG := 0.06966
 const OBEN := 0.0048                ## Kappe über der Tastenebene
 const KUPPE := 0.0064               ## Dicke der Fingerkuppe
 const PX := 128                     ## Schriftbild: Bildpunkte je Taste
-const WARTEN := 440                 ## ms bis zur Wiederholung
 const TAKT := 36
 const DUNKEL := Color(0.030, 0.031, 0.036)
 const HELL := Color(0.062, 0.064, 0.072)
 const AKZENT := Color(0.40, 0.125, 0.030)
 
+static var warten := 440            ## ms bis zur Wiederholung; im Selbsttest länger, dort sind die Bilder langsam
 static var _netze := {}
 static var _bilder := {}            ## Belegung -> Schriftbild
 static var _malt := false
@@ -330,7 +330,7 @@ func druecken(n: int, h: Hand = null) -> void:
 	var t: Dictionary = tasten[n].t
 	_soll[n] = 1.0
 	_regt = true
-	_unten[n] = {"wieder": Time.get_ticks_msec() + WARTEN, "z": "", "halter": [], "ziel": null, "folge": false}
+	_unten[n] = {"wieder": Time.get_ticks_msec() + warten, "z": "", "halter": [], "ziel": null, "folge": false}
 	getippt += 1
 	set_process(true)
 	Klang.spiele("taste", ort_von(n), 0.42, randf_range(0.94, 1.06) * (0.82 if float(t.breite) > 1.6 else 1.0))

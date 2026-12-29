@@ -126,6 +126,8 @@ func antippen(h: Hand = null, _wo := Vector3.ZERO) -> void:
 
 
 func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_tempo = move_toward(_tempo, 1.0 if laeuft else 0.0, dt * 0.9)
 	_zeit += dt * TAKT * _tempo
 	if _zeit < 1.0:
