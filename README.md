@@ -94,6 +94,8 @@ Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach �
 - *Fernbedienung*: Stick und Tasten werden zu Pfeiltasten, Enter und Zurück, ideal für YouTube TV.
 - *Gamepad*: ein virtueller Controller, den Spiele erkennen. Der Laser bedient dann nur noch die Leiste, sie kommt am oberen Bildrand.
 
+**Eine Zwischenablage für alles:** Was du im Chef-OS kopierst, liegt sofort in jedem Linux-Programm, im Linux-Desktop und in SteamOS bereit, und umgekehrt. Jeder Text im Chef-OS lässt sich mit Rechtsklick kopieren. Was ein Passwortmanager als geheim kennzeichnet, wandert nicht weiter. Abschalten: Einstellungen → Programme und Stream. In einen gestreamten PC (Steam Link, Moonlight) kommt der Text über „Einfügen“ auf der schwebenden Tastatur: Frame Office tippt ihn dort ein, mit der Belegung aus Einstellungen → Tastatur und Sprache. Sie muss zu der des PCs passen.
+
 **Hinaus geht es immer gleich:** B halten oder Menütaste (beim Gamepad die Menütaste halten), oder das ✕ oben links im Bild. Es erscheint, sobald sich der Laser im Bild bewegt; daneben liegt „Zurück“. Videos halten dabei an, Musik läuft weiter. Schaust du woanders hin oder hältst beide Greiftasten, gehören die Controller wieder dir.
 
 **Bildrate der Programme:** Das Fenster, auf das du schaust, läuft mit bis zu 60 Bildern je Sekunde, die anderen langsamer. Dauert das Abholen der Bilder zu lange, werden sie bei Bewegung kleiner übertragen und im Stillstand scharf nachgereicht. Die Leiste zeigt Bilder je Sekunde, Abholzeit und Bildgröße. YouTube TV startet in 720p, 1080p ist in seiner App wählbar.

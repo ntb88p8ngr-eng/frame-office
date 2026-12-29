@@ -79,7 +79,7 @@ jobs:
           export FO_NUR=aufgaben,eingaben,teleport,steuern,text
           timeout -k 10 600 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --path app --rendering-driver vulkan --audio-driver Dummy --resolution 640x360 -- --flach --test > pruefung.txt 2>&1 || true
           pkill godot || true
-          grep -E "FEHLER|ERROR|PRUEFUNG" pruefung.txt | head -40
+          grep -E "FEHLER|ERROR|PRUEFUNG" pruefung.txt | grep -v "dbus/" | head -40
           grep -q "PRUEFUNG BESTANDEN" pruefung.txt
           ! grep "SCRIPT ERROR" pruefung.txt
 
@@ -91,7 +91,7 @@ jobs:
           mkdir -p aus/app
           ~/godot/godot --headless --path app --export-release "Steam Frame" "$PWD/aus/app/frame-office.arm64"
           helfer/bauen.sh aus/app aarch64
-          cp starter/frame-office.sh starter/steamlink-holen.sh starter/steamlink-start.sh starter/steamlink-teile.sh starter/sprache-holen.sh starter/claude-holen.sh starter/adresse-merken.sh starter/desktop-start.sh app/icons/app.svg aus/app/
+          cp starter/frame-office.sh starter/steamlink-holen.sh starter/steamlink-start.sh starter/steamlink-teile.sh starter/sprache-holen.sh starter/claude-holen.sh starter/adresse-merken.sh starter/desktop-ablage.sh starter/desktop-start.sh app/icons/app.svg aus/app/
           mv aus/app/app.svg aus/app/frame-office.svg
           echo "$version" > aus/app/version.txt
           file aus/app/frame-office.arm64 | grep -q "ARM aarch64"

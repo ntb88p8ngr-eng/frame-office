@@ -47,7 +47,8 @@
 	FN(XSelectInput) FN(XChangeProperty) FN(XResizeWindow) FN(XFreePixmap) FN(XInternAtom) FN(XGetWindowProperty) FN(XTranslateCoordinates) \
 	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow) FN(XDisplayKeycodes) FN(XGetKeyboardMapping) \
 	FN(XChangeKeyboardMapping) FN(XQueryKeymap) FN(XCreatePixmap) \
-	FN(XGetTransientForHint) FN(XGetSelectionOwner) FN(XConvertSelection) FN(XCreateSimpleWindow)
+	FN(XGetTransientForHint) FN(XGetSelectionOwner) FN(XConvertSelection) FN(XCreateSimpleWindow) \
+	FN(XSetSelectionOwner) FN(XSendEvent)
 X11_LISTE
 FN(XShmQueryExtension) FN(XShmCreateImage) FN(XShmAttach) FN(XShmDetach) FN(XShmGetImage)
 FN(XCompositeQueryExtension) FN(XCompositeNameWindowPixmap) FN(XCompositeRedirectWindow)
@@ -80,6 +81,7 @@ static int laden(void)
 	HOL(e, XShmQueryExtension); HOL(e, XShmCreateImage); HOL(e, XShmAttach); HOL(e, XShmDetach); HOL(e, XShmGetImage);
 	HOL(c, XCompositeQueryExtension); HOL(c, XCompositeNameWindowPixmap); HOL(c, XCompositeRedirectWindow);
 	HOL(x, XCreatePixmap); HOL(x, XGetTransientForHint); HOL(x, XGetSelectionOwner); HOL(x, XConvertSelection); HOL(x, XCreateSimpleWindow);
+	HOL(x, XSetSelectionOwner); HOL(x, XSendEvent);
 	HOL(d, XDamageDestroy);
 	HOL(d, XDamageQueryExtension); HOL(d, XDamageCreate); HOL(d, XDamageSubtract);
 	HOL(r, XRenderQueryExtension); HOL(r, XRenderFindVisualFormat); HOL(r, XRenderFindStandardFormat); HOL(r, XRenderCreatePicture);
@@ -366,6 +368,8 @@ static void eingabe(Display *d, Window w, char *z)
 		p_button(d, (unsigned)a, False, 0);
 	} else if (sscanf(z, "k %lu %d", &k, &b) == 2 && p_key) {
 		taste(d, k, b != 0);
+	} else if (sscanf(z, "c %d %d", &a, &b) == 2 && p_key && a > 7 && a < 256) {
+		p_key(d, (unsigned)a, b != 0, 0);           /* Taste nach ihrer Stelle: für gestreamte PCs, die ihre eigene Belegung haben */
 	} else if (sscanf(z, "r %d", &a) == 1) {
 		if (a >= 1 && a <= 120) takt = 1.0 / a;
 	} else if (sscanf(z, "s %d", &a) == 1) {
@@ -843,6 +847,171 @@ static int ablage(const char *nur)
 	return 0;
 }
 
+/* Gemeinsame Zwischenablage: fenster ablage-dienst [teilen]
+ * Jedes Programm läuft in einem eigenen X-Server mit eigener Zwischenablage. Dieser Dienst legt, was auf der Standardeingabe ankommt
+ * ("LÄNGE\n" und der Text), in allen ab, auch in denen, die später dazukommen. Mit "teilen" wandert auch das weiter, was in einem
+ * Programm kopiert wird; was ein Passwortmanager als geheim kennzeichnet, nicht. Je X-Server ein Kind: Stirbt einer, stört das die anderen nicht. */
+#define ABLAGE_MAX 200000
+
+static int ganz(int fd, void *p, size_t n, int schreiben)
+{
+	for (char *c = p; n;) {
+		ssize_t g = schreiben ? write(fd, c, n) : read(fd, c, n);
+		if (g < 0 && errno == EINTR) continue;
+		if (g <= 0) return 0;
+		c += g;
+		n -= (size_t)g;
+	}
+	return 1;
+}
+
+static void ablage_kind(const char *dn, int rein, int raus, int teilen)
+{
+	Display *d = p_XOpenDisplay(dn);
+	if (!d) _exit(0);
+	Atom abl = p_XInternAtom(d, "CLIPBOARD", False), ziele = p_XInternAtom(d, "TARGETS", False), utf8 = p_XInternAtom(d, "UTF8_STRING", False);
+	Atom text = p_XInternAtom(d, "TEXT", False), mime = p_XInternAtom(d, "text/plain;charset=utf-8", False), mime2 = p_XInternAtom(d, "text/plain", False);
+	Atom geheim = p_XInternAtom(d, "x-kde-passwordManagerHint", False), stempel = p_XInternAtom(d, "TIMESTAMP", False);
+	Window f = p_XCreateSimpleWindow(d, p_XDefaultRootWindow(d), 0, 0, 1, 1, 0, 0, 0);
+	char *t = NULL;
+	uint32_t n = 0;
+	unsigned long zeit = 1;
+	Window besitzer = p_XGetSelectionOwner(d, abl);
+	p_XSync(d, False);
+	for (;;) {
+		while (p_XPending(d)) {
+			XEvent ev;
+			p_XNextEvent(d, &ev);
+			if (ev.type != SelectionRequest) continue;
+			XSelectionRequestEvent *q = &ev.xselectionrequest;
+			XEvent a = {0};
+			a.xselection = (XSelectionEvent){ .type = SelectionNotify, .display = d, .requestor = q->requestor, .selection = q->selection, .target = q->target, .property = q->property ? q->property : q->target, .time = q->time };
+			Atom p = a.xselection.property;
+			if (q->selection != abl || !t) a.xselection.property = None;
+			else if (q->target == ziele) {
+				Atom z[] = { ziele, stempel, utf8, mime, mime2, text, XA_STRING };
+				p_XChangeProperty(d, q->requestor, p, XA_ATOM, 32, PropModeReplace, (unsigned char *)z, 7);
+			} else if (q->target == stempel) p_XChangeProperty(d, q->requestor, p, XA_INTEGER, 32, PropModeReplace, (unsigned char *)&zeit, 1);
+			else if (q->target == utf8 || q->target == mime || q->target == mime2 || q->target == text || q->target == XA_STRING)
+				p_XChangeProperty(d, q->requestor, p, q->target == text ? utf8 : q->target, 8, PropModeReplace, (unsigned char *)t, (int)n);
+			else a.xselection.property = None;
+			p_XSendEvent(d, q->requestor, False, 0, &a);
+			p_XFlush(d);
+		}
+		/* hat hier jemand etwas Neues kopiert? */
+		Window jetzt_ = p_XGetSelectionOwner(d, abl);
+		if (jetzt_ != besitzer) {
+			besitzer = jetzt_;
+			if (teilen && jetzt_ != None && jetzt_ != f) {
+				unsigned long k = 0;
+				int form = 0, heikel = 0;
+				unsigned char *p = auswahl(d, f, ziele, &k, &form);
+				for (unsigned long i = 0; p && form == 32 && i < k; i++) heikel |= ((Atom *)p)[i] == geheim;
+				p = heikel ? NULL : auswahl(d, f, utf8, &k, &form);
+				if (p && form == 8 && k && k <= ABLAGE_MAX) {
+					uint32_t l = (uint32_t)k;
+					if (!ganz(raus, &l, sizeof l, 1) || !ganz(raus, p, l, 1)) _exit(0);
+				}
+			}
+		}
+		struct pollfd pf[2] = {{rein, POLLIN, 0}, {ConnectionNumber(d), POLLIN, 0}};
+		poll(pf, 2, 400);
+		if (pf[0].revents & POLLIN) {
+			uint32_t l;
+			if (!ganz(rein, &l, sizeof l, 0) || l > ABLAGE_MAX) _exit(0);
+			char *neu = malloc(l + 1);
+			if (!neu || !ganz(rein, neu, l, 0)) _exit(0);
+			free(t);
+			t = neu;
+			n = l;
+			zeit = (unsigned long)(uint32_t)(jetzt() * 1000);
+			p_XSetSelectionOwner(d, abl, f, CurrentTime);
+			besitzer = f;
+			p_XSync(d, False);
+		} else if (pf[0].revents & (POLLHUP | POLLERR)) _exit(0);
+	}
+}
+
+static int ablage_dienst(int teilen)
+{
+	struct { int nr, rein, raus; pid_t pid; } k[48];
+	int anz = 0;
+	char *t = NULL;
+	uint32_t n = 0;
+	double naechst = 0;
+	signal(SIGPIPE, SIG_IGN);
+	signal(SIGCHLD, SIG_DFL);
+	for (;;) {
+		if (jetzt() >= naechst) {                      /* neue X-Server suchen, tote vergessen */
+			naechst = jetzt() + 1.5;
+			for (int i = 0; i < anz; i++)
+				if (waitpid(k[i].pid, NULL, WNOHANG)) {
+					close(k[i].rein);
+					close(k[i].raus);
+					k[i--] = k[--anz];
+				}
+			DIR *o = opendir("/tmp/.X11-unix");
+			struct dirent *e;
+			while (o && (e = readdir(o)) && anz < 48) {
+				int nr, a[2], b[2], schon = 0;
+				char rest;
+				if (sscanf(e->d_name, "X%d%c", &nr, &rest) != 1) continue;
+				for (int i = 0; i < anz; i++) schon |= k[i].nr == nr;
+				if (schon || pipe(a) || pipe(b)) continue;
+				pid_t p = fork();
+				if (p == 0) {
+					char dn[24];
+					close(a[1]);
+					close(b[0]);
+					for (int i = 0; i < anz; i++) { close(k[i].rein); close(k[i].raus); }
+					close(0);
+					snprintf(dn, sizeof dn, ":%d", nr);
+					ablage_kind(dn, a[0], b[1], teilen);
+				}
+				close(a[0]);
+				close(b[1]);
+				k[anz].nr = nr; k[anz].rein = a[1]; k[anz].raus = b[0]; k[anz].pid = p;
+				anz++;
+				if (t && ganz(a[1], &n, sizeof n, 1)) ganz(a[1], t, n, 1);
+			}
+			if (o) closedir(o);
+		}
+		struct pollfd pf[49] = {{0, POLLIN, 0}};
+		for (int i = 0; i < anz; i++) pf[i + 1] = (struct pollfd){k[i].raus, POLLIN, 0};
+		poll(pf, (nfds_t)anz + 1, 500);
+		char *neu = NULL;
+		uint32_t l = 0;
+		int von = -1;
+		if (pf[0].revents) {
+			char z[16];
+			size_t i = 0;
+			while (i < sizeof z - 1) {
+				if (!ganz(0, z + i, 1, 0)) goto ende;
+				if (z[i] == '\n') break;
+				i++;
+			}
+			z[i] = 0;
+			l = (uint32_t)strtoul(z, NULL, 10);
+			if (l > ABLAGE_MAX || !(neu = malloc(l + 1)) || !ganz(0, neu, l, 0)) goto ende;
+		} else
+			for (int i = 0; i < anz && !neu; i++)
+				if (pf[i + 1].revents & POLLIN) {
+					if (!ganz(k[i].raus, &l, sizeof l, 0) || l > ABLAGE_MAX || !(neu = malloc(l + 1)) || !ganz(k[i].raus, neu, l, 0)) { free(neu); neu = NULL; continue; }
+					von = i;
+				}
+		if (!neu) continue;
+		free(t);
+		t = neu;
+		n = l;
+		for (int i = 0; i < anz; i++)
+			if (i != von && ganz(k[i].rein, &n, sizeof n, 1)) ganz(k[i].rein, t, n, 1);
+		if (von >= 0) { puts("neu"); fflush(stdout); }     /* nur, dass etwas kopiert wurde, nicht was */
+	}
+ende:
+	for (int i = 0; i < anz; i++) kill(k[i].pid, SIGTERM);
+	return 0;
+}
+
 int gamepad(void);
 int mikro(const char *von);
 int mikros(void);
@@ -854,6 +1023,7 @@ int main(int n, char **a)
 	if (n == 2 && !strcmp(a[1], "mikros")) return mikros();
 	if (!laden()) { puts("fehler X11 fehlt"); return 2; }
 	if (n == 2 && !strcmp(a[1], "liste")) return liste(0);
+	if (n >= 2 && !strcmp(a[1], "ablage-dienst")) return ablage_dienst(n > 2 && !strcmp(a[2], "teilen"));
 	if (n >= 2 && !strcmp(a[1], "ablage")) return ablage(n > 2 ? a[2] : NULL);
 	if (n == 2 && !strcmp(a[1], "alles")) {
 		kleinste_b = kleinste_h = 48;

@@ -218,6 +218,13 @@ func rad(hoch: bool) -> void:
 
 
 func taste(e: InputEventKey) -> void:
+	if e.unicode and Fenster.ist_stream(eintrag):      # dort zählt die Stelle der Taste, nicht das Zeichen
+		var w := Tastenlayout.weg(Tastenlayout.aktuell(), String.chr(e.unicode))
+		if w.size() == 1 and not w[0][1] and not w[0][2]:
+			_senden("c %d %d" % [w[0][0], 1 if e.pressed else 0])
+		elif e.pressed:
+			_senden(_nach_stellen(String.chr(e.unicode)))
+		return
 	var s := _keysym(e)
 	if s:
 		_senden("k %d %d" % [s, 1 if e.pressed else 0])
@@ -225,10 +232,39 @@ func taste(e: InputEventKey) -> void:
 
 ## Schreibt Text ins Programm, Zeichen für Zeichen wie eine Tastatur. Das geht überall, auch wo Einfügen fehlt.
 func tippen(t: String) -> void:
-	_text += t.replace("\r", "").left(20000)
+	t = t.replace("\r", "")
+	if "moonlight" in (String(eintrag.get("klasse", "")) + String(eintrag.get("titel", ""))).to_lower():
+		Gemeinsam.setzen(t)                              # Moonlight tippt die Zwischenablage selbst auf dem PC
+		await get_tree().create_timer(0.5).timeout
+		for s: int in [0xffe3, 0xffe9, 0xffe1, 0x76]:
+			_senden("k %d 1" % s)
+		for s: int in [0x76, 0xffe1, 0xffe9, 0xffe3]:
+			_senden("k %d 0" % s)
+		return
+	_text += t.left(20000)
+
+
+## Zeichen als Tastenstellen, so wie die eingestellte Belegung sie hat
+static func _nach_stellen(t: String) -> String:
+	var z := ""
+	for c in t:
+		for w: Array in Tastenlayout.weg(Tastenlayout.aktuell(), c):
+			var halten: Array = ([50] if w[1] else []) + ([108] if w[2] else [])
+			for h: int in halten:
+				z += "c %d 1\n" % h
+			z += "c %d 1\nc %d 0\n" % [w[0], w[0]]
+			for h: int in halten:
+				z += "c %d 0\n" % h
+	return z.strip_edges()
 
 
 func _weiter_tippen() -> void:
+	if Fenster.ist_stream(eintrag):                    # langsamer: Die Tasten gehen einzeln durchs Netz
+		var stueck := _nach_stellen(_text.left(4))
+		_text = _text.substr(4)
+		if stueck:
+			_senden(stueck)
+		return
 	var z := ""
 	for c in _text.left(24):
 		var u := c.unicode_at(0)

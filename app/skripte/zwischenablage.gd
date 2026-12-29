@@ -9,6 +9,7 @@ static var _eigen_seit := -1          ## wann Frame Office selbst zuletzt etwas 
 ## Der zuletzt kopierte Text. Leer, wenn es keinen gibt.
 static func holen() -> String:
 	var eigen := DisplayServer.clipboard_get()
+	await Gemeinsam.desktop_holen()
 	if not Fenster.verfuegbar():
 		return eigen
 	var r := await Shell.warte(["timeout", "8", Fenster.helfer(), "ablage"])
@@ -23,12 +24,14 @@ static func holen() -> String:
 
 static func setzen(t: String) -> void:
 	DisplayServer.clipboard_set(t)
+	Gemeinsam.setzen(t)
 	gemerkt()
 
 
 ## In einem Textfeld von Frame Office wurde kopiert
 static func gemerkt() -> void:
 	_eigen_seit = Time.get_ticks_msec()
+	Gemeinsam.setzen(DisplayServer.clipboard_get())
 
 
 ## Schreibt Text dorthin, wo man gerade tippt: ins Textfeld oder ins Linux-Programm. Falsch, wenn nichts ausgewählt ist.

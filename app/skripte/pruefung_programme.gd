@@ -148,8 +148,8 @@ func lauf(wer: Node) -> void:
 
 ## Videoseite in einem echten Chrome: hinein, Vollbild, zurück und hinaus, ohne dass man irgendwo hängen bleibt
 func _medien(h: Node3D, os: ChefOS) -> void:
-	if OS.execute("which", ["google-chrome"]) != 0:
-		print("  –       Videoseiten übersprungen (kein Chrome)")
+	if OS.execute("which", ["google-chrome"]) != 0 or OS.get_environment("CI"):      # beim Bauen ist die Zeit knapp und der Browser ein anderer
+		print("  –       Videoseiten übersprungen (kein Chrome oder beim Bauen)")
 		return
 	var ordner := ProjectSettings.globalize_path("res://werkzeuge/probesender")
 	var server := OS.create_process("python3", ["-m", "http.server", "18491", "--bind", "127.0.0.1", "--directory", ordner])

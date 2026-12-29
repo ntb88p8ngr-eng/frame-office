@@ -161,6 +161,35 @@ static func verbinden(tot: String, folge: String) -> String:
 	return tot + folge
 
 
+## X-Tastencodes nach der Stelle auf der Tastatur, in der Ordnung von STELLEN
+const CODES := [[49, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21], [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 51], [38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 51], [94, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]]
+static var _wege := {}
+
+
+## Welche Tasten ergeben dieses Zeichen auf einem Rechner mit dieser Belegung? [[Code, umschalt, altgr], …], leer wenn es keine gibt.
+## Ein gestreamter PC bekommt nur Tastenstellen und übersetzt sie selbst.
+static func weg(id: String, z: String) -> Array:
+	if not _wege.has(id):
+		var w := {" ": [[65, false, false]], "\n": [[36, false, false]], "\t": [[23, false, false]]}
+		for nr in 4:
+			var r := _zeichenreihe(id, nr)
+			for i in r.size():
+				var c: int = CODES[nr][i + (1 if nr == 3 and not iso(id) else 0)]
+				for e: Array in [["normal", false, false], ["umschalt", true, false], ["altgr", false, true]]:
+					var q: String = r[i][e[0]]
+					if q and not w.has(q):
+						w[q] = [[c, e[1], e[2]]] + ([[65, false, false]] if q in String(r[i].tot) else [])
+		for tot: String in VERBINDEN:
+			if not w.has(tot) or (w[tot] as Array).size() < 2:
+				continue
+			var p: String = VERBINDEN[tot]
+			for i in range(0, p.length(), 2):
+				if w.has(p[i]) and not w.has(p[i + 1]):
+					w[p[i + 1]] = [w[tot][0], w[p[i]][0]]
+		_wege[id] = w
+	return (_wege[id] as Dictionary).get(z, [])
+
+
 ## Fertiges Tastenereignis für Schirm.taste(). z = Zeichen, das dabei entsteht ("" bei Sondertasten)
 static func ereignis(t: Dictionary, an: bool, z := "", umschalt := false, strg := false, alt := false, meta := false, wiederholt := false) -> InputEventKey:
 	var e := InputEventKey.new()

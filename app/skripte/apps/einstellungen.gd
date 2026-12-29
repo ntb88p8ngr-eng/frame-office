@@ -581,6 +581,7 @@ func _programme() -> void:
 		["Bilder pro Sekunde, höchstens", _wahl(["30", "60"], "bildrate", [30, 60])],
 		["Laser, Tasten und Controller an Programme weitergeben", _an_aus("eingaben")],
 		["Videos anhalten, wenn du sie verlässt", _an_aus("video_anhalten")],
+		["Eine Zwischenablage für alle Programme", _an_aus("ablage_teilen")],
 	])
 	_gruppe("Linux-Programme", [
 		["Bildgröße neuer Programme", _wahl(["720p", "900p", "1080p"], "programm_hoehe", [720, 900, 1080])],

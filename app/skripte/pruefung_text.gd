@@ -55,6 +55,7 @@ func lauf(wer: Node) -> void:
 		await _programm(ta, os)
 	else:
 		print("  –       Text in Programmen übersprungen (Testfenster fehlt)")
+	await _gemeinsam(h)
 	await _erkenner()
 	c.queue_free()
 	ta.zu()
@@ -140,6 +141,44 @@ func _programm(ta: SchwebeTastatur, os: ChefOS) -> void:
 	os.nach_hause()
 	os.fenster.trennen("")
 	OS.kill(pid)
+	await p._warte(0.4)
+
+
+## Eine Zwischenablage für alle: Chef-OS, jedes Programm, auch später gestartete, und gestreamte PCs über Tastenstellen
+func _gemeinsam(h: Node3D) -> void:
+	p._soll("Text: Tastenstellen für einen deutschen PC", Fensterspiegel._nach_stellen("z") == "c 29 1\nc 29 0" and Fensterspiegel._nach_stellen("Y") == "c 50 1\nc 52 1\nc 52 0\nc 50 0" and Fensterspiegel._nach_stellen("@") == "c 108 1\nc 24 1\nc 24 0\nc 108 0" and Fensterspiegel._nach_stellen("é") == "c 21 1\nc 21 0\nc 26 1\nc 26 0" and Fensterspiegel._nach_stellen("ü") == "c 34 1\nc 34 0", [Fensterspiegel._nach_stellen("z"), Fensterspiegel._nach_stellen("é")])
+	var alles := "abcxyzäöüßABCXYZÄÖÜ0123456789!\"§$%&/()=?*+'#-_.:,;<>|{[]}\\~@€^´` \n"
+	p._soll("Text: jedes übliche Zeichen hat eine Taste", Array(alles.split("")).all(func(c: String) -> bool: return not Tastenlayout.weg("de", c).is_empty()), Array(alles.split("")).filter(func(c: String) -> bool: return Tastenlayout.weg("de", c).is_empty()))
+	if OS.execute("which", ["Xvfb"]) != 0 or not Fenster.verfuegbar():
+		return
+	var server := OS.create_process("Xvfb", [":57", "-screen", "0", "320x240x24"])
+	await p._warte(1.0)
+	var os: ChefOS = h.os_
+	os.oeffnen("einstellungen", "allgemein")
+	await p._warte(0.6)
+	var label: Label
+	for l: Label in os.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.text == "Einstellungen":
+			label = l
+	var wo := label.get_global_rect().position + Vector2(20, label.size.y / 2) if label else Vector2(900, 400)
+	h.monitor.zeigen(wo)
+	h.monitor.rechts(true)
+	h.monitor.rechts(false)
+	await p._warte(0.3)
+	var m: Array = h.monitor.ansicht.find_children("*", "TextMenue", true, false).filter(func(x: Node) -> bool: return not x.is_queued_for_deletion())
+	p._soll("Text: Rechtsklick auf eine Beschriftung bietet Kopieren an", m.size() == 1 and m[0]._nur_text == "Einstellungen", [label, wo, m.map(func(x: Node) -> String: return x._nur_text), TextMenue.text_unter(h.monitor.ansicht, wo), h.monitor.ansicht.gui_get_hovered_control()])
+	if m:
+		(p._knopf(m[0], "Kopieren") as Button).pressed.emit()
+	await p._warte(2.5)
+	var lies := func(d: String) -> String:
+		return String((await Shell.warte(["timeout", "5", Fenster.helfer(), "ablage", d])).text).get_slice("\n", 1)
+	p._soll("Text: Kopiertes aus dem Chef-OS liegt auch in einem anderen Programm", "Einstellungen" in await lies.call(":57"), await lies.call(":57"))
+	var spaeter := OS.create_process("Xvfb", [":58", "-screen", "0", "320x240x24"])
+	await p._warte(4.0)
+	p._soll("Text: und in einem, das erst danach startet", "Einstellungen" in await lies.call(":58"), await lies.call(":58"))
+	OS.kill(server)
+	OS.kill(spaeter)
+	os.nach_hause()
 	await p._warte(0.4)
 
 

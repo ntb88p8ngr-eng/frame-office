@@ -256,6 +256,11 @@ func rechts(an: bool) -> void:
 		if an and k.editable:
 			TextMenue.oeffnen(ansicht, k, _letzte)
 		return
+	if an and not (k is Betrachter):
+		var t := TextMenue.text_unter(ansicht, _letzte)          # jeder Text im Chef-OS lässt sich kopieren
+		if t:
+			TextMenue.kopieren_oeffnen(ansicht, t, _letzte)
+			return
 	_taste(MOUSE_BUTTON_RIGHT, an, _letzte, false)
 
 
