@@ -30,7 +30,11 @@ static func aus(wurzel: Node3D, schicht := WELT, luecken: Array[AABB] = []) -> S
 	p.bounce = 0.05
 	k.physics_material_override = p
 	var hin := wurzel.global_transform.affine_inverse() if wurzel.is_inside_tree() else Transform3D()
-	for m: MeshInstance3D in wurzel.find_children("*", "MeshInstance3D", true, false):
+	var netze := wurzel.find_children("*", "MeshInstance3D", true, false)
+	var einfach := wurzel.find_child("Huelle*", true, false)      # der Raum bringt eine vereinfachte Hülle mit
+	if einfach:
+		netze = [einfach]
+	for m: MeshInstance3D in netze:
 		if m.mesh == null or not _zaehlt(String(m.name)):
 			continue
 		if not _formen.has(m.mesh):

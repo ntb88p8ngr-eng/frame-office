@@ -186,6 +186,8 @@ func zum_start() -> void:
 	var s: String = Einst.hole("startpunkt")
 	if s == "letzter" and Einst.hole("letzter_ort"):
 		var l: Dictionary = Einst.hole("letzter_ort")
+		if Grundriss.etage_bei(l.z) == "07":
+			Wohnung.jetzt.sofort()
 		versetzen(Vector3(l.x, 0, l.z), l.gier, false)
 		return
 	if s.begins_with("eigen:"):
@@ -209,26 +211,46 @@ func zum_schreibtisch() -> void:
 
 ## Setzt den Kopf an einen Platz aus dem Grundriss
 func setzen(platz: String) -> void:
+	if platz.begins_with("wohnung"):
+		Wohnung.jetzt.sofort()
 	var o: Array = Grundriss.orte[platz]
 	versetzen(o[1], o[2], o[3], o[4] if o.size() > 4 else 0.0)
 
 
 ## Wie setzen, mit kurzem Abdunkeln
 func reisen(platz: String) -> void:
+	if platz.begins_with("wohnung") and not Wohnung.steht():
+		Wohnung.jetzt.hin(platz)
+		return
 	var o: Array = Grundriss.orte[platz]
 	springen(o[1], o[2], o[3], o[4] if o.size() > 4 else 0.0)
 
 
 ## Kurz abdunkeln, dann etwas tun
-func mit_blende(tun: Callable) -> void:
+func mit_blende(tun: Callable, hin := 0.35, dunkel := 0.25, zurueck := 0.6) -> void:
 	if not vr:
 		tun.call()
 		return
 	var tw := create_tween()
-	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, 0.35)
+	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, hin)
 	tw.tween_callback(tun)
-	tw.tween_interval(0.25)
-	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, 0.6)
+	tw.tween_interval(dunkel)
+	tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, zurueck)
+
+
+## Langsam schwarz und schwarz bleiben, bis aufhellen() kommt
+func abdunkeln(dauer := 0.5) -> void:
+	if vr:
+		var tw := create_tween()
+		tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 0.0, 1.0, dauer)
+		await tw.finished
+
+
+func aufhellen(dauer := 0.6) -> void:
+	if vr:
+		var tw := create_tween()
+		tw.tween_method(func(a: float) -> void: _dichte(_schleier, a), 1.0, 0.0, dauer)
+		await tw.finished
 
 
 ## auge: Augenhöhe auf einem Sitzplatz, 0 für die eigene

@@ -37,6 +37,8 @@ const APPS := [
 	{"id": "licht", "name": "Licht", "icon": "licht", "farbe": Color(0.75, 0.25, 0.08)},
 	{"id": "einstellungen", "name": "Einstellungen", "icon": "einstellungen", "farbe": Color(0.34, 0.37, 0.43)},
 ]
+## Die Bildschirme im Apartment haben ihre eigenen Bilder
+const TAPETEN := {"wohnen": "apartment_see", "atelier07": "apartment_nacht"}
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
 	[Color(0.02, 0.05, 0.07), Color(0.03, 0.34, 0.33), Color(0.05, 0.13, 0.32)],
@@ -81,13 +83,21 @@ func _ready() -> void:
 	h.set_anchors_preset(PRESET_FULL_RECT)
 	h.mouse_filter = MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
-	if not schlicht:
+	if TAPETEN.has(kennung):
+		var t := TextureRect.new()
+		t.texture = load("res://assets/%s.jpg" % TAPETEN[kennung])
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		t.set_anchors_preset(PRESET_FULL_RECT)
+		t.mouse_filter = MOUSE_FILTER_IGNORE
+		h.add_child(t)
+	elif not schlicht:
 		m.shader = load("res://shader/hintergrund.gdshader")
 		h.material = m
 		_faerben(m)
 	add_child(h)
 	Einst.geaendert.connect(func(n: String) -> void:
-		if n == "hintergrund" and not schlicht:
+		if n == "hintergrund" and m.shader:
 			_faerben(m)
 		elif n == "os_farbe":
 			UI.farbe(Einst.hole("os_farbe")))

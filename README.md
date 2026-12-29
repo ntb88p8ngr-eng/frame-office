@@ -80,6 +80,16 @@ Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
 
 Wie man beides benutzt, steht unter [Filme und 3D-Modelle](#filme-und-3d-modelle).
 
+### Tiefgarage und Atelier 07
+
+Im Aufzug **U1** drücken. Unten stehen ein paar Autos, der weiße Sportwagen gehört dir (ein eigener Entwurf). Auf ihn zeigen und abdrücken: Die Lichter blinken, es wird schwarz, und du stehst zu Hause im **Atelier 07**. Bis zur ersten Fahrt ist das Apartment nirgends im Menü zu sehen, danach steht es bei den Reisezielen. Zurück in die Garage geht es durch die Wohnungstür.
+
+- Wohnraum mit Küche, Schlafzimmer, Bad und Balkon stammen aus dem Originalmodell des Hausherrn, samt Möbeln, Pflanzen, Texturen und Aussicht.
+- **PC:** Auf dem gebogenen Monitor läuft ein eigenes Chef-OS. Es lässt sich mit Laser und Finger bedienen und mit der Tastatur und der Maus, die auf dem Tisch liegen.
+- **Fernseher:** ebenfalls ein eigenes Chef-OS.
+- **Plattenspieler** hinter dem Sofa: antippen startet und hält die Musik an, auch die aus Spotify. Läuft nichts, liegt eine eigene Platte auf.
+- Die Lichtschalter an der Wand schalten links die Lampen, rechts das Neon. Die Badspiegel spiegeln wirklich.
+
 ### ChefAI
 
 Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Zuhören braucht er den Spracherkenner oder einen OpenAI-Key, zum Vorlesen einen OpenAI-Key, zum Denken dein Claude-Abo oder einen API-Key.
@@ -275,7 +285,9 @@ python3 blender/kanten.py bau/licht bau/modell/buero.glb app/assets/buero.glb
 godot --headless --path app -s werkzeuge/lichtkarten.gd -- "$PWD/bau/licht"
 ```
 
-Etage 43 und 44: `blender/anbau.py` und `blender/filmetage.py` (Aufruf steht am Anfang der Dateien), danach `karte43.py`, `karte44.py` und `sitze.py`. Der Vorfilm im Kino kommt aus `blender/vorfilm.py`.
+Etage 43 und 44: `blender/anbau.py` und `blender/filmetage.py` (Aufruf steht am Anfang der Dateien), danach `karte43.py`, `karte44.py`, `karte_u1.py` und `sitze.py`. Der Vorfilm im Kino kommt aus `blender/vorfilm.py`.
+
+Tiefgarage: `blender/garage.py`. Apartment: `blender/atelier.py` liest das Originalmodell (GLB, liegt nicht im Repo), wirft weg, was man nirgends sieht, und berechnet das Licht dazu. Das Einlesen steht in `blender/original.py`.
 
 Selbsttest: `godot --path app -- --flach --test`
 

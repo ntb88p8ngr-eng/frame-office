@@ -95,6 +95,23 @@ for x in (7.85, 8.75):
 for x in (-1.70, .30, 2.30):                                # Kino: drei Reihen, die hinteren auf Stufen
     for k in range(5):
         platz("kino", x - .06, Y0 + .5 + (k - 2) * 1.06, pi, "sofa")
+# Apartment: Plätze aus dem Originalmodell, dort zählt y von der Eingangswand nach Norden
+heim = lambda y: y - 244.1
+for y in (6.92, 6.10, 5.22):
+    platz("wohnen", 2.86, heim(y), pi, "sofa")
+platz("wohnen", 5.94, heim(6.19), 0, "stuhl")
+for x in (2.67, 3.46, 4.27):
+    platz("wohnen", x, heim(3.07), -pi / 2, "hocker")
+platz("wohnen", 1.06, heim(3.80), -pi / 2, "stuhl")
+platz("wohnen", 1.06, heim(2.41), pi / 2, "stuhl")
+platz("wohnen", 7.16, heim(.62), pi, "bank")
+for y in (6.42, 5.56):
+    platz("schlafen", 10.72, heim(y), pi, "sofa")          # im Bett, angelehnt, Blick in den Raum
+platz("schlafen", 9.17, heim(5.78), pi, "bank")
+platz("schlafen", 8.52, heim(7.22), -.80, "stuhl")
+platz("bad", 9.46, heim(2.24), -pi / 2, "wc")
+platz("balkon", 1.26, heim(9.12), .38, "stuhl")
+platz("balkon", 3.44, heim(9.12), pi - .38, "stuhl")
 
 fehler = 0
 gelesen = {}

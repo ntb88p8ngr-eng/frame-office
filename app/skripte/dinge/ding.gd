@@ -252,7 +252,7 @@ func umziehen(r: String) -> void:
 
 
 func _physics_process(_dt: float) -> void:
-	if global_position.y < -0.6 or global_position.length() > 90:
+	if global_position.y < -0.6 or absf(global_position.x) > 60:
 		zurueck()
 		return
 	if Engine.get_physics_frames() % 3 == 0:

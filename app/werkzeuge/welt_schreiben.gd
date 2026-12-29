@@ -6,6 +6,8 @@ func _init() -> void:
 	var h: Node = load("res://haupt.tscn").instantiate()
 	root.add_child(h); current_scene = h
 	await create_timer(3.0).timeout
+	load("res://skripte/wohnung.gd").jetzt.sofort()
+	await process_frame
 	var f := FileAccess.open("/tmp/welt.bin", FileAccess.WRITE)
 	var l := []
 	var weg := [h.welt._spiegel, h.spieler, h.helfer, h.durchsicht, h.tastatur, h.sitze]

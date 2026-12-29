@@ -19,6 +19,8 @@ const RAUHEIT := {
 	"wasser": [0.12, 0.0, 0.08, "glatt", 0.0, 1.0],
 }
 const OST := Vector3(14.4, 0, 22.0)
+## Flächen mit eigenem Bild: Material -> Texturblatt
+const BILDER := {"bild": "bilder", "muster": "muster"}
 ## Modell: Datei, Lichtname, Kasten für Spiegelungen, Bildmitte, Lichtschalter, sichtbar wenn eines dieser Zimmer zu sehen ist
 const MODELLE := {
 	"chef": ["raum_chef", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef", ["chef"]],
@@ -45,10 +47,15 @@ const MODELLE := {
 	"galerie": ["raum_galerie", "galerie", Vector3(11.1, 0, 114.1), Vector3(17.1, 4.3, 124), Vector3(13.0, 1.6, 121.6), "galerie", ["galerie"]],
 	"kino": ["raum_kino", "kino", Vector3(-8, 0, 115), Vector3(4.9, 5.2, 124), Vector3(-1.6, 2.0, 119.5), "kino", ["kino"]],
 	"atelier": ["raum_atelier", "atelier", Vector3(-3.5, 0, 103.7), Vector3(11.5, 3.4, 113.94), Vector3(5.0, 1.6, 111.0), "atelier", ["atelier"]],
+	"garage": ["raum_garage", "garage", Vector3(-7.6, 0, 171.6), Vector3(9.4, 2.95, 188.4), Vector3(2.0, 1.4, 179.6), "garage", ["garage", "aufzug6", "aufzug7"]],
+	"wohnen": ["raum_wohnen", "wohnen", Vector3(0, 0, 235.9), Vector3(7.4, 2.96, 244.1), Vector3(4.6, 1.5, 239.8), "wohnen", ["wohnen", "schlafen", "bad", "balkon"]],
+	"schlafen": ["raum_schlafen", "schlafen", Vector3(7.6, 0, 235.9), Vector3(11.78, 2.96, 241.0), Vector3(8.7, 1.6, 238.9), "schlafen", ["schlafen"]],
+	"bad": ["raum_bad", "bad", Vector3(7.6, 0, 241.1), Vector3(11.78, 2.96, 244.1), Vector3(9.3, 1.5, 242.35), "bad", ["bad"]],
+	"balkon": ["raum_balkon", "balkon", Vector3(-0.1, 0, 233.8), Vector3(7.6, 2.96, 235.74), Vector3(5.0, 1.5, 235.0), "balkon", ["balkon", "wohnen", "schlafen"]],
 	"deko2": ["raum_deko", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef2", ["chef2", "gang_sued"]],
 }
 ## Raumname für Dinge und Figuren zu den Zimmern des Grundrisses
-const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang", "aufzug2": "foyer", "aufzug3": "foyer", "aufzug4": "filmfoyer", "aufzug5": "filmfoyer", "galerietor": "filmfoyer"}
+const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang", "aufzug2": "foyer", "aufzug3": "foyer", "aufzug4": "filmfoyer", "aufzug5": "filmfoyer", "galerietor": "filmfoyer", "aufzug6": "garage", "aufzug7": "garage"}
 
 const VOR_DER_WAND := 0.12
 const HAUS_UNTEN := -156.0
@@ -56,6 +63,7 @@ const HAUS_OBEN := 31.2
 
 var anker: Dictionary
 var lagen: Dictionary               ## Orte im Flügel aus fluegel.json: [x, y, z, Gier, Breite]
+var heim := {}                      ## Apartment: "stoffe", "tasten", "aussicht" aus wohnung.json
 var stadt: Texture2D
 var raeume := {}                    ## Modellname -> Node3D
 var sichtbar := {}
@@ -79,18 +87,19 @@ func _ready() -> void:
 	anker = JSON.parse_string(FileAccess.get_file_as_string("res://assets/anker.json"))
 	lagen = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fluegel.json"))
 	lagen.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/anbau.json")))
-	lagen.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/filmetage.json")))
+	for d in ["filmetage", "garage", "wohnung"]:
+		lagen.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/%s.json" % d)))
+	for k: String in lagen.keys():
+		if k.begins_with("_"):                     # keine Orte, sondern Angaben zum Originalmodell
+			heim[k.substr(1)] = lagen[k]
+			lagen.erase(k)
 	_lichtwerte = JSON.parse_string(FileAccess.get_file_as_string("res://assets/raumlicht.json"))
 	Grundriss.laden()
 	stadt = load("res://assets/stadt.jpg")
 	_himmel()
 	for m: String in MODELLE:
-		var n: Node3D = (load("res://assets/%s.glb" % MODELLE[m][0]) as PackedScene).instantiate()
-		n.name = m
-		n.transform = lage_von(m)
-		_einrichten(n, m, false)
-		add_child(n)
-		raeume[m] = n
+		if m not in Grundriss.HEIM:                # das Apartment kommt erst, wenn man hinfährt
+			_modell(m)
 	# Zweite, nach unten gespiegelte Kopie: ergibt die Spiegelung im polierten Boden des Chefbüros
 	_spiegel = Node3D.new()
 	_spiegel.name = "Spiegelung"
@@ -103,9 +112,30 @@ func _ready() -> void:
 	add_child(_spiegel)
 	_fassade()
 	_aufzugtueren()
-	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie"]:
+	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie", "garage"]:
 		var w: Array = (Einst.hole("licht_raeume") as Dictionary).get(s, [1.0, 1.0])
 		licht(s, w[0], w[1], false)
+
+
+func _modell(m: String) -> void:
+	var n: Node3D = (load("res://assets/%s.glb" % MODELLE[m][0]) as PackedScene).instantiate()
+	n.name = m
+	n.transform = lage_von(m)
+	_einrichten(n, m, false)
+	add_child(n)
+	raeume[m] = n
+
+
+## Einen Raum aus dem Apartment dazustellen; seine Dateien hat Wohnung schon geladen
+func nachstellen(m: String) -> void:
+	if raeume.has(m):
+		return
+	_modell(m)
+	raeume[m].visible = false
+	var w: Array = (Einst.hole("licht_raeume") as Dictionary).get(m, [1.0, 1.0])
+	licht(m, w[0], w[1], false)
+	sichtbar = {}                                  # beim nächsten Blick neu entscheiden
+	_auge = Vector2.INF
 
 
 ## Lage eines Modells; der Teamraum steht zweimal, das Chefbüro auch
@@ -332,10 +362,10 @@ func _fassade() -> void:
 
 # ------------------------------------------------------------------ Aufzüge
 func _aufzugtueren() -> void:
-	for i in 6:
+	for i in 8:
 		var paar := []
 		@warning_ignore("integer_division")
-		var flur: String = ["gang", "foyer", "filmfoyer"][i / 2]
+		var flur: String = ["gang", "foyer", "filmfoyer", "garage"][i / 2]
 		for s in 2:
 			var m := MeshInstance3D.new()
 			var q := BoxMesh.new()
@@ -347,7 +377,7 @@ func _aufzugtueren() -> void:
 			m.material_override = stoff
 			(_stoffe.get_or_add(flur, []) as Array).append(stoff)
 			raeume[flur].add_child(m)
-			var t := lage(["aufzugtuer%d", "aufzugtuer43_%d", "aufzugtuer44_%d"][i / 2] % (i % 2))
+			var t := lage(["aufzugtuer%d", "aufzugtuer43_%d", "aufzugtuer44_%d", "aufzugtuerU1_%d"][i / 2] % (i % 2))
 			m.set_meta("zu", t.origin + Vector3(0, 0, -0.29 + s * 0.58))
 			m.set_meta("auf", t.origin + Vector3(0, 0, -0.29 + s * 0.58 + (s * 2 - 1) * 0.55))
 			m.position = m.get_meta("zu")
@@ -377,7 +407,41 @@ static func karte(name_: String) -> Texture2D:
 	return _karten[name_]
 
 
+## Das Apartment bringt seine eigenen Texturen mit: zwei Stapel für alle Flächen, je Stoff ein Eintrag aus wohnung.json
+func _heimstoff(modell: String, art: String) -> Material:
+	var m := ShaderMaterial.new()
+	if art == "glas":
+		m.shader = load("res://shader/glas.gdshader")
+	elif art.begins_with("licht_"):
+		m.shader = load("res://shader/leuchte.gdshader")
+		m.set_shader_parameter("art", 4.0 if art == "licht_neon" else 0.0)
+	else:
+		m.shader = load("res://shader/%s.gdshader" % art)
+		if art == "atelier_spiegel":
+			m.set_shader_parameter("rundbild", karte("spiegel_flur"))
+			m.set_shader_parameter("mitte", Vector3(7.24, 1.53, 243.647))
+			m.set_shader_parameter("kasten_min", MODELLE.wohnen[2])
+			m.set_shader_parameter("kasten_max", MODELLE.wohnen[3])
+			return m
+		var werte := PackedVector4Array()
+		for w: Array in heim.stoffe:
+			werte.append(Vector4(w[1], w[2], w[3], w[4]))
+		m.set_shader_parameter("stoff", werte)
+		var vorn := "licht" if art in ["atelier", "atelier_zwei", "atelier_loch"] else "punkt"
+		for k in ["a", "b", "c"]:
+			m.set_shader_parameter("licht_" + k, karte("%s_%s_%s" % [vorn, modell, k]))
+		for t in ["klein", "gross", "schrift"]:
+			if (t == "schrift") == art.contains("schrift"):
+				m.set_shader_parameter(t, load("res://assets/atelier_%s.%s" % [t, "png" if t == "schrift" else "jpg"]))
+	for k in ["a", "b"]:
+		m.set_shader_parameter("spiegel_" + k, karte("spiegel_%s_%s" % [modell, k]))
+	(_stoffe.get_or_add(modell, []) as Array).append(m)
+	return m
+
+
 func _material(modell: String, gruppe: String, art: String, gespiegelt: bool) -> Material:
+	if modell in Grundriss.HEIM:
+		return _heimstoff(modell, art) if art != "huelle" else null
 	var i: Array = MODELLE[modell]
 	var licht_: String = i[1]
 	var teil: String = {"warm": "licht_warm", "akz": "licht_akzent", "glas": "glas", "pfl": "pflanze"}.get(gruppe.get_slice("_", 0), gruppe) if "_" in gruppe and not gruppe.begins_with("licht") else gruppe
@@ -399,7 +463,7 @@ func _material(modell: String, gruppe: String, art: String, gespiegelt: bool) ->
 			m.shader = load("res://shader/pflanze.gdshader")
 		"licht_warm", "licht_akzent":
 			m.shader = load("res://shader/leuchte.gdshader")
-			m.set_shader_parameter("art", 3.0 if art == "licht_salz" else 2.0 if art == "kern" else 1.0 if teil == "licht_akzent" else 0.0)
+			m.set_shader_parameter("art", 4.0 if art == "licht_neon" else 3.0 if art == "licht_salz" else 2.0 if art == "kern" else 1.0 if teil == "licht_akzent" else 0.0)
 		"glas":
 			if gespiegelt:
 				if art != "glas_aussen":
@@ -411,14 +475,14 @@ func _material(modell: String, gruppe: String, art: String, gespiegelt: bool) ->
 			m.set_shader_parameter("glanz", 0.06 if art == "glas_aussen" else 0.045)
 		_:
 			var w: Array = RAUHEIT.get(art, RAUHEIT["matt"])
-			m.shader = load("res://shader/%s.gdshader" % ("bild" if art in ["bild", "muster"] else "raum"))
+			m.shader = load("res://shader/%s.gdshader" % ("bild" if BILDER.has(art) else "raum"))
 			var l := licht_ if licht_ else gruppe.trim_prefix("r_")
 			for k in ["a", "b", "c"]:
 				m.set_shader_parameter("licht_" + k, karte("licht_%s_%s" % [l, k]))
 			if art == "estrich":
 				m.set_shader_parameter("toenung", Vector3(3.1, 3.1, 3.1))      # heller Epoxidboden wie im Chefbüro
-			if art in ["bild", "muster"]:
-				m.set_shader_parameter("bilder", load("res://assets/%s.png" % ("bilder" if art == "bild" else "muster")))
+			if BILDER.has(art):
+				m.set_shader_parameter("bilder", load("res://assets/%s.png" % BILDER[art]))
 			m.set_shader_parameter("rauheit", w[0])
 			m.set_shader_parameter("metall", w[1])
 			m.set_shader_parameter("glanz", w[2])
@@ -442,6 +506,9 @@ func _einrichten(wurzel: Node, modell: String, gespiegelt: bool) -> void:
 	for k: MeshInstance3D in wurzel.find_children("*", "MeshInstance3D", true, false):
 		var gruppe := String(k.name)
 		if gespiegelt and gruppe == "boden":
+			k.visible = false
+			continue
+		if gruppe.begins_with("Huelle"):           # nur für Zusammenstöße
 			k.visible = false
 			continue
 		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

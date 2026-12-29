@@ -8,7 +8,7 @@ const DATEI := "res://assets/sitze.json"
 const UEBER := 0.13                      ## Punkt über der Sitzfläche
 const AUGEN := {"stuhl": 0.73, "sofa": 0.70, "hocker": 0.74, "bank": 0.74, "kissen": 0.72, "wc": 0.74}      ## Augen über der Sitzfläche
 ## Plätze vor einem Bildschirm rücken gleich richtig heran: Raum, Nummer im Raum -> Ort im Grundriss
-const HERAN := {"chef": {0: "chef", 1: "studio"}, "kammer": {0: "kammer"}}
+const HERAN := {"chef": {0: "chef", 1: "studio"}, "kammer": {0: "kammer"}, "wohnen": {3: "wohnung_pc"}}
 
 ## Ein Platz: raum, ort (Mitte der Sitzfläche), gier, art, ziel (Fußpunkt unter dem Kopf), auge (Höhe), besetzt
 var plaetze: Array[Dictionary] = []
@@ -45,7 +45,7 @@ func _ready() -> void:
 	_punkte.multimesh = mm
 	_punkte.material_override = s
 	_punkte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_punkte.custom_aabb = AABB(Vector3(-12, 0, -22), Vector3(32, 4, 150))
+	_punkte.custom_aabb = AABB(Vector3(-12, 0, -22), Vector3(32, 4, 270))
 	add_child(_punkte)
 	_an.resize(plaetze.size())
 	_hell.resize(plaetze.size())
@@ -77,7 +77,7 @@ func _laden() -> void:
 			var p := {"raum": z[0], "ort": l.origin, "gier": l.basis.get_euler().y, "art": a[5], "besetzt": false, "auge": l.origin.y + float(AUGEN[a[5]])}
 			p["ziel"] = Vector3(l.origin.x, 0, l.origin.z)
 			if HERAN.has(r) and HERAN[r].has(nr):
-				var o: Array = Grundriss.orte[HERAN[r][nr]]
+				var o: Array = Grundriss.orte.get(HERAN[r][nr], Grundriss.APARTMENT.get(HERAN[r][nr]))
 				var h := Transform3D(Basis(Vector3.UP, o[2]), o[1])
 				if z[1]:
 					h = Welt.lage_von(z[1]) * h

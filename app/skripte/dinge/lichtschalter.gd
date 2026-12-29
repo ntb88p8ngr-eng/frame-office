@@ -26,6 +26,9 @@ func _init(raum_: String) -> void:
 		t.gedrueckt.connect(_drueck.bind(i))
 		t.gezogen.connect(_zieh.bind(i))
 		t.losgelassen.connect(_los.bind(i))
+	if raum in Grundriss.HEIM:                     # dort hängen schon die Schalter des Originals an der Wand
+		for k: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+			k.visible = false
 	_zeigen()
 
 

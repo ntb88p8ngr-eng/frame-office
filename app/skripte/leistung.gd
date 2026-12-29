@@ -76,6 +76,7 @@ func _anwenden() -> void:
 	var s: Dictionary = STUFEN[stufe]
 	var v := get_viewport()
 	v.msaa_3d = Viewport.MSAA_2X if Waechter.sicher else Viewport.MSAA_4X
+	v.mesh_lod_threshold = [1.0, 1.0, 1.0, 2.5, 5.0][stufe]      # feine Formen in der Ferne eher vereinfachen
 	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
 	Fenster.hoechstens(s.stream, s.grob)
 	Schirm.grenze = minf(s.schirm, Strom.STUFEN[Strom.stufe].schirm)

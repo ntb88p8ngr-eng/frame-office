@@ -39,6 +39,7 @@ func _ready() -> void:
 	pflanzen = Pflanzen.new()
 	add_child(pflanzen)
 	pflanzen.aufbauen(welt)
+	add_child(Wohnung.new(self))
 	monitor = Schirm.new(Vector2i(1920, 1080), Vector2(1.7, 0.956))
 	_monitor_ort = welt.ort("pc_schirm") + Vector3(0.002, 0, 0)
 	monitor.rotation.y = PI / 2

@@ -45,7 +45,7 @@ func schirme() -> Array[Schirm]:
 
 
 func _sicht() -> void:
-	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie"]:
+	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie", "wohnen"]:
 		var an := _welt.zeigt(r)
 		if an and not _gebaut.has(r):
 			_gebaut[r] = true
@@ -141,6 +141,12 @@ func _bauen(r: String) -> void:
 			pult.transform = pult.transform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-52.0)), Vector3.ZERO)      # liegt schräg im Pult
 			pult.nimmt_tasten = false
 			_knoten[r].add_child(Modellbuehne.new(_haupt))
+		"wohnen":
+			_chefos(r, "tv_wohnen", "wohnen", 1.0)
+			var l: Array = _welt.lagen["pc_wohnen"]                  # der gebogene Monitor am Schreibtisch
+			var s := Bogenschirm.new(Vector2i(1920, 812), Vector2(l[4], l[6]), l[5])
+			s.transform = _welt.lage("pc_wohnen")
+			_os_drauf(r, s, "atelier07")
 		"kino":
 			var s := _setze(r, "kino1", BREIT, Leinwand.new())
 			s.eigener_faktor = 1.0
@@ -156,6 +162,10 @@ func _chefos(r: String, ort: String, kennung: String, schaerfe: float) -> Schirm
 	var s := Schirm.new(BREIT, Vector2(b, b * 9.0 / 16.0))
 	s.eigener_faktor = schaerfe
 	s.transform = _welt.lage(ort)
+	return _os_drauf(r, s, kennung)
+
+
+func _os_drauf(r: String, s: Schirm, kennung: String) -> Schirm:
 	var o := ChefOS.new()
 	o.nebenan = true
 	o.schlicht = r == "statistik"

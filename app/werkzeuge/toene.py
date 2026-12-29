@@ -767,6 +767,119 @@ def frosch():
     return mische(s, [(w, band(np.sign(np.sin(2 * np.pi * 74 * zeit(.24))) * np.sin(np.pi * zeit(.24) / .24), 420, 1700), k) for w, k in ((0, 1), (.34, .8))])
 
 
+@ton
+def wagen_auf():
+    """Zwei kurze Pieper, dann gehen die Schlösser auf"""
+    pieps = lambda f: np.sin(2 * np.pi * f * zeit(.07)) * np.sin(np.pi * zeit(.07) / .07)
+    klack = modal(.16, [(140, 1, .03), (420, .5, .02), (1250, .25, .008)], .6)
+    return mische(.75, [(0, pieps(1870), .30), (.12, pieps(2350), .30), (.30, klack, 1), (.36, klack, .6)])
+
+
+@ton
+def wagen_start():
+    """Anlasser, ein kurzes Aufbrüllen, dann rollt der Wagen los und entfernt sich"""
+    s = 5.2
+    t = zeit(s)
+    an_ = t > .62
+    dreh = np.interp(t, [0, .62, .72, 1.05, 1.7, 2.2, 3.4, 4.3, 5.2], [0, 0, 38, 92, 40, 44, 88, 64, 96])
+    ph = 2 * np.pi * np.cumsum(dreh) / SR
+    motor = sum(a * np.sin(k * ph + p) for k, a, p in ((1, 1, 0), (1.5, .75, 1.1), (2, .55, .4), (3, .60, 2.0), (4.5, .32, .7), (6, .26, 1.9), (9, .14, .2), (12, .08, 1.0)))
+    motor = np.tanh(motor * 1.5) + band(rausch(s), 80, 900) * (.16 + dreh / 700)
+    motor = tief(motor, 1500) * an_ * an(np.clip(t - .62, 0, None), .10)
+    motor *= np.interp(t, [0, .7, 1.1, 1.9, 2.6, 5.2], [0, .8, 1, .55, .8, 0])
+    anl = band(rausch(s), 250, 1700) * (np.sin(2 * np.pi * 11 * t) > -.1) * (t < .66) * .5 + np.sin(2 * np.pi * 320 * t) * (t < .66) * .12
+    return motor * .8 + anl * .5
+
+
+@ton
+def wagen_zu():
+    return mische(.7, [(0, modal(.5, [(72, 1, .10), (128, .8, .06), (310, .3, .03)], .5), 1), (.02, band(rausch(.2), 200, 1200) * ab(zeit(.2), .04), .35)])
+
+
+@ton
+def wohnungstuer():
+    """Schlüssel, Klinke, schwere Tür"""
+    schl = mische(.5, [(w, modal(.12, [(3100 + 400 * k, .5, .02), (5200 - 300 * k, .3, .015)], .1), .4) for k, w in enumerate((0, .07, .15, .21, .30))])
+    klinke = modal(.16, [(620, .7, .03), (1430, .4, .02), (230, .8, .03)], .5)
+    tuer = modal(.5, [(95, 1, .09), (180, .6, .06), (420, .2, .03)], .3)
+    schwung = band(rausch(.8), 120, 700) * np.sin(np.pi * zeit(.8) / .8) ** 2
+    return mische(1.9, [(0, schl, .55), (.52, klinke, .6), (.62, schwung, .22), (1.35, tuer, 1)])
+
+
+@ton
+def nadel():
+    return mische(.6, [(0, modal(.12, [(180, 1, .03), (900, .4, .01)], .4), .5), (.14, tief(rausch(.42), 2600) * ab(zeit(.42), .12), .22), (.30, rausch(.02), .3)])
+
+
+@ton
+def platte():
+    """Ruhige Schleife vom Plattenspieler: weiche Akkorde, ein leises Schlagzeug, Knistern. Eigene kleine Folge"""
+    bpm, takte = 76, 8
+    b = 60 / bpm
+    s = takte * 4 * b
+    n = int(s * SR)
+    y = np.zeros(n + SR * 3)
+
+    def e_piano(f, dauer, k):
+        t = zeit(dauer + 1.2)
+        h = ab(t, 1.1) * an(t, .006) * (1 - an(np.clip(t - dauer, 0, None), .5))
+        m = np.sin(2 * np.pi * f * 2 * t) * ab(t, .25) * .9
+        return (np.sin(2 * np.pi * f * t + m) + .3 * np.sin(2 * np.pi * f * 1.003 * t)) * h * k * (1 + .12 * np.sin(2 * np.pi * 4.6 * t))
+
+    hz = lambda m: 440 * 2 ** ((m - 69) / 12)
+    folge = [[50, 57, 60, 64, 65], [43, 53, 59, 62, 64], [48, 55, 59, 62, 64], [45, 55, 60, 64, 67], [53, 57, 60, 64, 67], [52, 55, 59, 62, 67], [50, 57, 60, 65, 69], [43, 55, 59, 65, 69]]
+    dazu = lambda wann, x, k=1.0: y.__setitem__(slice(int(wann * SR), int(wann * SR) + len(x)), y[int(wann * SR):int(wann * SR) + len(x)] + x[:max(0, len(y) - int(wann * SR))] * k)
+    for i, ak in enumerate(folge):
+        t0 = i * 4 * b
+        for j, m in enumerate(ak[1:]):
+            dazu(t0 + j * .018, e_piano(hz(m), 2.4 * b, .16))
+            dazu(t0 + 2.5 * b + j * .012, e_piano(hz(m), 1.2 * b, .10))
+        for w, m, d in ((0, ak[0] - 12, 1.4), (1.75, ak[0] - 12, .4), (2.5, ak[0] - 5, 1.1)):
+            t = zeit(d * b + .2)
+            dazu(t0 + w * b, np.sin(2 * np.pi * hz(m) * t) * an(t, .01) * ab(t, .7) * .42)
+        for w, m in (((1.0, ak[3] + 12), (1.5, ak[4] + 12), (3.25, ak[2] + 12)) if i % 2 else ((.75, ak[4] + 12), (3.0, ak[3] + 12))):
+            dazu(t0 + w * b, e_piano(hz(m), .5 * b, .07))
+        for w in (0, 2.25):
+            t = zeit(.3)
+            dazu(t0 + w * b, np.sin(2 * np.pi * (46 * t + 5 * (1 - np.exp(-t / .03)))) * ab(t, .10) * .55)
+        for w in (1, 3):
+            dazu(t0 + w * b + .012, band(rausch(.2), 900, 5200) * ab(zeit(.2), .055), .16)
+        for k in range(8):
+            dazu(t0 + (k * .5 + (.09 if k % 2 else 0)) * b, hoch(rausch(.06), 6500) * ab(zeit(.06), .012), .05 if k % 2 else .08)
+    y[:SR * 3] += y[n:n + SR * 3]                            # der Nachhall des Endes gehört an den Anfang
+    y = tief(y[:n], 5200)
+    knist = np.zeros(n)
+    for w in rng.uniform(0, s - .01, 260):
+        k = int(w * SR)
+        knist[k:k + 24] += rng.standard_normal(24) * rng.uniform(.02, .16)
+    return y + band(knist, 500, 9000) + tief(rausch(s), 3500)[:n] * .006
+
+
+@ton
+def abendstadt():
+    """Weit unten: Verkehr, ab und zu eine Hupe, Schwalben"""
+    s = 24.0
+    n = int(s * SR)
+    t = zeit(s)
+    y = band(rausch(s), 45, 420) * (.55 + .25 * np.sin(2 * np.pi * t / 12 + 1)) + band(rausch(s), 300, 1400) * .07
+    for w in rng.uniform(0, s - 4, 7):                      # vorbeifahrende Autos
+        d = rng.uniform(2.5, 4)
+        k = int(w * SR)
+        x = band(rausch(d), 90, 900) * np.sin(np.pi * zeit(d) / d) ** 2 * rng.uniform(.3, .7)
+        y[k:k + len(x)] += x[:n - k]
+    for w, f in ((6.2, 392), (15.4, 440)):
+        x = (np.sin(2 * np.pi * f * zeit(.35)) + np.sin(2 * np.pi * f * 1.26 * zeit(.35))) * np.sin(np.pi * zeit(.35) / .35) ** .5
+        k = int(w * SR)
+        y[k:k + len(x)] += tief(x, 900) * .05
+    for w in rng.uniform(0, s - 1, 26):
+        d = rng.uniform(.05, .14)
+        tt = zeit(d)
+        x = np.sin(2 * np.pi * (4200 * tt + rng.uniform(-9000, 9000) * tt ** 2)) * np.sin(np.pi * tt / d)
+        k = int(w * SR)
+        y[k:k + len(x)] += x * rng.uniform(.01, .05)
+    return schleife(y, 1.0)
+
+
 if __name__ == "__main__":
     os.makedirs(AUS, exist_ok=True)
     nur = sys.argv[1:]
@@ -778,7 +891,7 @@ if __name__ == "__main__":
         y = np.asarray(f(), np.float64)
         y = y - y.mean()
         y = y / max(np.abs(y).max(), 1e-9) * .85
-        if name not in ("giessen", "hahn", "foen", "kaffee", "fl_rollen", "fl_schiene", "robo_fahrt", "raumton", "stadt", "aquarium", "server", "flamme", "radio", "glut", "bach", "wind_wald", "zikaden", "plasma"):
+        if name not in ("giessen", "hahn", "foen", "kaffee", "fl_rollen", "fl_schiene", "robo_fahrt", "raumton", "stadt", "aquarium", "server", "flamme", "radio", "glut", "bach", "wind_wald", "zikaden", "plasma", "platte", "abendstadt"):
             n = min(len(y), int(.012 * SR))
             y[-n:] *= np.linspace(1, 0, n)
         ziel = os.path.join(AUS, name + ".ogg")

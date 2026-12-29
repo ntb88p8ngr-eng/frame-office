@@ -24,6 +24,11 @@ static var raeume := {
 	"kino": {"flaeche": Rect2(-8, 115, 12.95, 9), "a": Vector3(0.10, 0.08, 0.06), "b": Vector3(0.06, 0.06, 0.06), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(-1, 0.2, 0)},
 	"galerie": {"flaeche": Rect2(11.1, 114.1, 6, 9.9), "a": Vector3(0.10, 0.10, 0.11), "b": Vector3(0.12, 0.12, 0.12), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 0.3, -1)},
 	"atelier": {"flaeche": Rect2(-3.5, 103.7, 15, 10.24), "a": Vector3(0.36, 0.31, 0.25), "b": Vector3(0.14, 0.14, 0.14), "c": Vector3(0.040, 0.040, 0.065), "stadt": Vector3(0, 0.25, -0.95)},
+	"garage": {"flaeche": Rect2(-7.6, 171.6, 18.5, 16.8), "a": Vector3(0.24, 0.22, 0.20), "b": Vector3(0.06, 0.06, 0.06), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 1, 0)},
+	"wohnen": {"flaeche": Rect2(0, 235.82, 7.5, 8.3), "a": Vector3(0.26, 0.20, 0.14), "b": Vector3(0.05, 0.05, 0.06), "c": Vector3(0.30, 0.25, 0.20), "stadt": Vector3(-0.66, 0.3, -0.74)},
+	"schlafen": {"flaeche": Rect2(7.5, 235.82, 4.4, 5.23), "a": Vector3(0.26, 0.20, 0.14), "b": Vector3(0.0, 0.0, 0.0), "c": Vector3(0.24, 0.20, 0.16), "stadt": Vector3(-0.4, 0.3, -0.9)},
+	"bad": {"flaeche": Rect2(7.5, 241.05, 4.4, 3.1), "a": Vector3(0.40, 0.34, 0.27), "b": Vector3(0.0, 0.0, 0.0), "c": Vector3(0.03, 0.025, 0.02), "stadt": Vector3(-1, 0.3, 0)},
+	"balkon": {"flaeche": Rect2(-0.1, 233.7, 7.7, 2.12), "a": Vector3(0.10, 0.07, 0.04), "b": Vector3(0.0, 0.0, 0.0), "c": Vector3(1.2, 1.0, 0.8), "stadt": Vector3(-0.66, 0.5, -0.74)},
 	"kammer": {"flaeche": Rect2(9.6, 56.05, 2.9, 2.4), "a": Vector3(0.16, 0.14, 0.11), "b": Vector3(0.40, 0.40, 0.40), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 1, 0)},
 }
 static var _netze := {}
@@ -106,6 +111,8 @@ static func raum_licht(raum: String, werte: Dictionary) -> void:
 ## Übernimmt Spiegelbilder, Kästen und Helligkeit aller Räume aus der Welt
 static func von_welt(w: Welt) -> void:
 	for r: String in raeume:
+		if not w.raeume.has(r):                    # noch nicht geladen
+			continue
 		var m: Array = Welt.MODELLE[r]
 		var karte: String = "spiegel_%s_" % m[1] if m[1] else "spiegel_"
 		var s := w.schalter(r)

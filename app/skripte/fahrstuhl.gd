@@ -2,17 +2,17 @@ class_name Fahrstuhl
 extends Node3D
 ## Die Aufzüge für den Spieler: Türen öffnen, wenn man davorsteht; drinnen wählt man die Etage.
 ## Die Etagen stehen je 60 m weiter südlich nebeneinander. Beim Fahren schließt die Tür, man wird im selben Abstand zur Kabine
-## versetzt, die Tür geht auf. Kabine 0 und 1 gehören zu Etage 42, 2 und 3 zu 43, 4 und 5 zu 44.
+## versetzt, die Tür geht auf. Kabine 0 und 1 gehören zu Etage 42, 2 und 3 zu 43, 4 und 5 zu 44, 6 und 7 zur Tiefgarage (hier Etage 45).
 
 const WEG := 60.0
-const ETAGEN := [[44, "Animationsstudio · Kino · Modellgalerie"], [43, "Statistik · Meditation · Gaming · Testraum"], [42, "Büro"]]      ## oben zuerst, wie auf der Tafel
+const ETAGEN := [[44, "Animationsstudio · Kino · Modellgalerie"], [43, "Statistik · Meditation · Gaming · Testraum"], [42, "Büro"], [45, "Tiefgarage"]]      ## oben zuerst, wie auf der Tafel
 const FAHRT := 2.3
 
 signal gefahren(etage: int)
 
 var schirme: Array[Schirm] = []
 var _haupt: Node3D
-var _offen: Array[bool] = [false, false, false, false, false, false]
+var _offen: Array[bool] = [false, false, false, false, false, false, false, false]
 var _faehrt := -1
 var _seit := 0.0
 
@@ -22,8 +22,8 @@ func _init(h: Node3D) -> void:
 
 
 func _ready() -> void:
-	for i in 6:
-		var s := Schirm.new(Vector2i(300, 430), Vector2(0.15, 0.215))
+	for i in 8:
+		var s := Schirm.new(Vector2i(300, 540), Vector2(0.15, 0.27))
 		s.nimmt_tasten = false
 		# an der Seitenwand der Kabine, auf Handhöhe
 		var m := _kabine(i)
@@ -52,7 +52,7 @@ func _tafel(s: Schirm, i: int) -> void:
 	@warning_ignore("integer_division")
 	var hier := 42 + i / 2
 	for e: Array in ETAGEN:
-		var b := UI.knopf("%d  %s" % e, func() -> void:
+		var b := UI.knopf("%s  %s" % ["U1" if e[0] == 45 else str(e[0]), e[1]], func() -> void:
 			if e[0] != hier:
 				fahren(i, e[0]), e[0] == hier, 24)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -93,7 +93,7 @@ func _process(dt: float) -> void:
 		return
 	_seit = 0
 	var k: Vector3 = _haupt.spieler.kamera.global_position
-	for i in 6:
+	for i in 8:
 		var m := _kabine(i)
 		schirme[i].visible = k.distance_to(m) < 4.0
 		_tuer(i, Vector2(k.x - 9.7, k.z - m.z).length() < (1.55 if _offen[i] else 1.25))

@@ -14,7 +14,12 @@ const ZIMMER := {
 	# Etage 44, 120 m weiter südlich: Film
 	"filmfoyer": Rect2(5, 114, 4.4, 10), "kino": Rect2(-8, 115, 12.9, 9), "atelier": Rect2(-3.5, 103.7, 15, 10.24), "galerie": Rect2(11.1, 114.1, 6, 9.9), "galerietor": Rect2(9.4, 115.6, 1.7, 1.4),
 	"aufzug4": Rect2(9.4, 120.14, 1.5, 1.16), "aufzug5": Rect2(9.4, 118.70, 1.5, 1.16),
+	# Tiefgarage, 180 m weiter südlich
+	"garage": Rect2(-7.6, 171.6, 17.0, 16.8), "aufzug6": Rect2(9.4, 180.14, 1.5, 1.16), "aufzug7": Rect2(9.4, 178.70, 1.5, 1.16),
+	# Das Apartment „Atelier 07“ steht in einem anderen Haus, 240 m weiter südlich; dorthin führt nur das Auto
+	"wohnen": Rect2(0, 235.9, 7.4, 8.2), "schlafen": Rect2(7.6, 235.9, 4.18, 5.1), "bad": Rect2(7.6, 241.1, 4.18, 3.0), "balkon": Rect2(-0.02, 233.88, 7.6, 1.86),
 }
+const HEIM: PackedStringArray = ["wohnen", "schlafen", "bad", "balkon"]
 ## Außenkante des Hauses je Etage, von oben gesehen gegen den Uhrzeigersinn
 const UMRISS := {
 	"42": [Vector2(5, -4), Vector2(-5, -4), Vector2(-5, 4), Vector2(-2, 4), Vector2(-2, 30.62), Vector2(-0.8, 30.62), Vector2(-0.8, 41), Vector2(7.2, 41), Vector2(7.2, 31),
@@ -24,7 +29,7 @@ const UMRISS := {
 }
 const NAMEN := {"chef": "Chefbüro", "lobby": "Lobby", "gang_sued": "Flur", "gang_nord": "Galerie", "team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung",
 	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro", "foyer": "Etage 43", "statistik": "Statistik", "medi": "Meditation", "kammer": "Gaming-Kammer", "test": "Testraum",
-	"filmfoyer": "Etage 44", "kino": "Kino", "atelier": "Animationsstudio", "galerie": "Modellgalerie", "galerietor": "Etage 44"}
+	"filmfoyer": "Etage 44", "kino": "Kino", "atelier": "Animationsstudio", "galerie": "Modellgalerie", "galerietor": "Etage 44", "garage": "Tiefgarage", "wohnen": "Wohnzimmer", "schlafen": "Schlafzimmer", "bad": "Bad", "balkon": "Balkon"}
 ## Wo man durchsehen kann (auch durch Glas): Zimmer A, Zimmer B, von, bis
 const SICHT := [
 	["chef", "lobby", Vector2(5, -4), Vector2(5, 4)], ["lobby", "gang_sued", Vector2(5, 6), Vector2(9.4, 6)], ["lobby", "gang_nord", Vector2(5, -6), Vector2(9.4, -6)],
@@ -38,6 +43,9 @@ const SICHT := [
 	["filmfoyer", "kino", Vector2(4.95, 121.0), Vector2(4.95, 122.4)], ["filmfoyer", "atelier", Vector2(5, 114), Vector2(9.4, 114)],
 	["filmfoyer", "galerietor", Vector2(9.4, 115.6), Vector2(9.4, 117.0)], ["galerietor", "galerie", Vector2(11.1, 115.6), Vector2(11.1, 117.0)],
 	["filmfoyer", "aufzug4", Vector2(9.3, 120.14), Vector2(9.3, 121.30)], ["filmfoyer", "aufzug5", Vector2(9.3, 118.70), Vector2(9.3, 119.86)],
+	["garage", "aufzug6", Vector2(9.3, 180.14), Vector2(9.3, 181.30)], ["garage", "aufzug7", Vector2(9.3, 178.70), Vector2(9.3, 179.86)],
+	["wohnen", "schlafen", Vector2(7.5, 239.74), Vector2(7.5, 240.72)], ["wohnen", "bad", Vector2(7.5, 242.05), Vector2(7.5, 243.02)],
+	["wohnen", "balkon", Vector2(0.05, 235.82), Vector2(7.35, 235.82)], ["schlafen", "balkon", Vector2(7.7, 235.82), Vector2(11.4, 235.82)],
 ]
 ## Wo man durchgehen kann
 const TUEREN: Array[Rect2] = [
@@ -45,6 +53,7 @@ const TUEREN: Array[Rect2] = [
 	Rect2(4.6, 25.3, 0.9, 1.1), Rect2(8.9, 25.3, 0.9, 1.1), Rect2(5.65, 30.6, 1.1, 0.9), Rect2(5, -10.4, 4.4, 0.8), Rect2(9.0, -8.5, 1.1, 1.1), Rect2(8.9, 0.14, 0.9, 1.16), Rect2(8.9, -1.30, 0.9, 1.16),
 	Rect2(4.6, 61.2, 0.9, 1.2), Rect2(6.6, 63.6, 1.2, 1.0), Rect2(9.0, 56.85, 1.0, 0.8), Rect2(5.3, 55.5, 1.1, 1.0), Rect2(8.9, 60.14, 0.9, 1.16), Rect2(8.9, 58.70, 0.9, 1.16),
 	Rect2(4.6, 121.0, 0.9, 1.4), Rect2(6.6, 113.6, 1.2, 1.0), Rect2(8.9, 115.6, 1.0, 1.4), Rect2(10.8, 115.6, 0.7, 1.4), Rect2(8.9, 120.14, 0.9, 1.16), Rect2(8.9, 118.70, 0.9, 1.16),
+	Rect2(8.9, 180.14, 0.9, 1.16), Rect2(8.9, 178.70, 0.9, 1.16), Rect2(7.0, 239.80, 1.0, 0.86), Rect2(7.0, 242.11, 1.0, 0.85), Rect2(4.24, 235.3, 1.17, 1.0),
 ]
 ## Ziele im Reisemenü: Name, Standort, Blickrichtung (Gier), im Sitzen, Augenhöhe (nur auf Podesten nötig)
 static var orte := {
@@ -58,9 +67,17 @@ static var orte := {
 	"statistik": ["Statistik", Vector3(-1.2, 0, 60.0), PI / 2, false], "medi": ["Meditation", Vector3(7.2, 0, 65.4), PI, false], "kammer": ["Gaming-Kammer", Vector3(10.62, 0, 57.25), -PI / 2, true], "test": ["Testraum", Vector3(8.72, 0, 51.57), 0.0, true],
 	"atelier": ["Animationsstudio", Vector3(7.2, 0, 112.6), 0.35, false], "kino": ["Kino", Vector3(0.24, 0, 119.5), PI / 2, true, 1.42],
 	"galerie": ["Modellgalerie", Vector3(11.75, 0, 117.72), -2.06, false],
+	"garage": ["Tiefgarage", Vector3(7.7, 0, 179.6), 1.20, false],
 }
+## Kommt erst ins Reisemenü, wenn man einmal mit dem Auto hingefahren ist
+const APARTMENT := {"wohnung": ["Atelier 07", Vector3(6.0, 0, 242.35), 0.42, false], "wohnung_pc": ["Atelier 07, Schreibtisch", Vector3(5.98, 0, 237.68), -PI / 2, true], "wohnung_sofa": ["Atelier 07, Sofa", Vector3(2.75, 0, 237.75), PI / 2, true]}
 const RAND := 0.18
 const DECKE := 3.3
+
+## Das Apartment ist gefunden: ab jetzt steht es bei den Reisezielen
+static func heim_zeigen() -> void:
+	orte.merge(APARTMENT)
+
 
 static var _abstand: Image          ## Entfernung zum nächsten Möbel in Zentimetern, 0 = unerreichbar
 static var _ursprung := Vector2.ZERO
@@ -89,11 +106,11 @@ static func platz(p: Vector2) -> float:
 
 
 static func etage(raum: String) -> String:
-	return "43" if raum in ["foyer", "statistik", "medi", "kammer", "test", "aufzug2", "aufzug3"] else "44" if raum in ["filmfoyer", "kino", "atelier", "galerie", "galerietor", "aufzug4", "aufzug5"] else "42"
+	return "43" if raum in ["foyer", "statistik", "medi", "kammer", "test", "aufzug2", "aufzug3"] else "44" if raum in ["filmfoyer", "kino", "atelier", "galerie", "galerietor", "aufzug4", "aufzug5"] else "U1" if raum in ["garage", "aufzug6", "aufzug7"] else "07" if raum in HEIM else "42"
 
 
 static func etage_bei(z: float) -> String:
-	return "42" if z < 44.0 else "43" if z < 90.0 else "44"
+	return "42" if z < 44.0 else "43" if z < 90.0 else "44" if z < 150.0 else "U1" if z < 210.0 else "07"
 
 
 ## Zimmer an dieser Stelle, "" außerhalb
@@ -160,7 +177,7 @@ static func _netz_von(z: float) -> AStarGrid2D:
 		return _netze[e]
 	laden()
 	var _netz := AStarGrid2D.new()
-	var hoehe := {"42": [-20.0, 42.0], "43": [46.0, 76.0], "44": [102.0, 126.0]}[e] as Array
+	var hoehe := {"42": [-20.0, 42.0], "43": [46.0, 76.0], "44": [102.0, 126.0], "U1": [171.0, 189.0], "07": [233.7, 244.6]}[e] as Array
 	var oben := int((hoehe[0] - _ursprung.y) * _je_meter / 4.0)
 	_netz.region = Rect2i(0, oben, int(_abstand.get_width() / 4.0), int(minf(_abstand.get_height(), (hoehe[1] - _ursprung.y) * _je_meter) / 4.0) - oben)
 	_netz.cell_size = Vector2.ONE * 4.0 / _je_meter
