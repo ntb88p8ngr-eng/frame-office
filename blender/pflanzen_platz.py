@@ -18,6 +18,7 @@ from embreex.mesh_construction import TriangleMesh
 
 DATEI = sys.argv[1]
 NUR = "--pruefen" in sys.argv
+RAUM = next((a[7:] for a in sys.argv if a.startswith("--raum=")), "")      # nur die Pflanzen dieses Raums anfassen
 WEIT = 99.0
 LUFT = .022                       # Abstand zur Wand, darin ist auch das Wehen
 L = json.load(open("/tmp/welt.json"))
@@ -259,6 +260,8 @@ TOEPFE = toepfe()
 gesamt = [0, 0]
 schlimm = []
 for nr, p in enumerate(LISTE):
+    if RAUM and p["raum"] != RAUM:
+        continue
     v = next((v for v in VERSETZT if passt(p, v)), None) if not NUR else None
     if v and v[3] is None:
         LISTE[nr] = None
@@ -284,7 +287,7 @@ for nr, p in enumerate(LISTE):
     raender = [(0.0, 0.0)] + ([(eigen[3], eigen[1] - p["ort"][1])] if eigen is not None and not fest else [])
     if p["art"] == "ranke" and eigen is not None:
         raender += [(eigen[3] + k, eigen[1] - p["ort"][1]) for k in (.015, .03)]
-    kanten = [(0.0, -k) for k in (.11, .14, .17, .20)] if p["art"] == "ranke_wand" else [(0.0, 0.0)]
+    kanten = [(0.0, k if np.cos(start["dreh"]) > 0 else -k) for k in (.11, .14, .17, .20)] if p["art"] == "ranke_wand" else [(0.0, 0.0)]
     rucken = [(0.0, 0.0)] + ([(x * k, z * k) for k in (.03, .06, .09, .13) for x in (-1, 0, 1) for z in (-1, 0, 1) if x or z] if fest else [])
     for kl in (1.0, .88, .76, .62):
         for dy in ((0.0, .015, .03, .045) if p["art"] == "ranke" else (0.0, .015, .03) if not fest else (0.0, .012, .024, .036)):

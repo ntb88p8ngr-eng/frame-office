@@ -144,7 +144,7 @@ func _dann(tun: Callable) -> Callable:
 
 ## Alle Schnellzugriffe. Welche erscheinen und in welcher Reihenfolge, steht in den Einstellungen; Apps sind auch möglich.
 const SCHNELL := {"os": "Chef-OS schwebend", "durchsicht": "Durchsicht", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "sparen": "Stromsparen", "flug": "Flugmodus", "bild": "Bild schwebend", "poster": "Poster aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
-	"app:claude": "Claude", "app:spotify": "Spotify", "app:ueberwachung": "Überwachung", "app:insight": "Insight", "app:fenster": "Fenster", "app:einstellungen": "Einstellungen", "ort:statistik": "Zum Statistikraum", "ort:medi": "Zum Meditationsraum", "ort:kammer": "Zur Gaming-Kammer"}
+	"app:claude": "Claude", "app:spotify": "Spotify", "app:ueberwachung": "Überwachung", "app:insight": "Insight", "app:fenster": "Fenster", "app:einstellungen": "Einstellungen", "ort:statistik": "Zum Statistikraum", "ort:medi": "Zum Meditationsraum", "ort:kammer": "Zur Gaming-Kammer", "ort:test": "Zum Testraum", "app:testraum": "Spiele testen"}
 
 
 static func name_von(id: String) -> String:

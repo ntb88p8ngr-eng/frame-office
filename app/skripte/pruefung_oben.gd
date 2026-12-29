@@ -39,11 +39,11 @@ func _aufzug(h: Node3D) -> void:
 
 func _raeume(h: Node3D) -> void:
 	var sp: Spieler = h.spieler
-	for z: Array in [["statistik", Vector2(7.2, 60), Vector2(-1.2, 60)], ["medi", Vector2(7.2, 60), Vector2(7.2, 65.4)], ["kammer", Vector2(7.2, 58), Vector2(10.6, 57.25)]]:
+	for z: Array in [["statistik", Vector2(7.2, 60), Vector2(-1.2, 60)], ["medi", Vector2(7.2, 60), Vector2(7.2, 65.4)], ["kammer", Vector2(7.2, 58), Vector2(10.6, 57.25)], ["test", Vector2(7.2, 60), Vector2(8.7, 54.6)]]:
 		sp.versetzen(Vector3(z[1].x, 0, z[1].y), 0)
 		var ok := false
 		for start: Vector2 in [z[1], Vector2(7.2, 61.8)]:           # an der Tür entlang hinein
-			var tuer: Vector2 = {"statistik": Vector2(5.0, 61.8), "medi": Vector2(7.2, 64.1), "kammer": Vector2(9.5, 57.25)}[z[0]]
+			var tuer: Vector2 = {"statistik": Vector2(5.0, 61.8), "medi": Vector2(7.2, 64.1), "kammer": Vector2(9.5, 57.25), "test": Vector2(5.85, 56)}[z[0]]
 			var vor := tuer + (start - tuer).normalized() * 0.8
 			if z[0] == "statistik":
 				vor = Vector2(5.8, 61.8)

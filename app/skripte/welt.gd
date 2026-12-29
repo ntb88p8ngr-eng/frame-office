@@ -36,10 +36,11 @@ const MODELLE := {
 	"kantine": ["raum_kantine", "kantine", Vector3(5, 0, -18.5), Vector3(16.4, 3.4, -10), Vector3(9.8, 1.5, -14.2), "kantine", ["kantine"]],
 	"wc": ["raum_wc", "wc", Vector3(9.6, 0, -9.8), Vector3(16.4, 2.9, -6.2), Vector3(12.2, 1.5, -7.6), "wc", ["wc"]],
 	"chef2": ["raum_chef", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef2", ["chef2"]],
-	"foyer": ["raum_foyer", "foyer", Vector3(5, 0, 56), Vector3(9.4, 3.4, 64), Vector3(7.2, 1.5, 60), "foyer", ["foyer", "aufzug2", "aufzug3", "statistik", "medi", "kammer"]],
+	"foyer": ["raum_foyer", "foyer", Vector3(5, 0, 56), Vector3(9.4, 3.4, 64), Vector3(7.2, 1.5, 60), "foyer", ["foyer", "aufzug2", "aufzug3", "statistik", "medi", "kammer", "test"]],
 	"statistik": ["raum_statistik", "statistik", Vector3(-8, 0, 55), Vector3(5, 3.4, 63.95), Vector3(-1, 1.6, 59.7), "statistik", ["statistik"]],
 	"medi": ["raum_medi", "medi", Vector3(2, 0, 64.2), Vector3(12, 3.4, 74.2), Vector3(6.6, 1.5, 69.6), "medi", ["medi"]],
 	"kammer": ["raum_kammer", "kammer", Vector3(9.6, 0, 56.05), Vector3(12.5, 2.55, 58.45), Vector3(11.0, 1.3, 57.25), "kammer", ["kammer"]],
+	"test": ["raum_test", "test", Vector3(5, 0, 47), Vector3(12.5, 3.4, 55.94), Vector3(8.6, 1.5, 52.7), "test", ["test"]],
 	"deko2": ["raum_deko", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef2", ["chef2", "gang_sued"]],
 }
 ## Raumname für Dinge und Figuren zu den Zimmern des Grundrisses
@@ -96,7 +97,7 @@ func _ready() -> void:
 	add_child(_spiegel)
 	_fassade()
 	_aufzugtueren()
-	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer"]:
+	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test"]:
 		var w: Array = (Einst.hole("licht_raeume") as Dictionary).get(s, [1.0, 1.0])
 		licht(s, w[0], w[1], false)
 

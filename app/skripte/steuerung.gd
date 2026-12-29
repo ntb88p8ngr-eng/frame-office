@@ -143,6 +143,11 @@ func haelt_abzug(s: Schirm) -> bool:
 	return quelle.get_parent() == s or s.ansicht.gui_get_hovered_control() is Betrachter
 
 
+## Legt den virtuellen Controller schon vor dem Start an, für Programme, die ihn sonst nicht mehr bemerken
+func pad_bereit() -> void:
+	_pad_an()
+
+
 func _pad_an() -> bool:
 	if _pad and OS.is_process_running(_pad.pid):
 		return true

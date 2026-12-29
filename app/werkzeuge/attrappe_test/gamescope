@@ -1,0 +1,12 @@
+#!/bin/bash
+# Attrappe für den Selbsttest: ein eigener X-Server statt gamescope, sonst derselbe Aufruf
+w=1280; h=720
+while [ $# -gt 0 ] && [ "$1" != -- ]; do [ "$1" = -W ] && w=$2; [ "$1" = -H ] && h=$2; shift; done
+shift
+t=$(mktemp)
+Xvfb -displayfd 3 -screen 0 "${w}x${h}x24" -nolisten tcp 3>"$t" 2>/dev/null &
+x=$!
+trap 'kill $x 2>/dev/null; rm -f -- "$t"' EXIT
+for _ in $(seq 60); do [ -s "$t" ] && break; sleep 0.1; done
+export DISPLAY=":$(tr -d '\n' <"$t")"
+"$@"

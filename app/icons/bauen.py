@@ -117,3 +117,7 @@ for n, d in {"uhr": KREIS + " M128 84 V128 L160 148", "wetter": "M84 188 Q52 188
              "system": "M40 140 H84 L104 84 L140 188 L164 116 L176 140 H216", "agents": "M128 60 A28 28 0 1 1 127 60 M68 200 Q68 140 128 140 Q188 140 188 200", "schnell": "M144 40 L76 140 H124 L112 216 L184 112 H134 Z", "weltuhr": KREIS + " M52 128 H204 M128 52 Q172 128 128 204 Q84 128 128 52", "commits": "M88 88 V168 M88 136 Q88 116 118 116 Q168 116 168 92 M88 60 A18 18 0 1 1 87 60 M88 176 A18 18 0 1 1 87 176 M168 56 A18 18 0 1 1 167 56", "foto": "M48 64 H208 V192 H48 Z M56 184 L104 128 L136 160 L160 138 L200 180 M164 96 A8 8 0 1 1 163 96"}.items():
     open(os.path.join(HIER, "w_" + n + ".svg"), "w").write(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 256 256">{strich(d, 17)}</svg>')
+icon("testraum", "#1d8a93", "#0b2f3a",
+     f'<path d="M52 92 H204 V188 H52 Z" fill="none" stroke="{W}" stroke-width="13" stroke-linejoin="round"/>'
+     + strich("M82 96 V184 M174 96 V184", 9, W, 'opacity=".55"') + f'<path d="M112 114 L112 166 L154 140 Z" fill="#ffb03a" stroke="#ffb03a" stroke-width="7" stroke-linejoin="round"/>'
+     + strich("M96 92 V66 H160 V92", 12))

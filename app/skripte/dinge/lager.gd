@@ -19,6 +19,7 @@ static var raeume := {
 	"foyer": {"flaeche": Rect2(5, 56, 5.9, 8), "a": Vector3(0.30, 0.26, 0.21), "b": Vector3(0.24, 0.24, 0.24), "c": Vector3(0.02, 0.02, 0.03), "stadt": Vector3(0, 0.3, -0.9)},
 	"statistik": {"flaeche": Rect2(-8, 55, 13, 8.95), "a": Vector3(0.24, 0.21, 0.17), "b": Vector3(0.20, 0.20, 0.20), "c": Vector3(0.03, 0.03, 0.05), "stadt": Vector3(0, 0.25, -0.95)},
 	"medi": {"flaeche": Rect2(2, 64.2, 10, 10), "a": Vector3(0.30, 0.22, 0.14), "b": Vector3(0.10, 0.10, 0.10), "c": Vector3(0.04, 0.04, 0.065), "stadt": Vector3(-0.6, 0.25, 0.75)},
+	"test": {"flaeche": Rect2(5, 47, 7.5, 8.95), "a": Vector3(0.26, 0.22, 0.17), "b": Vector3(0.20, 0.20, 0.20), "c": Vector3(0.03, 0.03, 0.05), "stadt": Vector3(0.95, 0.25, 0)},
 	"kammer": {"flaeche": Rect2(9.6, 56.05, 2.9, 2.4), "a": Vector3(0.16, 0.14, 0.11), "b": Vector3(0.40, 0.40, 0.40), "c": Vector3(0.0, 0.0, 0.0), "stadt": Vector3(0, 1, 0)},
 }
 static var _netze := {}

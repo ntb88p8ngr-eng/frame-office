@@ -45,7 +45,7 @@ func schirme() -> Array[Schirm]:
 
 
 func _sicht() -> void:
-	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer"]:
+	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer", "test"]:
 		var an := _welt.zeigt(r)
 		if an and not _gebaut.has(r):
 			_gebaut[r] = true
@@ -115,6 +115,10 @@ func _bauen(r: String) -> void:
 			me.traum.connect(_haupt.in_den_wald)
 		"kammer":
 			_chefos(r, "tv_kammer", "kammer", 0.0)
+		"test":
+			var s := _chefos(r, "test1", "test1", 1.0)
+			_chefos(r, "test2", "test2", 0.0)
+			_knoten[r].add_child(Testpult.new(s.ansicht.get_child(0) as ChefOS, _welt))
 		_:
 			_setze(r, "tv_" + r, BREIT, Dashboard.new(r))
 

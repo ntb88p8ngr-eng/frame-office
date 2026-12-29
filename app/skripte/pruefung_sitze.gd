@@ -9,7 +9,7 @@ func lauf(wer: Node) -> void:
 	var h: Node3D = p._haupt
 	var s: Sitze = h.sitze
 	var sp: Spieler = h.spieler
-	p._soll("Sitze: jeder Stuhl und jedes Sofa hat Plätze", s.plaetze.size() == 96, s.plaetze.size())
+	p._soll("Sitze: jeder Stuhl und jedes Sofa hat Plätze", s.plaetze.size() == 99, s.plaetze.size())
 	var raeume := {}
 	var schlecht := []
 	for i in s.plaetze.size():
@@ -21,7 +21,7 @@ func lauf(wer: Node) -> void:
 			if s.plaetze[j].ort.distance_to(q.ort) < 0.3:
 				schlecht.append([i, j, q.raum])
 	p._soll("Sitze: alle liegen in ihrem Raum und nicht aufeinander", schlecht.is_empty(), schlecht)
-	p._soll("Sitze: in allen Räumen", raeume.size() == 15, raeume.keys())
+	p._soll("Sitze: in allen Räumen", raeume.size() == 16, raeume.keys())
 	# Besprechungsraum: ohne Zielen ist nichts zu sehen, beim Zeigen erscheinen die Punkte in der Nähe, dann hinsetzen
 	sp.setzen("treff")
 	await p._warte(0.6)

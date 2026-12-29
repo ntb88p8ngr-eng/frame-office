@@ -2,6 +2,7 @@ extends Node
 ## Installierte Linux-Programme finden und starten. Autoload "Programme".
 
 signal schweben_gewuenscht(fenster: Dictionary, programm: Dictionary)
+signal gestartet(programm: Dictionary, fenster: Dictionary)
 
 ## Größe der unsichtbaren Bildschirme, in denen die Programme laufen
 const GROESSEN := {1080: Vector2i(1920, 1080), 900: Vector2i(1600, 900), 720: Vector2i(1280, 720)}
@@ -139,8 +140,8 @@ static func protokoll() -> String:
 	return ProjectSettings.globalize_path("user://programmstart.log")
 
 
-static func letzte_zeilen(n := 14) -> String:
-	var z := FileAccess.get_file_as_string(protokoll()).strip_edges().split("\n")
+static func letzte_zeilen(n := 14, wo := "") -> String:
+	var z := FileAccess.get_file_as_string(wo if wo else protokoll()).strip_edges().split("\n")
 	return "\n".join(z.slice(-n))
 
 
@@ -187,21 +188,34 @@ func starten(e: Dictionary, zusatz := "") -> Dictionary:
 				fehler = "Dafür fehlt ein Browser. In FruitBasket gibt es Google Chrome."
 			return w
 		e = b
-	var f := FileAccess.open(protokoll(), FileAccess.WRITE)
+	var log := String(e.get("log", protokoll()))
+	var f := FileAccess.open(log, FileAccess.WRITE)
 	if f:
 		f.close()
-	if not zusatz:
+	if not zusatz and not e.get("neu"):
 		var schon := await _laeuft_schon(e)
 		if schon:
 			return schon
-	if eigene_umgebung():
+	# Der Testraum startet nur in einem eigenen Bildschirm, nie auf dem von SteamOS
+	var nur_eigen: bool = e.get("nur_eigen", false)
+	if nur_eigen and OS.execute("sh", ["-c", "command -v gamescope"]) != 0:
+		fehler = "Hier fehlt gamescope. Ohne eigenen Bildschirm startet der Testraum nichts."
+		return {}
+	if nur_eigen or eigene_umgebung():
 		schritt = "Eigene Umgebung"
 		var a := await _starten(e, zusatz, true)
+		if a:
+			gestartet.emit(e, a)
 		if a or _abgebrochen:
 			return a
+		if nur_eigen:
+			fehler = letzte_zeilen(14, log)
+			return {}
 	schritt = "Direkter Start"
 	var b := await _starten(e, zusatz, false)
-	if b.is_empty() and not _abgebrochen:
+	if b:
+		gestartet.emit(e, b)
+	elif not _abgebrochen:
 		fehler = letzte_zeilen()
 	return b
 
@@ -239,7 +253,7 @@ func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 	var befehl: String = fuer_x11(e.befehl) + ((" " + _q(zusatz)) if zusatz else "")
 	if e.get("terminal", false):
 		befehl = "for t in konsole xterm; do command -v $t >/dev/null && exec $t -e sh -c %s; done" % _q(befehl)
-	var log := _q(protokoll())
+	var log := _q(e.get("log", protokoll()))
 	var kern := "cd \"$HOME\"; " + UMGEBUNG + "export FRAME_OFFICE_PROGRAMM=%s; " % _q(String(e.name).replace("\n", " "))
 	if eigen:
 		var g := groesse(e)
@@ -270,15 +284,15 @@ func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
 		if eigen and not OS.is_process_running(pid):
 			return {}                        # gamescope wollte nicht
 	# Ohne Fenster bleibt nichts im Hintergrund hängen
-	await _diagnose(pid)
+	await _diagnose(pid, e.get("log", protokoll()))
 	gruppe_beenden(pid)
 	return {}
 
 
 ## Schreibt ins Protokoll, was die Brille gerade zeigt: hilft, wenn ein Fenster nicht auftaucht
-func _diagnose(pid: int) -> void:
+func _diagnose(pid: int, wo: String) -> void:
 	var e := await Shell.warte(["sh", "-c", "timeout 6 %s uebersicht; for p in $(ps -o pid= -s %d | head -14); do printf '%%s ' \"$(cat /proc/$p/comm 2>/dev/null)\"; tr '\\0' '\\n' </proc/$p/environ 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY)=' | tr '\\n' ' '; echo; done" % [_q(Fenster.helfer()), pid]], true)
-	var f := FileAccess.open(protokoll(), FileAccess.READ_WRITE)
+	var f := FileAccess.open(wo, FileAccess.READ_WRITE)
 	if f:
 		f.seek_end()
 		f.store_string("\n-- Lage nach dem Warten --\n" + e.text)
@@ -311,6 +325,8 @@ const TEXTSEITEN := ["discord", "whatsapp", "karten", "github-konto", "spotify-k
 
 
 static func art_von(p: Dictionary) -> String:
+	if String(p.get("id", "")).begins_with("test:"):
+		return "spiel"
 	if p.get("web"):
 		var id := String(p.get("id", "")).trim_prefix("web:")
 		if id in MUSIKSEITEN:
@@ -332,15 +348,25 @@ static func adresse_ok(a: String) -> bool:
 
 ## Web-App als eigenes Fenster in Chrome oder Chromium, jede mit eigenem Profil. Leer, wenn keiner da ist.
 func web_app(e: Dictionary) -> Dictionary:
+	var b := browser(e, RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true))
+	if b.is_empty():
+		return {}
+	var w := e.duplicate()
+	w["befehl"] = "%s --app=%s" % [b.befehl, _q(e.web)]
+	return w
+
+
+## Chrome oder Chromium mit eigenem Profil und in der Größe des Programms: {"befehl"}. Leer, wenn keiner da ist.
+func browser(e: Dictionary, profil: String) -> Dictionary:
 	for id: String in WEB_BROWSER:
 		for p in liste():
 			if p.id == id:
 				var heim := OS.get_environment("HOME")
-				var o := heim.path_join(".var/app/%s/data" % id.trim_suffix(".desktop")) if "flatpak" in p.befehl else heim.path_join(".local/share")
-				var name_ := RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true)
-				var b := e.duplicate()
-				b["befehl"] = "%s --app=%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling" % [p.befehl, _q(e.web), _q(o.path_join("frame-office/" + name_)), groesse(e).x, groesse(e).y]
-				return b
+				var befehl := String(p.befehl)
+				var o := heim.path_join(".var/app/%s/data" % id.trim_suffix(".desktop")) if "flatpak" in befehl else heim.path_join(".local/share")
+				if e.get("nur_eigen"):           # ein Spiel der Agents: der Browser sieht dabei keine eigenen Ordner
+					befehl = RegEx.create_from_string("^((?:\\S*/)?flatpak\\s+run\\s)").sub(befehl, "$1--nofilesystem=host --nofilesystem=home --nofilesystem=xdg-download --nofilesystem=xdg-documents --nofilesystem=xdg-pictures ")
+				return {"befehl": "%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling" % [befehl, _q(o.path_join("frame-office/" + profil)), groesse(e).x, groesse(e).y]}
 	return {}
 
 

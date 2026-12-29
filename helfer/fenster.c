@@ -789,6 +789,21 @@ static unsigned char *auswahl(Display *d, Window f, Atom was, unsigned long *anz
 	return NULL;
 }
 
+/* Bildschirme, auf denen gerade ein Spiel im Container läuft, bekommen nichts aus der Zwischenablage zu sehen. Der Starter legt dafür
+ * eine Datei mit seiner Prozessnummer an; ist er weg, gilt sie nicht mehr. */
+static int gesperrt(int nr)
+{
+	const char *o = getenv("XDG_RUNTIME_DIR");
+	char pfad[256];
+	int pid = 0;
+	snprintf(pfad, sizeof pfad, "%s/frame-office-zu/%d", o && *o ? o : "/tmp", nr);
+	FILE *f = fopen(pfad, "r");
+	if (!f) return 0;
+	if (fscanf(f, "%d", &pid) != 1) pid = 0;
+	fclose(f);
+	return pid > 1 && (!kill(pid, 0) || errno == EPERM);
+}
+
 static int ablage(const char *nur)
 {
 	DIR *o = opendir("/tmp/.X11-unix");
@@ -801,7 +816,7 @@ static int ablage(const char *nur)
 		char rest, dn[24];
 		if (sscanf(e->d_name, "X%d%c", &nr, &rest) != 1) continue;
 		snprintf(dn, sizeof dn, ":%d", nr);
-		if ((nur && strcmp(nur, dn)) || pipe(rohr)) continue;
+		if ((nur && strcmp(nur, dn)) || gesperrt(nr) || pipe(rohr)) continue;
 		pid_t k = fork();
 		if (k == 0) {
 			alarm(3);
@@ -942,6 +957,8 @@ static int ablage_dienst(int teilen)
 	signal(SIGPIPE, SIG_IGN);
 	signal(SIGCHLD, SIG_DFL);
 	for (;;) {
+		for (int i = 0; i < anz; i++)
+			if (gesperrt(k[i].nr)) kill(k[i].pid, SIGKILL);
 		if (jetzt() >= naechst) {                      /* neue X-Server suchen, tote vergessen */
 			naechst = jetzt() + 1.5;
 			for (int i = 0; i < anz; i++)
@@ -957,7 +974,7 @@ static int ablage_dienst(int teilen)
 				char rest;
 				if (sscanf(e->d_name, "X%d%c", &nr, &rest) != 1) continue;
 				for (int i = 0; i < anz; i++) schon |= k[i].nr == nr;
-				if (schon || pipe(a) || pipe(b)) continue;
+				if (schon || gesperrt(nr) || pipe(a) || pipe(b)) continue;
 				pid_t p = fork();
 				if (p == 0) {
 					char dn[24];
@@ -978,7 +995,7 @@ static int ablage_dienst(int teilen)
 		}
 		struct pollfd pf[49] = {{0, POLLIN, 0}};
 		for (int i = 0; i < anz; i++) pf[i + 1] = (struct pollfd){k[i].raus, POLLIN, 0};
-		poll(pf, (nfds_t)anz + 1, 500);
+		poll(pf, (nfds_t)anz + 1, 250);
 		char *neu = NULL;
 		uint32_t l = 0;
 		int von = -1;

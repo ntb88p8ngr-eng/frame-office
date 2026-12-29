@@ -108,7 +108,7 @@ kiste(g, (9.30, Y0, 2.72), (.18, 3.0, .96), "holz", NUSS, .004)
 kiste(g, (9.18, Y0, 1.15), (.02, .10, .22), "chrom", MESSING, .004)
 for i, y in enumerate((-.72, .72)):
     aufzug(foyer, i, Y0 + y)
-fensterwand(foyer, (9.4, Y0 + 4), (5, Y0 + 4), 2.2)
+glaswand(foyer, (9.4, Y0 + 4), (5, Y0 + 4), (3.0, 4.1))       # zum Testraum
 glaswand(foyer, (5, Y0 + 4), (5, Y0 - 4), (5.2, 6.4))       # zum Statistikraum
 wand(g, (5, Y0 - 4), (9.4, Y0 - 4), "holz", NUSS, [(1.6, 2.8, 0, 2.3)], sockel=DUNKEL)
 zarge(g, (6.6, Y0 - 4.1), (7.8, Y0 - 4.1), tief=.26, farbe=(.30, .17, .08))
@@ -129,8 +129,8 @@ for y in (-2.6, 0, 2.6):
     linie(foyer, (5.2, Y0 + y), (9.2, Y0 + y), watt=6)
 spot(foyer, 7.2, Y0 - 1.3, 80)
 spot(foyer, 7.2, Y0 + 1.3, 80)
-kiste(g, (7.2, Y0 + 3.35, .22), (2.2, .62, .44), "holz", NUSS, .015)
-kissen(g, (7.2, Y0 + 3.35, .50), (2.16, .60, .14), "leder", COGNAC)
+kiste(g, (7.9, Y0 + 3.35, .22), (2.2, .62, .44), "holz", NUSS, .015)
+kissen(g, (7.9, Y0 + 3.35, .50), (2.16, .60, .14), "leder", COGNAC)
 schalter(foyer, "foyer", (9.39, Y0 - 1.95, 1.15), (-1, 0, 0))
 
 # ================================================================== Statistikraum
@@ -506,8 +506,186 @@ ort("kammer_platz", (KX0 + 1.02, KM, 0), (1, 0, 0))
 ort("kammer_tisch", TI + V((0, 0, .253)), (-1, 0, 0))
 schalter(kam, "kammer", (KX0 + .007, KO - .42, 1.15), (1, 0, 0))
 
+# ================================================================== Testraum: Hier laufen die Spiele der Agents, der Schirm steckt in einem Container
+for n_, q_ in (("fluegel.py", ("sofa", "pflanze_gross", "kasten_pflanzen")), ("dinge.py", ("schrift",))):
+    t_ = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), n_)).read()
+    for f_ in q_:
+        i_ = t_.index(f"def {f_}(")
+        exec(t_[i_:t_.index("\n\n\n", i_)])
+TX0, TX1, TU, TO = 5.0, 12.5, Y0 + 4.06, Y0 + 13.0
+test = Zimmer("test", (TX0, TU), (TX1, TO), 1536)
+g = test.g
+boden(test, "estrich", (.070, .072, .078))
+decke(test)
+wand(g, (9.4, TU), (TX1, TU), "matt", (.05, .055, .065), sockel=DUNKEL)
+wand(g, (TX0 + .025, TO), (TX0 + .025, TU), "matt", (.05, .055, .065), sockel=DUNKEL)       # nicht in derselben Ebene wie die Wand des Statistikraums
+wand(g, (TX1, TO), (TX0, TO), "beton", (.20, .20, .205), sockel=DUNKEL)
+fensterwand(test, (TX1, TU), (TX1, TO), 2.2)
+PETROL, INNEN = (.016, .082, .125), (.042, .046, .052)
+CX, CB, CT, CH = 8.72, 5.6, 2.44, 2.62
+CV = TO - .12 - CT                                          # Vorderkante, offen zum Raum
+
+
+def wellblech(a, b, z0, z1, farbe, innen):
+    """Trapezblech zwischen zwei Punkten, von beiden Seiten; links liegt außen."""
+    a, b = V((*a, 0)), V((*b, 0))
+    L = (b - a).length
+    d = (b - a) / L
+    n = V((-d.y, d.x, 0))
+    w = L / max(1, round(L / .28))
+    ps = [(0, 0)]
+    x = 0.0
+    while x < L - 1e-4:
+        ps += [(x + w * .32, 0), (x + w * .46, .034), (x + w * .82, .034), (x + w * .96, 0)]
+        x += w
+    ps.append((L, 0))
+    for (x0, t0), (x1, t1) in zip(ps, ps[1:]):
+        if x1 - x0 < 1e-5:
+            continue
+        p0, p1 = a + d * x0 + n * t0, a + d * x1 + n * t1
+        e_ = [p0 + V((0, 0, z0)), p1 + V((0, 0, z0)), p1 + V((0, 0, z1)), p0 + V((0, 0, z1))]
+        flaeche(g, e_[::-1], "satin", farbe)
+        flaeche(g, [q - n * .003 for q in e_], "satin", innen)
+
+
+xl, xr, yh = CX - CB / 2, CX + CB / 2, TO - .12
+wellblech((xl, CV), (xl, yh), .12, CH - .05, PETROL, INNEN)      # links
+wellblech((xr, yh), (xr, CV), .12, CH - .05, PETROL, INNEN)      # rechts
+flaeche(g, [(xl, yh - .02, .1), (xr, yh - .02, .1), (xr, yh - .02, CH - .08), (xl, yh - .02, CH - .08)], "satin", INNEN)
+kiste(g, (CX, (CV + yh) / 2, .07), (CB, CT, .10), "tischholz", (.12, .070, .040), .004)
+kiste(g, (CX, (CV + yh) / 2, CH - .05), (CB, CT, .07), "satin", PETROL, .006)
+for x in (xl, xr):
+    for y in (CV + .06, yh - .06):
+        kiste(g, (x, y, CH / 2), (.13, .13, CH), "satin", PETROL, .008)
+        for z in (.07, CH - .07):
+            kiste(g, (x, y, z), (.17, .17, .14), "stahl", (.10, .10, .105), .010)
+            zyl(g, (0, 0, 0), .030, .004, "matt", (.004, .004, .004), 14, T((x, y - .087, z)) @ R(math.pi / 2, 4, "X"))
+kiste(g, (CX, CV + .05, CH - .10), (CB, .11, .20), "satin", PETROL, .008)
+kiste(g, (CX, CV + .05, .06), (CB, .11, .13), "stahl", (.09, .09, .095), .006)
+schrift(g, "TESTRAUM 43", T((CX, CV - .008, CH - .098)) @ R(math.pi / 2, 4, "X"), .155, "satin", (.70, .68, .64))
+# Türflügel, weit offen, mit Riegelstangen
+for s, x in ((1, xl), (-1, xr)):
+    M = T((x - s * .03, CV - .02, 0)) @ dreh_z(math.radians(-122) if s > 0 else math.radians(-58))
+    kiste(g, (.62, 0, CH / 2), (1.20, .05, CH - .22), "satin", PETROL, .006, M)
+    for z in (.62, 1.31, 2.0):
+        kiste(g, (.62, 0, z), (1.06, .066, .44), "satin", tuple(c * .82 for c in PETROL), .012, M)
+    for u in (.32, .92):
+        for t in (-.055, .055):
+            rohr(g, [M @ V((u, t, .10)), M @ V((u, t, CH - .10))], .014, "stahl", (.42, .43, .44), 8)
+        for z in (.35, 1.05, 2.25):
+            kiste(g, (u, 0, z), (.07, .15, .05), "stahl", (.30, .31, .32), .004, M)
+    kiste(g, (.45, s * .075, 1.12), (.34, .016, .035), "stahl", (.42, .43, .44), .004, M)
+    schrift(g, "01" if s > 0 else "02", M @ T((.62, s * .038, 1.66)) @ R(math.pi / 2, 4, "X") @ (R(math.pi, 4, "Y") if s > 0 else Matrix()), .30, "satin", (.70, .68, .64))
+# Schirm und Licht im Container
+schirmrahmen(test, "test1", (CX, yh - .13, 1.37), (0, -1, 0), 3.9, False)
+kiste(test.a, (CX, yh - .035, 2.50), (4.6, .02, .02), "licht_akzent", (1, 1, 1))
+kiste(test.a, (CX, yh - .035, .24), (4.6, .02, .02), "licht_akzent", (1, 1, 1))
+for s in (-1, 1):
+    kiste(test.a, (CX + s * 2.18, yh - .035, 1.37), (.02, .02, 2.2), "licht_akzent", (1, 1, 1))
+    licht("akzent", "AREA", (CX + s * 2.16, yh - .08, 1.37), 22, groesse=(.05, 2.1), ziel=(CX + s * 2.8, yh - .4, 1.37))
+licht("akzent", "AREA", (CX, yh - .08, 2.48), 26, groesse=(4.4, .05), ziel=(CX, yh - .5, CH))
+licht("akzent", "AREA", (CX, yh - .08, .26), 18, groesse=(4.4, .05), ziel=(CX, yh - .5, 0))
+kiste(test.w, (CX, CV + .30, CH - .092), (4.8, .035, .012), "licht_warm", (1, 1, 1))
+licht("warm", "AREA", (CX, CV + .30, CH - .11), 42, WW, (4.7, .05), (CX, CV + .1, 0))
+# Warnstreifen vor der Schwelle
+n = 34
+for i in range(n):
+    x0, b_ = CX - CB / 2 + .1 + i * (CB - .2) / n, (CB - .2) / n
+    flaeche(g, [(x0, CV - .34, .003), (x0 + b_, CV - .34, .003), (x0 + b_ + .10, CV - .16, .003), (x0 + .10, CV - .16, .003)], "satin", (.62, .36, .03) if i % 2 == 0 else (.018, .018, .02))
+# Sofa mit Tisch, Blick in den Container
+SY = CV - 2.05
+sofa(g, T((CX, SY, 0)) @ dreh_z(math.pi / 2), 2.45, (.24, .085, .030))
+for s, f in ((-1, (.03, .14, .16)), (1, (.40, .30, .16))):
+    kissen(g, (CX + s * .92, SY - .13, .56), (.36, .13, .34), "stoff", f, None, .06)
+kiste(g, (CX, SY + .92, .33), (1.15, .46, .035), "tischholz", NUSS, .008)
+for a in (-1, 1):
+    kiste(g, (CX + a * .50, SY + .92, .16), (.04, .40, .32), "stahl", DUNKEL, .004)
+
+
+def gamepad(M, f):
+    kissen(g, (0, 0, .018), (.105, .062, .032), "satin", f, M, .014)
+    for s in (-1, 1):
+        kissen(g, (s * .055, -.028, .014), (.040, .075, .030), "satin", f, M @ T((s * .055, 0, 0)) @ R(s * .32, 4, "Z") @ T((-s * .055, 0, 0)), .013)
+        zyl(g, (s * .024, -.014, .034), .010, .010, "gummi", (.02, .02, .022), 12, M)
+    for i in range(4):
+        a = i * math.pi / 2
+        zyl(g, (.046 + math.cos(a) * .011, .014 + math.sin(a) * .011, .033), .0045, .005, "satin", [(.30, .05, .04), (.05, .22, .08), (.04, .10, .30), (.38, .26, .04)][i], 8, M)
+    kiste(g, (-.046, .014, .034), (.026, .008, .005), "satin", (.03, .03, .032), .001, M)
+    kiste(g, (-.046, .014, .034), (.008, .026, .005), "satin", (.03, .03, .032), .001, M)
+
+
+gamepad(T((CX - .28, SY + .95, .348)) @ dreh_z(.3), (.055, .058, .065))
+gamepad(T((CX + .24, SY + .88, .348)) @ dreh_z(-.5), (.45, .44, .42))
+# Werkbank im Westen: Protokollschirm, Lochwand mit Controllern
+WY = Y0 + 7.1
+kiste(g, (TX0 + .36, WY, .87), (.70, 2.9, .045), "tischholz", EICHE, .006)
+for y in (-1.36, 1.36):
+    kiste(g, (TX0 + .36, WY + y, .425), (.62, .06, .85), "stahl", DUNKEL, .006)
+kiste(g, (TX0 + .30, WY + .95, .43), (.52, .62, .82), "gloss", (.09, .10, .115), .008)
+for z in (.20, .46, .70):
+    kiste(g, (TX0 + .564, WY + .95, z), (.010, .56, .20), "satin", (.24, .085, .030), .004)
+    kiste(g, (TX0 + .578, WY + .95, z + .055), (.014, .18, .014), "chrom", (.5, .5, .52), .002)
+kiste(test.a, (TX0 + .705, WY, .845), (.006, 2.8, .008), "licht_akzent", (1, 1, 1))
+schirmrahmen(test, "test2", (TX0 + .11, WY - .42, 1.56), (1, 0, 0), 1.55)
+kiste(g, (TX0 + .40, WY - .42, .901), (.15, .42, .016), "satin", (.035, .036, .040), .004)
+for r_ in range(5):
+    for c_ in range(14):
+        kiste(g, (TX0 + .345 + r_ * .028, WY - .60 + c_ * .0275, .912), (.023, .023, .008), "satin", (.075, .078, .085) if (r_ + c_) % 6 else (.30, .10, .03), .002)
+kugel(g, (TX0 + .40, WY - .82, .905), .032, "satin", (.05, .05, .055), 14, 8, None, .6)
+LY = WY + 1.12
+kiste(g, (TX0 + .042, LY, 1.66), (.022, 1.10, .98), "satin", (.17, .175, .185), .004)
+for i in range(13):
+    for k in range(11):
+        kiste(g, (TX0 + .0535, LY - .48 + i * .08, 1.26 + k * .08), (.001, .012, .012), "matt", (.01, .01, .011))
+for i, (y, z, f) in enumerate(((-.34, 1.92, (.05, .052, .058)), (0, 1.92, (.46, .45, .43)), (.34, 1.92, (.03, .13, .15)), (-.34, 1.60, (.34, .10, .03)), (0, 1.60, (.05, .052, .058)), (.34, 1.60, (.30, .24, .10)))):
+    gamepad(T((TX0 + .084, LY + y, z)) @ R(math.pi / 2, 4, "Z") @ R(math.pi / 2, 4, "X") @ T((0, 0, -.004)), f)
+    rohr(g, [(TX0 + .05, LY + y, z - .035), (TX0 + .12, LY + y, z - .035)], .005, "stahl", (.4, .4, .42), 6)
+for i, y in enumerate((-.42, -.30, -.18)):                    # Schraubendreher und Zange
+    rohr(g, [(TX0 + .067, LY + y, 1.22), (TX0 + .067, LY + y, 1.34)], .004, "stahl", (.45, .45, .47), 6)
+    zyl(g, (TX0 + .067, LY + y, 1.34), .012, .075, "satin", [(.40, .05, .03), (.45, .30, .04), (.05, .16, .30)][i], 10)
+rohr(g, [(TX0 + .072, LY + .10, 1.36), (TX0 + .072, LY + .16, 1.42), (TX0 + .072, LY + .28, 1.42), (TX0 + .072, LY + .34, 1.36), (TX0 + .072, LY + .34, 1.27)], .009, "gummi", (.03, .03, .032), 8)
+# Pult mit dem Startknopf, Ampel am Container
+BX, BY = CX + 1.95, SY + .18
+dreh(g, [(0, 0), (.20, 0), (.20, .03), (.09, .07), (.075, .70), (.15, .78), (.155, .82), (.12, .825), (0, .825)], "satin", (.045, .048, .055), 32, T((BX, BY, 0)))
+rohr(test.a, [(BX + math.cos(a) * .157, BY + math.sin(a) * .157, .80) for a in [i * math.pi / 16 for i in range(33)]], .004, "licht_akzent", (1, 1, 1), 6, False)
+ort("buzzer", (BX, BY, .825), (0, -1, 0))
+AX, AY = xr - .42, CV - .42
+zyl(g, (AX, AY, 0), .16, .03, "stahl", DUNKEL, 24, None, .006)
+rohr(g, [(AX, AY, .02), (AX, AY, 1.50)], .022, "stahl", DUNKEL, 10)
+kiste(g, (AX, AY, 1.76), (.19, .13, .56), "satin", (.035, .037, .042), .016)
+for z in (1.93, 1.76, 1.59):
+    M = T((AX, AY - .066, z)) @ R(math.pi / 2, 4, "X")
+    for i in range(9):                                      # Blende über jeder Lampe
+        a0, a1 = math.pi * i / 9, math.pi * (i + 1) / 9
+        e_ = [M @ V((math.cos(a) * .070, math.sin(a) * .070, t)) for a, t in ((a0, 0), (a1, 0), (a1, .055 * math.sin(a1) + .02), (a0, .055 * math.sin(a0) + .02))]
+        flaeche(g, e_, "satin", (.03, .032, .036))
+        flaeche(g, e_[::-1], "satin", (.02, .021, .024))
+ort("ampel", (AX, AY - .066, 1.76), (0, -1, 0))
+# Kisten in den Ecken neben dem Container
+for x, y, z, b_, t_, h_, w_, t in ((TX0 + .44, TO - .48, 0, .72, .72, .62, .05, "PROTOTYP"), (TX0 + .42, TO - .46, .62, .56, .56, .46, -.12, "V 0.9"), (TX1 - .50, TO - .52, 0, .66, .62, .56, -.06, "FERTIG")):
+    M = T((x, y, z)) @ dreh_z(w_)
+    kiste(g, (0, 0, h_ / 2), (b_ - .03, t_ - .03, h_ - .02), "holz", (.36, .235, .125), .003, M)
+    for u in (-1, 1):
+        for q_ in (-1, 1):
+            kiste(g, (u * (b_ / 2 - .035), q_ * (t_ / 2 - .012), h_ / 2), (.07, .024, h_), "holz", (.30, .19, .10), .003, M)
+        kiste(g, (0, -t_ / 2 + .012, h_ / 2 + u * (h_ / 2 - .035)), (b_, .024, .07), "holz", (.30, .19, .10), .003, M)
+    schrift(g, t, M @ T((0, -t_ / 2 + .012, h_ / 2)) @ R(math.pi / 2, 4, "X"), .085, "satin", (.02, .02, .022))
+# Grün: Kasten am Fenster, Ficus neben der Tür, Ranken vom Containerdach
+kasten_pflanzen(test, TX1 - .34, Y0 + 7.3, .40, 2.6, 6)
+pflanze_gross(test, TX1 - .62, TU + .62, "ficus", 2.1)
+for x, n_, fall in ((xl + .5, 10, .75), (xl + 1.4, 8, .5), (xr - .5, 11, .85)):
+    ranke(test.p, (x, CV - .05, CH + .02), n_, fall)
+    busch(test.p, (x, CV + .16, CH + .03), .20, 20, .09)
+for y in (Y0 + 5.3, Y0 + 8.0):
+    linie(test, (5.3, y), (12.1, y), watt=6)
+spot(test, CX, SY + .1, 70)
+spot(test, TX0 + 1.15, WY - .3, 75, (TX0 + .3, WY, .9))
+spot(test, 10.9, Y0 + 5.9, 60)
+spot(test, 7.2, Y0 + 5.6, 55)
+schalter(test, "test", (TX0 + .032, Y0 + 5.0, 1.15), (1, 0, 0))
+
 # ENDE_MODELL
-MITTE = {"foyer": (7.2, Y0, 1.5), "statistik": (-1.0, Y0 + .3, 1.6), "medi": (6.6, U + 4.6, 1.5), "kammer": (KX0 + 1.4, KM, 1.3)}
+MITTE = {"foyer": (7.2, Y0, 1.5), "statistik": (-1.0, Y0 + .3, 1.6), "medi": (6.6, U + 4.6, 1.5), "kammer": (KX0 + 1.4, KM, 1.3), "test": (8.6, Y0 + 7.3, 1.5)}
 KASTEN = {r.name: (r.von, r.bis) for r in zimmer}
 if MODUS == "anker":
     json.dump(anker, open(os.path.join(ASSETS, "anbau.json"), "w"), indent=0)
@@ -535,7 +713,8 @@ if MODUS == "vorschau":
     sc.cycles.samples = int(36 * TEMPO)
     sc.render.image_settings.file_format = "JPEG"
     for i, (p, z, w) in enumerate([((3.8, Y0 + 3.2, 1.7), (-6, Y0 - 1.6, 1.2), 85), ((-6.8, Y0 + 3.8, 1.8), (3.5, Y0 - 3.2, 1.0), 90), ((8.6, Y0 - 3.2, 1.65), (5.6, Y0 + 2.2, 1.4), 85),
-                                   ((7.2, O - .5, 1.65), (5.6, U + 1.5, 1.0), 95), ((2.6, U + 7.6, 1.7), (11.0, U + 3.4, 1.1), 90), ((6.6, U + 2.4, 1.3), (8.8, O, 1.7), 90), ((KX0 + .25, KU + .5, 1.5), (KX1, KO - .5, .7), 100), ((KX1 - .3, KO - .4, 1.7), (KX0 + .5, KU + .3, .5), 100)]):
+                                   ((7.2, O - .5, 1.65), (5.6, U + 1.5, 1.0), 95), ((2.6, U + 7.6, 1.7), (11.0, U + 3.4, 1.1), 90), ((6.6, U + 2.4, 1.3), (8.8, O, 1.7), 90), ((KX0 + .25, KU + .5, 1.5), (KX1, KO - .5, .7), 100), ((KX1 - .3, KO - .4, 1.7), (KX0 + .5, KU + .3, .5), 100),
+                                   ((7.6, Y0 + 4.5, 1.7), (8.8, Y0 + 12.5, 1.2), 95), ((11.6, Y0 + 9.6, 1.8), (5.2, Y0 + 6.4, 1.0), 90), ((8.72, Y0 + 8.2, 1.3), (8.72, Y0 + 12.8, 1.35), 90), ((6.0, Y0 - 1.0, 1.65), (7.6, Y0 + 6, 1.3), 90)]):
         if NUR and str(i) not in NUR:
             continue
         kamera(p, z, w)

@@ -58,6 +58,7 @@ Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
 - **Statistik:** zwölf Bildschirme, jeder mit eigenem Chef-OS. Sie zeigen von Anfang an Insight-Ansichten (Ausgaben, Projekte, Leute je Monat …), GitHub und Überwachung. Welche App ein Monitor beim Start öffnet, stellst du dort unter Einstellungen → Bildschirme ein. Ohne echte Zahlen laufen gekennzeichnete Beispiele.
 - **Meditation:** Projektor mit Touch, Räucherstäbchen, Gong, Klangschale, Brunnen. Der Traumfänger am Fenster lässt sich anklicken.
 - **Gaming-Kammer:** Sitzsack, Mini-PC und Wandmonitor.
+- **Testraum:** ein Container mit großem Schirm, in dem die Spiele deiner Agents laufen, siehe [Testraum](#testraum).
 
 ### ChefAI
 
@@ -162,7 +163,7 @@ Findet ein Start kein Fenster, beendet Frame Office das Programm von selbst und 
 
 ## KI-Büro
 
-Zwei Teamräume mit je vier Plätzen und ein Büroleiter, gemacht für Spieleentwicklung. Alle arbeiten in der Cloud über deine API-Keys, auf der Brille läuft davon nichts.
+Zwei Teamräume mit je vier Plätzen und ein Büroleiter, gemacht für Spieleentwicklung. Alle arbeiten in der Cloud über deine API-Keys. Auf der Brille läuft davon nur, was du selbst im Testraum startest.
 
 **So geht's:** Ziel an der Zieltafel oder in der App Überwachung setzen. Der Büroleiter plant, stellt bis zu acht Leute ein, verteilt die Arbeit und räumt am Ende auf. Du kannst auch selbst einstellen, Aufträge geben und entlassen.
 
@@ -178,6 +179,22 @@ Ohne Zugang dazu und bei allen anderen Anbietern gibt es nur Werkzeuge für Date
 **Archiv:** alle Projekte mit Bildern und Dateien, auf der Leinwand vorführen oder von einer Person erklären lassen.
 
 Projekte liegen in `~/FrameOffice/Projekte/<projekt>/` (`dateien/`, `bilder/`, `projekt.json`). Gehört zum Projekt ein in der App GitHub freigegebenes Repo, arbeiten alle im Zweig `frame-office/<projekt>`.
+
+### Testraum
+
+Auf Etage 43 steht ein Container mit einem großen Schirm. Hier probierst du die Spiele deiner Agents aus (auch als App **Testraum** auf jedem Monitor):
+
+1. Links ein Projekt oder ein in der App GitHub freigegebenes Repo wählen, rechts eine Fassung **laden**: ein ZIP von einem Agent, der Projektordner oder der Arbeitszweig auf GitHub.
+2. **Starten** antippen oder auf den roten Knopf neben dem Sofa drücken. Die Ampel zeigt gelb (lädt), grün (läuft) oder rot (Fehler), der Schirm über der Werkbank das Protokoll.
+3. Unter **Rückmeldung** sagen, was besser werden soll. Sie geht mit den Fehlermeldungen an die Büroleitung.
+
+| Art | Wie sie läuft |
+| --- | --- |
+| Web-Spiel (`index.html`) | Chrome oder Chromium mit eigenem Profil. Es darf nur die Dateien des Spiels laden, keine anderen Adressen. |
+| Godot-Projekt (`project.godot`, `.pck`) | Container mit Godot 4.7.2, das der Testraum auf Wunsch einmal lädt (80 MB, offizielle Datei mit Prüfsumme). |
+| Linux-Programm für ARM64, Python | Container |
+
+Der Container (bubblewrap) hat kein Netz und sieht nur die Dateien des Spiels, einen eigenen Ordner für Spielstände, Grafik, Ton, den virtuellen Controller und seinen eigenen Bildschirm. Deine Ordner, andere Programme und die Zwischenablage sieht er nicht. Windows- und x86-Programme laufen dort nicht. Es startet nie etwas von selbst.
 
 ## Durchsicht (Versuch)
 

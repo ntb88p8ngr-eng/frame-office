@@ -67,7 +67,7 @@ for x in (13.0, 14.13, 15.26):
 # Etage 43
 Y0 = -60.0
 U, O = Y0 - 14.2, Y0 - 4.2
-for x in (6.7, 7.7):
+for x in (7.4, 8.4):
     platz("foyer", x, Y0 + 3.35, -pi / 2, "bank")
 for a in (-.62, 0, .62):
     w = pi + a
@@ -81,6 +81,8 @@ for y in (2.0, 2.75, 3.6):
     platz("medi", 3.45, U + y, 0, "sofa")
 platz("medi", 4.0, O - 1.7, -.6, "sofa")
 platz("kammer", 10.62, -57.25, 0, "kissen")
+for x in (8.0, 8.72, 9.44):
+    platz("test", x, Y0 + 8.39 + .03, pi / 2, "sofa")
 
 fehler = 0
 gelesen = {}

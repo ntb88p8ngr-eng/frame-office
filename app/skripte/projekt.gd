@@ -1,7 +1,7 @@
 class_name Projekt
 extends RefCounted
 ## Spielprojekte unter ~/FrameOffice/Projekte/<id>: projekt.json, dateien/, bilder/. Auf Wunsch mit GitHub-Repo.
-## Alles, was Agents liefern, ist nur Material: Es wird gespeichert und gezeigt, nie ausgeführt.
+## Alles, was Agents liefern, ist nur Material: Es wird gespeichert und gezeigt, von hier aus nie ausgeführt. Nur der Testraum startet eine Kopie davon, abgeschottet.
 
 const BILDARTEN := ["png", "jpg", "jpeg", "webp"]
 const MAX_DATEI := 25000000

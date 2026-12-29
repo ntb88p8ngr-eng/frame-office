@@ -1,7 +1,7 @@
 class_name WerkSchleife
 extends Werk
 ## Agents der anderen Anbieter: Das Modell läuft beim Anbieter, die App führt nur Datei- und Büro-Werkzeuge aus.
-## Es gibt bewusst keine Shell. Auf der Brille wird nie etwas gestartet, was ein Agent schreibt.
+## Es gibt bewusst keine Shell. Kein Agent startet etwas auf der Brille: Spiele laufen nur, wenn der Chef sie im Testraum startet, und dort abgeschottet.
 
 const ORDNER := "user://team"
 const SYSTEM := """Du arbeitest als Fachkraft für %s in einem kleinen Spielestudio. Dein Chef sitzt in einem VR-Büro und sieht deine Arbeit auf Bildschirmen an der Wand.
