@@ -29,7 +29,7 @@ for r in zimmer:
         waehle(o, ob.pop("bild_" + r.name))
         bpy.ops.object.join()
     netz[r.name] = o
-lage_ = {}
+lage_, stk_ = {}, {}
 for r in zimmer:
     o = netz[r.name]
     waehle(o)
@@ -50,6 +50,7 @@ for r in zimmer:
     u_ = ll.auslegen([(co.reshape(-1, 3), vi.reshape(-1, 3))], r.groesse, RAND, sag=sag)
     uv.data.foreach_set("uv", u_.astype(np.float32).ravel())
     lage_[r.name] = u_, P_, N_
+    stk_[r.name] = ll.stueck_nr(co.reshape(-1, 3), vi.reshape(-1, 3))
     sag("UV", r.name, n)
 
 metall = {}
@@ -98,15 +99,15 @@ def lightmap(r, k, s, proben):
     bpy.data.images.remove(img)
     # Glätten nach der Lage im Raum, siehe lichtlage.py; Proben, die in anderen Teilen stecken, zählen nicht
     if (r.name, s) not in stellen:
-        O_, R_, art = ll.bildpunkte(*lage_[r.name], s, RAND)
+        O_, R_, art, nr = ll.bildpunkte(*lage_[r.name], s, RAND)
         w = art == 2
         w[w] = ll.frei(szene, O_[w], R_[w])
-        stellen[r.name, s] = O_, R_, art > 0, w
-    O_, R_, z, w = stellen[r.name, s]
+        stellen[r.name, s] = O_, R_, art > 0, w, stk_[r.name][nr]
+    O_, R_, z, w, nr = stellen[r.name, s]
     w = w & (a[..., 3] > .5)
     v = np.clip(a[..., :3], 0, 60)
     a = np.zeros((s, s, 3), np.float32)
-    a[z] = ll.ruhig(O_[w], R_[w], v[w], O_[z], R_[z])
+    a[z] = ll.ruhig(O_[w], R_[w], v[w], O_[z], R_[z], nr[w], nr[z])
     from scipy.ndimage import distance_transform_edt
     iy, ix = distance_transform_edt(~z, return_distances=False, return_indices=True)
     a = a[iy, ix]

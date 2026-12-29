@@ -20,7 +20,7 @@ def waehle(o):
 
 
 # ------------------------------------------------------------------ Flächen: zweite UV-Ebene
-licht_uv, flaechen = {}, {}
+licht_uv, flaechen, stuecke_ = {}, {}, {}
 for r in RAEUME:
     p = os.path.join(AUS, f"uv_{r}.npy")
     l = [x for x in raeume[r] if x["klasse"] == "flach"]
@@ -30,6 +30,11 @@ for r in RAEUME:
         u = ll.auslegen([(x["P"], x["T"]) for x in l], GROESSE[r][2], RAND, sag=sag).astype(np.float32)
         np.save(p, u)
     flaechen[r] = np.concatenate([x["P"][x["T"]] for x in l]), np.concatenate([x["N"][x["T"]] for x in l])
+    o_, stk = 0, []
+    for x in l:
+        stk.append(ll.stueck_nr(x["P"], x["T"]) + o_)
+        o_ = stk[-1].max() + 1
+    stuecke_[r] = np.concatenate(stk)
     me = ob["flach", r].data
     assert len(me.loops) == len(u) * 3, (r, len(me.loops), len(u))
     uv = me.uv_layers.new(name="Licht")
@@ -129,17 +134,17 @@ def lightmap(r, k, s, proben):
         sag("Gebacken", r, k, b)
     a = np.load(roh).astype(np.float32)
     if (r, b) not in stellen:
-        o_, n_, art = ll.bildpunkte(licht_uv[r].reshape(-1, 3, 2), *flaechen[r], b, 0)
+        o_, n_, art, nr = ll.bildpunkte(licht_uv[r].reshape(-1, 3, 2), *flaechen[r], b, 0)
         w = art == 2
         w[w] = frei(o_[w], n_[w])
-        stellen[r, b] = o_[w], n_[w], w
+        stellen[r, b] = o_[w], n_[w], w, stuecke_[r][nr[w]]
         sag("Proben", r, b, int(w.sum()), "von", int((art == 2).sum()))
-    P_, N_, w = stellen[r, b]
+    P_, N_, w, S_ = stellen[r, b]
     da = a[w][:, 3] > .5
-    O_, R_, art = ll.bildpunkte(licht_uv[r].reshape(-1, 3, 2), *flaechen[r], s, RAND)
+    O_, R_, art, nr = ll.bildpunkte(licht_uv[r].reshape(-1, 3, 2), *flaechen[r], s, RAND)
     z = art > 0
     aus = np.zeros((s, s, 3), np.float32)
-    aus[z] = ll.ruhig(P_[da], N_[da], np.clip(a[w][da][:, :3], 0, 60), O_[z], R_[z])
+    aus[z] = ll.ruhig(P_[da], N_[da], np.clip(a[w][da][:, :3], 0, 60), O_[z], R_[z], S_[da], stuecke_[r][nr[z]])
     from scipy.ndimage import distance_transform_edt
     iy, ix = distance_transform_edt(~z, return_distances=False, return_indices=True)
     aus = aus[iy, ix]
@@ -184,7 +189,7 @@ def lichtpunkte(r, k, proben):
     neu = np.zeros_like(w)
     for g, rad, n in ((q["laub"], .008, 6), (~q["laub"], .012, 12)):
         if g.any():
-            neu[g] = ll.glaetten(q["P"][g & f], q["N"][g & f], w[g & f], q["P"][g], q["N"][g], rad, .5, min(n, int((g & f).sum())))
+            neu[g] = ll.glaetten(q["P"][g & f], q["N"][g & f], w[g & f], q["P"][g], q["N"][g], rad, .5, min(n, int((g & f).sum())))[0]
     a = np.zeros((S * S, 3), np.float32)
     a[:len(w)] = neu
     a.reshape(S, S, 3).astype(np.float16).tofile(pfad + ".neu")

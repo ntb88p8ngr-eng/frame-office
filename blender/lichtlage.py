@@ -137,7 +137,7 @@ def auslegen(teile, S, rand=2, winkel=52, sag=print):
 
 
 @nb.njit(cache=True)
-def _malen(uv, P, N, S, rand, ort, richt, art):
+def _malen(uv, P, N, S, rand, ort, richt, art, nr):
     """art: 2 im Dreieck, 1 Rand (nächster Punkt des Dreiecks), 0 leer. uv in Bildpunkten, y nach unten"""
     weit = np.full((S, S), 1e9)
     for i in range(len(uv)):
@@ -173,58 +173,79 @@ def _malen(uv, P, N, S, rand, ort, richt, art):
                 if d < weit[y, x] and d <= (rand + .8) ** 2:
                     weit[y, x] = d
                     art[y, x] = 2 if innen else 1
+                    nr[y, x] = i
                     for k in range(3):
                         ort[y, x, k] = u * P[i, 0, k] + v * P[i, 1, k] + w * P[i, 2, k]
                         richt[y, x, k] = u * N[i, 0, k] + v * N[i, 1, k] + w * N[i, 2, k]
 
 
 def bildpunkte(uv, P, N, S, rand=2):
-    """uv je Ecke (v nach oben), P und N je Ecke. Liefert Ort, Richtung und Art je Bildpunkt, Zeile 0 oben"""
-    ort, richt, art = np.zeros((S, S, 3), np.float32), np.zeros((S, S, 3), np.float32), np.zeros((S, S), np.uint8)
+    """uv je Ecke (v nach oben), P und N je Ecke. Liefert Ort, Richtung, Art und Dreieck je Bildpunkt, Zeile 0 oben"""
+    ort, richt, art, nr = np.zeros((S, S, 3), np.float32), np.zeros((S, S, 3), np.float32), np.zeros((S, S), np.uint8), np.zeros((S, S), np.int32)
     q = np.stack([uv[..., 0], 1 - uv[..., 1]], -1) * S
-    _malen(q.astype(np.float64), P.astype(np.float64), N.astype(np.float64), S, float(rand), ort, richt, art)
+    _malen(q.astype(np.float64), P.astype(np.float64), N.astype(np.float64), S, float(rand), ort, richt, art, nr)
     richt /= np.maximum(np.linalg.norm(richt, axis=2, keepdims=True), 1e-9)
-    return ort, richt, art
+    return ort, richt, art, nr
 
 
-def glaetten(P, N, W, Pz, Nz, radius=.02, dreh=.4, k=24, runden=1, kante=0.0, stapel=400000):
-    """Proben (P, N, W) an den Stellen (Pz, Nz) ablesen: Mittel der k nächsten in Ort und Richtung. kante > 0 schont Lichtgrenzen"""
-    baum = cKDTree(np.concatenate([P / radius, N / dreh], 1).astype(np.float32), leafsize=24, balanced_tree=False, compact_nodes=False)
-    Q = np.concatenate([Pz / radius, Nz / dreh], 1).astype(np.float32)
-    aus = np.zeros((len(Pz), W.shape[1]), np.float32)
+def stueck_nr(P, T):
+    """zusammenhängendes Stück je Dreieck, Ecken nach Lage verschweißt"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    _, e = np.unique(np.round(P / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+    t = e.ravel()[T]
+    m = t.max() + 1
+    _, l = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(m, m)), directed=False)
+    return l[t[:, 0]]
+
+
+def _raum(P, N, S, radius, dreh, fremd):
+    """Abstand aus Ort, Richtung und Stück: Proben desselben Stücks zuerst, fremde nur, wo die eigenen nicht reichen"""
+    q = [P / radius, N / dreh]
+    if S is not None:
+        w = np.random.default_rng(11).normal(size=(int(S.max()) + 1, 3))
+        q.append((w / np.linalg.norm(w, axis=1)[:, None] * fremd / 1.4)[S])
+    return np.concatenate(q, 1).astype(np.float32)
+
+
+def glaetten(P, N, W, Pz, Nz, radius=.02, dreh=.4, k=24, S=None, Sz=None, fremd=1.6, kante=0.0, mitte=None, unsicher=None, eigen=0.0, stapel=250000):
+    """Proben (P, N, W) an den Stellen (Pz, Nz) ablesen: gewichtetes Mittel der k nächsten und dessen Standardfehler.
+    kante > 0 schont Grenzen von Licht und Schatten: Es zählt nur mit, was näher an mitte liegt als kante oder als das, was Rauschen erklärt"""
+    baum = cKDTree(_raum(P, N, S, radius, dreh, fremd), leafsize=24, balanced_tree=False, compact_nodes=False)
+    Q = _raum(Pz, Nz, Sz, radius, dreh, fremd)
+    aus, fehler = np.zeros((len(Pz), W.shape[1]), np.float32), np.zeros(len(Pz), np.float32)
     for a in range(0, len(Q), stapel):
         d, i = baum.query(Q[a:a + stapel], k=k, workers=-1)
         g = np.exp(-.5 * np.minimum(d, 50) ** 2 / np.maximum(1.0, (d[:, :1] * 1.5) ** 2)).astype(np.float32)
         w = W[i]
-        m = (w * g[..., None]).sum(1) / g.sum(1)[:, None]
-        for _ in range(runden if kante else 0):
-            h = ((w - m[:, None]).sum(2)) ** 2 / np.maximum((kante * (m.sum(1) + .03)) ** 2, 1e-9)[:, None]
-            g2 = g * np.exp(-.5 * np.minimum(h, 50))
-            m = (w * g2[..., None]).sum(1) / np.maximum(g2.sum(1), 1e-9)[:, None]
+        m = (w * g[..., None]).sum(1) / g.sum(1)[:, None] if mitte is None else mitte[a:a + stapel]
+        if kante:
+            t = kante * (m.sum(1) + .02)
+            if unsicher is not None:
+                t = np.maximum(t, 2.0 * unsicher[a:a + stapel])
+            g = g * np.exp(-.5 * np.minimum((w - m[:, None]).sum(2) ** 2 / np.maximum(t ** 2, 1e-9)[:, None], 60))
+            m = ((w * g[..., None]).sum(1) + m * eigen) / np.maximum(g.sum(1)[:, None] + eigen, 1e-9)
+        s = np.maximum(g.sum(1), 1e-9)
+        v = (g * (w.sum(2) - m.sum(1)[:, None]) ** 2).sum(1) / s
+        fehler[a:a + stapel] = np.sqrt(v * (g ** 2).sum(1)) / s
         aus[a:a + stapel] = m
-    return aus
+    return aus, fehler
 
 
-def ruhig(P, N, W, Pz, Nz, radius=.022, dreh=.4, k=24, kante=.8, weit=9, grenze=.16):
-    """Zwei Stufen: erst fein, dann über das Dreifache hinweg, aber nur unter Stellen, die ähnlich hell sind. Nimmt großen Flächen das
-    letzte Wolkige, ohne die Kanten von Licht und Schatten anzufassen"""
-    fein = glaetten(P, N, W, Pz, Nz, radius, dreh, k, 1, kante)
-    if len(P) < weit * 200:
-        return fein
-    t = np.random.default_rng(1).permutation(len(P))[:len(P) // weit]
-    T = glaetten(P, N, W, P[t], N[t], radius, dreh, k, 1, kante)
-    r = radius * math.sqrt(weit) * 1.2
-    baum = cKDTree(np.concatenate([P[t] / r, N[t] / dreh], 1).astype(np.float32), leafsize=24, balanced_tree=False, compact_nodes=False)
-    Q = np.concatenate([Pz / r, Nz / dreh], 1).astype(np.float32)
-    aus = np.empty_like(fein)
-    for a in range(0, len(Q), 400000):
-        d, i = baum.query(Q[a:a + 400000], k=k, workers=-1)
-        m = fein[a:a + 400000]
-        w = T[i]
-        g = np.exp(-.5 * np.minimum(d, 9) ** 2)
-        g = g * np.exp(-.5 * np.minimum((np.abs(w - m[:, None]).sum(2) / (grenze * (m.sum(1) + .02))[:, None]) ** 2, 60))
-        s = g.sum(1)
-        aus[a:a + 400000] = ((w * g[..., None]).sum(1) + m * .6) / (s + .6)[:, None]
+def ruhig(P, N, W, Pz, Nz, S=None, Sz=None, radius=.018, dreh=.4, k=24):
+    """Erst fein und stückweise, dann dreimal weiträumiger, aber nur unter Stellen, die sich nicht stärker unterscheiden, als das Rauschen
+    erklärt. Nimmt Wänden und Decken das Wolkige, ohne die Kanten von Licht und Schatten anzufassen"""
+    grob, _ = glaetten(P, N, W, P, N, radius * 2, dreh, 32)
+    hell = W.sum(1) / np.maximum(grob.sum(1) * 3.5 + .05, 1e-9)                       # einzelne Ausreißer kappen
+    W = W / np.maximum(hell, 1)[:, None]
+    aus, u = glaetten(P, N, W, Pz, Nz, radius, dreh, k, S, Sz, kante=.8)
+    hier, v = glaetten(P, N, W, P, N, radius, dreh, k, S, S, kante=.8)
+    zufall = np.random.default_rng(1).permutation(len(P))
+    for teil, r, grenze in ((6, .06, .13), (30, .14, .08), (110, .28, .05)):
+        t = zufall[:len(P) // teil]
+        if len(t) < 300:
+            break
+        (aus, u), (hier, v) = (glaetten(P[t], N[t], hier[t], a, b, r, dreh * .5, 24, kante=grenze, mitte=m, unsicher=x, eigen=.4) for a, b, m, x in ((Pz, Nz, aus, u), (P, N, hier, v)))
     return aus
 
 
@@ -254,6 +275,6 @@ def frei(sz, P, N, strahlen=24):
     for d in D:
         q = np.where((N @ d)[:, None] < 0, -d, d) + N * .1
         q /= np.linalg.norm(q, axis=1)[:, None]
-        h = s.run((P + N * .002).astype(np.float32), q.astype(np.float32), query="INTERSECT", output=True)
+        h = s.run((P + N * .0002).astype(np.float32), q.astype(np.float32), query="INTERSECT", output=True)
         gut += (h["primID"] < 0) | ((h["Ng"] * q).sum(1) * seite < 0) & (h["tfar"] > .012)
     return gut >= strahlen * .2
