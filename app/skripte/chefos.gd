@@ -65,6 +65,8 @@ var schlicht := false           ## für viele Monitore: ruhiger Hintergrund, Sta
 var _pfeil: Control
 var _letzter_zeiger := 0
 var _bewegt_bis := 0
+var _fluss_bis := 0
+var _hoch := {}                 ## Wischen am unteren Balken: {"von", "zeit", "spur", "los"}
 
 
 func _ready() -> void:
@@ -119,6 +121,7 @@ func _ready() -> void:
 		var hell := 1.0 if _balken.is_hovered() else 0.62
 		_balken.draw_style_box(UI.box(Color(1, 1, 1, hell), 5), Rect2(120, 20, 280, 9)))
 	_balken.pressed.connect(nach_hause)
+	_balken.gui_input.connect(_balken_ziehen)
 	_balken.visible = false
 	add_child(_balken)
 	_hinweise = UI.spalte(12)
@@ -215,6 +218,8 @@ func _process(_dt: float) -> void:
 
 ## Gewünschte Bilder pro Sekunde ohne Eingaben: ruhige Flächen kosten so fast nichts
 func bildrate() -> float:
+	if Time.get_ticks_msec() < _fluss_bis:
+		return Schirm.FLUSS
 	if Time.get_ticks_msec() < _bewegt_bis:
 		return 60.0
 	return offen.rate if offen else 3.0 if nebenan else 8.0
@@ -242,6 +247,11 @@ func direkt() -> Texture2D:
 
 func _bewegt(ms := 450) -> void:
 	_bewegt_bis = maxi(_bewegt_bis, Time.get_ticks_msec() + ms)
+
+
+## Eine Bewegung läuft: so lange wird für jedes Bild der Brille neu gezeichnet
+func fluss(ms := 120) -> void:
+	_fluss_bis = maxi(_fluss_bis, Time.get_ticks_msec() + ms)
 
 
 # ------------------------------------------------------------------ Startseite
@@ -417,9 +427,11 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		return
 	var k: Control = _icons.get(id, _start)
 	var mitte := k.global_position + k.size / 2
+	r.position = Vector2.ZERO
 	r.pivot_offset = mitte
 	r.scale = Vector2.ONE * 0.12
 	r.modulate.a = 0
+	fluss(400)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(r, "scale", Vector2.ONE, 0.32)
 	tw.tween_property(r, "modulate:a", 1.0, 0.14)
@@ -456,15 +468,72 @@ func _schliessen(animiert: bool) -> void:
 	_balken.visible = false
 	_rueck.visible = false
 	_start.visible = true
+	fluss(350)
 	var k: Control = _icons.get(a.info.id, _start)
-	r.pivot_offset = k.global_position + k.size / 2
+	var neu := k.global_position + k.size / 2
+	r.position += (r.pivot_offset - neu) * (Vector2.ONE - r.scale)        # aus der gewischten Lage weiter, ohne Sprung
+	r.pivot_offset = neu
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(r, "position", Vector2.ZERO, 0.28)
 	tw.tween_property(r, "scale", Vector2.ONE * 0.1, 0.28)
 	tw.tween_property(r, "modulate:a", 0.0, 0.2)
 	tw.tween_property(_start, "modulate:a", 1.0, 0.2)
 	tw.chain().tween_callback(func() -> void:
 		if offen != a:
 			r.visible = false)
+
+
+## Vom unteren Balken nach oben ziehen: Die App wird kleiner und folgt der Hand. Weit genug oder mit Schwung geht es auf die Startseite.
+func _balken_ziehen(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_hoch = {"von": e.global_position, "spur": [[Time.get_ticks_usec(), e.global_position.y]], "los": false}
+		elif _hoch.get("los", false):
+			var s: Array = _hoch.spur
+			var weg: float = _hoch.von.y - e.global_position.y
+			var dt := (int(s[-1][0]) - int(s[0][0])) / 1e6
+			var tempo := (float(s[0][1]) - float(s[-1][1])) / dt if dt > 0.004 and Time.get_ticks_usec() - int(s[-1][0]) < 70000 else 0.0
+			_hoch = {}
+			if offen and (tempo > 500.0 or weg > 190.0 and tempo > -200.0):
+				nach_hause()
+			elif offen:
+				_zurueckfedern()
+		else:
+			_hoch = {}
+	elif e is InputEventMouseMotion and _hoch and offen and _start:
+		var d: Vector2 = e.global_position - _hoch.von
+		if not _hoch.los:
+			if d.length() < 24.0:
+				return
+			_hoch.los = true
+			_hoch.von = e.global_position
+			d = Vector2.ZERO
+			_balken.disabled = true                 # sonst zählt das Loslassen als Tippen
+			_balken.disabled = false
+			_start.visible = true
+			_rueck.visible = false
+		_hoch.spur.append([Time.get_ticks_usec(), e.global_position.y])
+		while _hoch.spur.size() > 2 and int(_hoch.spur[-1][0]) - int(_hoch.spur[0][0]) > 100000:
+			_hoch.spur.pop_front()
+		var r: Control = offen.get_parent()
+		var hoch := maxf(-d.y, 0.0)
+		r.pivot_offset = Vector2(r.size.x / 2, r.size.y)
+		r.scale = Vector2.ONE * (1.0 - 0.62 * hoch / (hoch + 620.0))
+		r.position = Vector2(d.x * 0.75 * clampf(hoch / 160.0, 0.0, 1.0), -hoch * 0.42)
+		_start.modulate.a = clampf(hoch / 420.0, 0.0, 1.0)
+		fluss()
+
+
+func _zurueckfedern() -> void:
+	fluss(350)
+	var r: Control = offen.get_parent()
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tw.tween_property(r, "scale", Vector2.ONE, 0.28)
+	tw.tween_property(r, "position", Vector2.ZERO, 0.28)
+	tw.tween_property(_start, "modulate:a", 0.0, 0.2)
+	tw.chain().tween_callback(func() -> void:
+		_start.visible = offen == null
+		_rueck.visible = offen != null)
 
 
 func leiste_zeigen(an: bool) -> void:

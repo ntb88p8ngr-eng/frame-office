@@ -13,6 +13,7 @@ var _quad: MeshInstance3D
 var _spiegelquad: MeshInstance3D
 var _gedrueckt := false
 var _letzte := Vector2.ZERO
+const FLUSS := 1000.0           ## so viel meldet rate(), solange sich etwas fließend bewegt
 var rate := Callable()          ## liefert gewünschte Bilder/s, wenn niemand etwas tut
 var kamera := Callable()        ## liefert die Kamera, um Zeichnen außerhalb des Blicks zu sparen
 var geschwister: Array[Schirm] = []
@@ -79,12 +80,13 @@ func _process(dt: float) -> void:
 	_seit += dt
 	if _direkt:
 		return
-	var soll := 60.0
-	if Time.get_ticks_msec() > _aktiv_bis:
-		soll = rate.call() if rate.is_valid() else 10.0
+	var wunsch: float = rate.call() if rate.is_valid() else 10.0
+	var soll := 60.0 if Time.get_ticks_msec() <= _aktiv_bis else wunsch
 	soll = minf(soll, grenze)
 	if vorrang and vorrang != self and Time.get_ticks_msec() > _aktiv_bis:
 		soll = minf(soll, 6.0)
+	if wunsch >= FLUSS:                       # Wischen: jedes Bild der Brille, sonst ruckelt es bei 72 oder 90 Hz
+		soll = wunsch
 	if not _im_blick():
 		soll = minf(soll, 1.0)
 	if _seit >= 1.0 / soll - 0.002:

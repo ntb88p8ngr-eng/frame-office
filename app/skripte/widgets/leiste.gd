@@ -24,7 +24,6 @@ const MASS := {"klein": Vector2i(1, 1), "mittel": Vector2i(2, 1), "gross": Vecto
 const NAMEN := {"klein": "Klein", "mittel": "Mittel", "gross": "Groß"}
 const LUECKE := 20.0
 const FUSS := 72.0
-const ZIEHEN := 90.0
 
 var os: ChefOS
 var seite := 0
@@ -32,7 +31,9 @@ var seiten := 1
 var am_bearbeiten := false
 var widgets: Array[WidgetBasis] = []
 var _fenster := Control.new()
+var wischer := Wischer.new()
 var _band: Control
+var _rad := 0
 var _fuss: HBoxContainer
 var _von := Vector2.ZERO
 var _gedrueckt := false
@@ -134,7 +135,8 @@ func bauen() -> void:
 	seite = clampi(seite, 0, seiten - 1)
 	_band = Control.new()
 	_band.mouse_filter = MOUSE_FILTER_IGNORE
-	_band.position = Vector2(8 - seite * _schritt(), 8)
+	wischer.einrichten(_schritt(), seiten, seite)
+	_band.position = Vector2(8 - wischer.ort, 8)
 	_fenster.add_child(_band)
 	var f := _feld()
 	for i in l.size():
@@ -171,7 +173,9 @@ func _fusszeile() -> void:
 			b.custom_minimum_size = Vector2(44, 64)
 			for z in ["normal", "hover", "pressed"]:
 				b.add_theme_stylebox_override(z, StyleBoxEmpty.new())
-			b.draw.connect(func() -> void: b.draw_circle(Vector2(22, 32), 8, Color(1, 1, 1, 0.95 if s == seite else 0.35), true, -1, true))
+			b.draw.connect(func() -> void:
+				var nah := clampf(1.0 - absf(wischer.stelle() - s), 0.0, 1.0)
+				b.draw_circle(Vector2(22, 32), lerpf(7.0, 9.0, nah), Color(1, 1, 1, lerpf(0.35, 0.95, nah)), true, -1, true))
 			b.pressed.connect(func() -> void: blaettern(s))
 			_fuss.add_child(b)
 	var d := Control.new()
@@ -184,16 +188,36 @@ func _fusszeile() -> void:
 
 
 func blaettern(s: int) -> void:
-	seite = clampi(s, 0, seiten - 1)
 	_sichtbarkeit(true)
-	os._bewegt()
-	var tw := create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_band, "position:x", 8 - seite * _schritt(), 0.3)
-	tw.tween_callback(_sichtbarkeit)
-	for p: Node in _fuss.get_children():
-		if p is Button:
-			(p as Button).queue_redraw()
+	wischer.federn(s)
+	seite = wischer.seite
+	os.fluss()
 	takt()
+
+
+func alle_zeigen() -> void:
+	_sichtbarkeit(true)
+	takt()
+
+
+## Der Zeiger gehört jetzt dem Wischen: kein Tippen und kein langes Drücken mehr
+func loslassen() -> void:
+	_gedrueckt = false
+	_lang.stop()
+
+
+func _process(dt: float) -> void:
+	if not wischer.schritt(minf(dt, 0.1)):
+		return
+	os.fluss()
+	_band.position.x = 8 - wischer.ort
+	for p: Node in _fuss.get_children():
+		if p is Button and (p as Button).custom_minimum_size.x == 44.0:
+			(p as Button).queue_redraw()
+	if not wischer.in_bewegung():
+		seite = wischer.seite
+		_sichtbarkeit()
+		takt()
 
 
 ## Widgets auf anderen Seiten sind ausgeblendet und fragen deshalb nichts ab
@@ -229,15 +253,15 @@ func _eingabe(e: InputEvent, w: WidgetBasis) -> void:
 			_gedrueckt = false
 			_lang.stop()
 			var weg := b.global_position - _von
-			if absf(weg.x) > ZIEHEN:
-				blaettern(seite + (1 if weg.x < 0 else -1))
-			elif w and weg.length() < 40 and not am_bearbeiten:
+			if w and weg.length() < 40 and not am_bearbeiten:
 				var z := w.oeffnet()
 				if z:
 					os.oeffnen(z[0], z[1] if z.size() > 1 else null)
 		accept_event()
 	elif b.pressed and b.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
-		blaettern(seite + (1 if b.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+		if Time.get_ticks_msec() - _rad > 260:
+			_rad = Time.get_ticks_msec()
+			blaettern(seite + (1 if b.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
 		accept_event()
 
 

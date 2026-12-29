@@ -8,8 +8,120 @@ func lauf(wer: Node) -> void:
 	p = wer
 	_daten()
 	await _kopien()
+	_wischer()
+	await _wischen()
 	await _oberflaeche()
 	await _strom()
+
+
+## Rechnung des Wischens ohne Oberfläche: folgen, Schwung, Gummi, Zugreifen
+func _wischer() -> void:
+	var lauf := func(w: Wischer) -> Array:
+		var weit := [w.ort, w.ort]
+		for i in 200:
+			if not w.schritt(1.0 / 72.0):
+				return [i, weit[0], weit[1]]
+			weit = [minf(weit[0], w.ort), maxf(weit[1], w.ort)]
+		return [999, 0, 0]
+	var w := Wischer.new()
+	w.einrichten(1000, 3, 0)
+	w.greifen(800, 0.0)
+	for i in 20:
+		w.ziehen(800 - i * 10, i * 0.014)
+		w.schritt(0.014)
+	p._soll("Wischen: Seite folgt der Bewegung", absf(w.ort - 190) < 12, w.ort)
+	for i in 10:
+		w.ziehen(610, 0.28 + i * 0.014)
+		w.schritt(0.014)
+	w.loslassen(0.42)
+	var e: Array = lauf.call(w)
+	p._soll("Wischen: kurz gezogen und angehalten federt zurück", w.seite == 0 and w.ort == 0.0 and e[0] < 60, [w.seite, e])
+	w.greifen(800, 1.0)
+	for i in 8:
+		w.ziehen(800 - i * 22, 1.0 + i * 0.014)
+		w.schritt(0.014)
+	w.loslassen(1.0 + 7 * 0.014)
+	e = lauf.call(w)
+	p._soll("Wischen: ein kurzer Schwung reicht für die nächste Seite, ohne darüber hinauszuschießen", w.seite == 1 and w.ort == 1000.0 and e[2] <= 1000.01 and e[0] < 60, [w.seite, e])
+	w.federn(2)
+	for i in 12:
+		w.schritt(0.014)
+	var da := w.ort
+	w.greifen(500, 2.0)
+	w.schritt(0.014)
+	p._soll("Wischen: Zugreifen hält die Bewegung an", absf(w.ort - da) < 0.5 and da > 1100 and da < 1990, [da, w.ort])
+	w.einrichten(1000, 3, 2)
+	w.greifen(900, 3.0)
+	for i in 40:
+		w.ziehen(900 - i * 15, 3.0 + i * 0.014)
+		w.schritt(0.014)
+	da = w.ort
+	w.loslassen(3.0 + 39 * 0.014)
+	e = lauf.call(w)
+	p._soll("Wischen: am Ende gibt es nach wie Gummi und kommt zurück", da > 2080 and da < 2350 and w.ort == 2000.0, [da, w.ort])
+
+
+## Dasselbe über den Strahl auf dem Monitor: auf einem Symbol beginnen, ohne die App zu öffnen
+func _wischen() -> void:
+	var o: ChefOS = p._os
+	if o.offen:
+		o.nach_hause()
+		await p._warte(0.5)
+	Einst.setze("menue", {})
+	Einst.setze("menue_eigen", {})
+	await p._warte(0.3)
+	var s: Startseite = o._start
+	var m: Schirm = p._haupt.monitor
+	var zieh := func(von: Vector2, nach: Vector2, schritte: int, halten := 0.0) -> void:
+		m.zeigen(von)
+		await p.get_tree().process_frame
+		m.zeigen(von + Vector2(1, 0))
+		m.druecken(true, von + Vector2(1, 0))
+		for i in schritte:
+			await p.get_tree().process_frame
+			m.zeigen(von.lerp(nach, (i + 1.0) / schritte))
+		if halten:
+			await p._warte(halten)
+		m.druecken(false, nach)
+	s.blaettern(0)
+	await p._warte(0.6)
+	var k: Control = o._icons[s.plan.seiten[0][4]]
+	var c := k.get_global_rect().get_center()
+	await zieh.call(c, c - Vector2(840, 10), 8)
+	p._soll("Wischen: läuft und zeichnet jedes Bild", s.wischer.in_bewegung() and o.bildrate() >= Schirm.FLUSS, [s.wischer.zustand, o.bildrate()])
+	await p._warte(0.9)
+	p._soll("Wischen: auf einem Symbol begonnen blättert und öffnet nichts", s.seite == 1 and is_equal_approx(s.band.position.x, -s.seiten_feld.size.x) and o.offen == null, [s.seite, s.band.position.x, o.offen])
+	p._soll("Wischen: danach ruht das Bild wieder", o.bildrate() < 60.0, o.bildrate())
+	await zieh.call(c - Vector2(840, 0), c, 8)
+	await p._warte(0.9)
+	p._soll("Wischen: zurück auf die erste Seite", s.seite == 0 and s.band.position.x == 0.0, [s.seite, s.band.position.x])
+	var w: WidgetLeiste = s.widgets
+	if w and w.seiten > 1:
+		var mitte := w.get_global_rect().get_center()
+		await zieh.call(mitte + Vector2(200, 0), mitte - Vector2(250, 0), 6)
+		await p._warte(0.9)
+		p._soll("Wischen: Widgets blättern, nichts öffnet sich", w.seite == 1 and o.offen == null and s.seite == 0, [w.seite, s.seite])
+		w.blaettern(0)
+		await p._warte(0.6)
+	await p._klick(o._icons["notizen"])
+	await p._warte(0.6)
+	p._soll("Wischen: Tippen öffnet weiterhin", o.offen != null and o.offen.info.id == "notizen")
+	if o.offen == null:
+		return
+	var r: Control = o.offen.get_parent()
+	var b := o._balken.get_global_rect().get_center()
+	await zieh.call(b, b - Vector2(0, 120), 6, 0.2)
+	await p._warte(0.6)
+	p._soll("Wischen: Balken nur kurz gezogen, die App kommt zurück", o.offen != null and r.scale.is_equal_approx(Vector2.ONE) and r.position.is_zero_approx() and o._rueck.visible and not o._start.visible, [r.scale, r.position])
+	await zieh.call(b, b - Vector2(60, 420), 8)
+	var klein := r.scale.x
+	await p._warte(0.7)
+	p._soll("Wischen: vom Balken nach oben geht es auf die Startseite", klein < 0.95 and o.offen == null and o._start.visible and o._start.modulate.a > 0.99 and not r.visible, [klein, o.offen])
+	await p._klick(o._icons["notizen"])
+	await p._warte(0.6)
+	p._soll("Wischen: die App öffnet danach wieder in voller Größe", o.offen != null and r.scale.is_equal_approx(Vector2.ONE) and r.position.is_zero_approx() and r.size.x > 1900, [r.scale, r.position, r.size])
+	o.nach_hause()
+	await p._warte(0.5)
 
 
 ## Akku lesen, Stufen des Stromsparens (erst Nebel, dann Qualität), Flugmodus mit nachgestelltem nmcli

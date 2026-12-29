@@ -30,7 +30,8 @@ func _klick(k: Control) -> void:
 		var s := floori((k.global_position.x - _os._start.band.global_position.x) / _os._start.seiten_feld.size.x)
 		if s != _os._start.seite:
 			_os._start.blaettern(s)
-			await _warte(0.5)
+			while _os._start.wischer.in_bewegung():
+				await get_tree().process_frame
 	var px: Vector2 = k.get_global_rect().get_center()
 	var m: Schirm = _haupt.monitor
 	var p := Vector3((px.x / 1920 - 0.5) * m.mass.x, (0.5 - px.y / 1080) * m.mass.y, 0)

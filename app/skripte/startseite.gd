@@ -23,7 +23,9 @@ var _flaeche: Rect2                 ## Platz für die App-Seiten
 var _dock: Rect2
 var _dock_symbol := 128.0
 var _symbol := 150.0
-var _wisch := 0.0
+var wischer := Wischer.new()
+var _wisch := {}                    ## gedrückt: {"wer": Wischer, "von": Punkt, "taste": BaseButton oder null, "los": bool}
+var _rad := 0                       ## wann der Stick zuletzt geblättert hat
 var _fang: Control
 var _ordner: Control
 var _zug := {}                      ## beim Verschieben: {"id", "geist", "von", "los"}
@@ -362,7 +364,7 @@ func bauen() -> void:
 	seiten_feld.position = _flaeche.position
 	seiten_feld.size = _flaeche.size
 	seiten_feld.clip_contents = true
-	seiten_feld.gui_input.connect(_wischen)
+	seiten_feld.gui_input.connect(_rollen)
 	add_child(seiten_feld)
 	punkte = UI.zeile(16)
 	punkte.position = Vector2(_flaeche.position.x, _flaeche.end.y - 6)
@@ -404,7 +406,7 @@ func _seiten_bauen() -> void:
 	seite = clampi(seite, 0, seitenzahl - 1)
 	band = Control.new()
 	band.mouse_filter = MOUSE_FILTER_IGNORE
-	band.position.x = -seite * _flaeche.size.x
+	wischer.einrichten(_flaeche.size.x, seitenzahl, seite)
 	seiten_feld.add_child(band)
 	var f := feld()
 	for s in (plan.seiten as Array).size():
@@ -415,6 +417,7 @@ func _seiten_bauen() -> void:
 				var r := feld_rect(i)
 				k.position = r.position - _flaeche.position + Vector2(s * _flaeche.size.x + (f.x - k.custom_minimum_size.x) / 2, (f.y - _symbol - (44.0 if plan.namen else 0.0)) / 2)
 				band.add_child(k)
+	_stellen()
 	UI.leeren(punkte)
 	if anordnen:
 		punkte.add_child(UI.knopf("Fertig", func() -> void: setze_anordnen(false), true, 25))
@@ -432,7 +435,9 @@ func _seiten_bauen() -> void:
 			b.custom_minimum_size = Vector2(38, 50)
 			for z in ["normal", "hover", "pressed"]:
 				b.add_theme_stylebox_override(z, StyleBoxEmpty.new())
-			b.draw.connect(func() -> void: b.draw_circle(Vector2(19, 25), 8, Color(1, 1, 1, 0.95 if s == seite else 0.35), true, -1, true))
+			b.draw.connect(func() -> void:
+				var nah := clampf(1.0 - absf(wischer.stelle() - s), 0.0, 1.0)      # wandert mit der Bewegung
+				b.draw_circle(Vector2(19, 25), lerpf(7.0, 9.0, nah), Color(1, 1, 1, lerpf(0.35, 0.95, nah)), true, -1, true))
 			b.pressed.connect(func() -> void: blaettern(s))
 			punkte.add_child(b)
 	if not anordnen:
@@ -513,11 +518,26 @@ func _oeffnen(id: String) -> void:
 
 # ------------------------------------------------------------------ Blättern
 func blaettern(s: int) -> void:
-	seite = clampi(s, 0, seitenzahl - 1)
-	os._bewegt()
-	create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT).tween_property(band, "position:x", -seite * _flaeche.size.x, 0.3)
-	for p: Control in punkte.get_children():
-		p.queue_redraw()
+	wischer.federn(s)
+	seite = wischer.seite
+	os.fluss()
+
+
+## Band und Punkte auf die Stelle des Wischers. Symbole verschwinden weich am Rand, was draußen liegt, wird nicht gezeichnet.
+func _stellen() -> void:
+	band.position.x = -wischer.ort
+	var b := _flaeche.size.x
+	var rand := feld().x * 0.46
+	for k: Control in band.get_children():
+		var mitte := k.position.x + k.size.x / 2 - wischer.ort
+		var a := clampf(minf(mitte, b - mitte) / rand + 0.35, 0.0, 1.0)
+		k.visible = a > 0.0
+		if k.modulate.a != a:
+			k.modulate.a = a
+	if is_instance_valid(punkte):
+		for p: Control in punkte.get_children():
+			if p.custom_minimum_size.x == 38.0:
+				p.queue_redraw()
 
 
 ## Seite, auf der ein Symbol liegt, oder -1 (Leiste, Ordner)
@@ -528,15 +548,69 @@ func seite_von(id: String) -> int:
 	return -1
 
 
-func _wischen(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed:
-				_wisch = e.position.x
-			elif absf(e.position.x - _wisch) > 90:
-				blaettern(seite + (1 if e.position.x < _wisch else -1))
-		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
-			blaettern(seite + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+## Stick oder Mausrad: eine Seite je Schub, auch wenn mehrere Schritte dicht hintereinander kommen
+func _rollen(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and Time.get_ticks_msec() - _rad > 260:
+		_rad = Time.get_ticks_msec()
+		blaettern(seite + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+
+
+## Wischen beginnt überall, auch auf einem Symbol: Erst wenn sich der Zeiger deutlich zur Seite bewegt, wird aus dem Tippen ein Wischen.
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_wisch = _griff_bei(e.position) if is_visible_in_tree() and os.offen == null else {}
+			if _wisch and _wisch.wer.zustand == Wischer.FEDERT and absf(_wisch.wer.ort - _wisch.wer.seite * _wisch.wer.breite) > 40.0:
+				_wischen_beginnen(e.position)          # mitten in der Bewegung zugegriffen
+				get_viewport().set_input_as_handled()
+		elif _wisch:
+			if _wisch.los:
+				_wisch.wer.loslassen(Time.get_ticks_usec() / 1e6)
+				if _wisch.wer == wischer:
+					seite = wischer.seite
+				elif is_instance_valid(widgets):
+					widgets.seite = widgets.wischer.seite
+				os.fluss()
+			_wisch = {}
+	elif e is InputEventMouseMotion and _wisch:
+		if _wisch.los:
+			_wisch.wer.ziehen(e.position.x, Time.get_ticks_usec() / 1e6)
+			os.fluss()
+		else:
+			var d: Vector2 = e.position - _wisch.von
+			if absf(d.x) > 26.0 and absf(d.x) > absf(d.y) * 1.2:
+				_wischen_beginnen(e.position)
+
+
+func _wischen_beginnen(p: Vector2) -> void:
+	_wisch.los = true
+	var t: BaseButton = _wisch.taste
+	if is_instance_valid(t) and not t.disabled:
+		t.disabled = true                      # nimmt das Tippen zurück, ohne die App zu öffnen
+		t.disabled = false
+		t.modulate = Color.WHITE
+	if is_instance_valid(widgets):
+		widgets.loslassen()
+		if _wisch.wer == widgets.wischer:
+			widgets.alle_zeigen()
+	_wisch.wer.greifen(p.x, Time.get_ticks_usec() / 1e6)
+	os.fluss()
+
+
+## Was sich an dieser Stelle wischen lässt. Regler behalten ihre Bewegung, offene Ordner und Auswahlen liegen darüber.
+func _griff_bei(p: Vector2) -> Dictionary:
+	var k := get_viewport().gui_get_hovered_control()
+	if k and not is_ancestor_of(k) or k is Range:
+		return {}
+	var wer: Wischer
+	if is_instance_valid(widgets) and (k == widgets or k and widgets.is_ancestor_of(k)):
+		wer = widgets.wischer
+	elif anordnen and k == _fang:
+		if _flaeche.has_point(p) and _unter(p).is_empty() and not _sichtbare().any(func(id: String) -> bool: return _minus(id).has_point(p)):
+			wer = wischer
+	elif k == seiten_feld or k and seiten_feld.is_ancestor_of(k):
+		wer = wischer
+	return {"wer": wer, "von": p, "taste": k as BaseButton, "los": false} if wer else {}
 
 
 ## Beim Anpassen liegt die Auswahl der Widgets über den App-Symbolen
@@ -775,8 +849,7 @@ func _ziel_bei(p: Vector2, id: String) -> Dictionary:
 
 func _ziehen(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP] and e.pressed:
-		blaettern(seite + (1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
-		_fang.queue_redraw()
+		_rollen(e)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			for id: String in _sichtbare():
@@ -788,15 +861,12 @@ func _ziehen(e: InputEvent) -> void:
 		else:
 			var id: String = _zug.get("id", "")
 			var los: bool = _zug.get("los", false)
-			var von: Vector2 = _zug.get("von", e.position)
 			_geist_weg()
 			if id and los and _ziel:
 				var z := _ziel.duplicate()
 				_aendern(func(d: Dictionary) -> void: legen(d, id, z))
 			elif id.begins_with("ordner:") and not los:
 				ordner_zeigen(id)
-			elif id.is_empty() and absf(e.position.x - von.x) > 90:
-				blaettern(seite + (1 if e.position.x < von.x else -1))
 			_zug = {}
 			_ziel = {}
 			_fang.queue_redraw()
@@ -831,6 +901,11 @@ func _geist_weg() -> void:
 
 
 func _process(dt: float) -> void:
+	if wischer.schritt(minf(dt, 0.1)):
+		_stellen()
+		os.fluss()
+		if is_instance_valid(_fang):
+			_fang.queue_redraw()                # die Knöpfe zum Ausblenden wandern mit
 	if not anordnen or not _zug.get("los", false):
 		return
 	# Am Rand halten blättert
