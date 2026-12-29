@@ -424,6 +424,8 @@ func nach_hause() -> void:
 func _schliessen(animiert: bool) -> void:
 	_bewegt()
 	var a := offen
+	if fenster.laeuft() and not fenster.flaechen.filter(func(f: Control) -> bool: return is_instance_valid(f) and f.is_visible_in_tree()).is_empty():
+		Steuerung.jetzt.anhalten(fenster)
 	offen = null
 	get_viewport().gui_release_focus()
 	_tastatur_zeigen(false)

@@ -304,6 +304,24 @@ func alle_beenden() -> void:
 	_gestartet.clear()
 
 
+## Was für ein Programm ist das? "video", "musik", "spiel", "text" (Chat, Karten, Büro) oder "" (unbekannt)
+const VIDEOPROGRAMME := ["org.videolan.VLC", "io.freetubeapp.FreeTube", "org.jellyfin", "io.mpv.Mpv", "io.github.celluloid_player", "com.github.rafostar.Clapper", "tv.kodi", "tv.plex", "org.gnome.Totem", "org.kde.haruna", "rocks.shy.VacuumTube"]
+const MUSIKSEITEN := ["spotify-web", "youtube-music", "soundcloud"]
+const TEXTSEITEN := ["discord", "whatsapp", "karten", "github-konto", "spotify-konto"]
+
+
+static func art_von(p: Dictionary) -> String:
+	if p.get("web"):
+		var id := String(p.get("id", "")).trim_prefix("web:")
+		if id in MUSIKSEITEN:
+			return "musik"
+		if id in TEXTSEITEN:
+			return "text"
+		var e: Dictionary = Obstladen.finden(id)
+		return {"medien": "video", "spiele": "spiel", "netz": "text", "buero": "text"}.get(e.get("kategorie", ""), "")
+	return "video" if VIDEOPROGRAMME.any(func(x: String) -> bool: return x in String(p.get("befehl", ""))) or p.get("id", "") == "youtube" else ""
+
+
 const WEB_BROWSER := ["com.google.Chrome.desktop", "google-chrome.desktop", "org.chromium.Chromium.desktop", "chromium.desktop"]
 
 

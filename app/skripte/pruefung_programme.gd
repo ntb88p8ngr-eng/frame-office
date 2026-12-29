@@ -97,7 +97,9 @@ func lauf(wer: Node) -> void:
 	for i in 60:
 		if st.art:
 			st.auswerten(w, 0.02)
-	p._soll("Programme: B lange halten gibt die Controller zurück", st.art == "" and not sp.tasten_belegt and not sp.griffe_belegt)
+	p._soll("Programme: B lange halten führt hinaus", st.art == "" and not sp.tasten_belegt and not sp.griffe_belegt and os.offen == null, os.offen)
+	os.oeffnen("fenster")
+	await p._warte(0.6)
 
 	# Gamepad: Fehlt es hier, bleibt die Auswahl nicht hängen
 	st._pad_fehlt = true
@@ -105,7 +107,7 @@ func lauf(wer: Node) -> void:
 	for i in 3:
 		st.weiter(os.fenster)
 		folge.append(st.art)
-	p._soll("Programme: ohne Gamepad geht es reihum weiter", folge == ["fern", "", "fern"], folge)
+	p._soll("Programme: ohne Gamepad geht es reihum weiter", folge == ["medien", "fern", ""], folge)
 	st._pad_fehlt = false
 	st.nehmen(null, "")
 	# ... und hat ein Spiel den Abzug, bedient der Laser trotzdem die Leiste
@@ -141,6 +143,100 @@ func lauf(wer: Node) -> void:
 	os.fenster.trennen("")
 	OS.kill(pid)
 	Einst.setze("steuerung_je_programm", {})
+	await _medien(h, os)
+
+
+## Videoseite in einem echten Chrome: hinein, Vollbild, zurück und hinaus, ohne dass man irgendwo hängen bleibt
+func _medien(h: Node3D, os: ChefOS) -> void:
+	if OS.execute("which", ["google-chrome"]) != 0:
+		print("  –       Videoseiten übersprungen (kein Chrome)")
+		return
+	var ordner := ProjectSettings.globalize_path("res://werkzeuge/probesender")
+	var server := OS.create_process("python3", ["-m", "http.server", "18491", "--bind", "127.0.0.1", "--directory", ordner])
+	var profil := ProjectSettings.globalize_path("user://chrome-probe")
+	var st: Steuerung = h.steuerung
+	var prog := {"id": "web:zdf", "name": "ZDF Mediathek", "web": "https://www.zdf.de", "befehl": "", "symbol": ""}
+	p._soll("Medien: Videoseiten starten mit der Medien-Steuerung", Steuerung.vorgabe(prog) == "medien" and Steuerung.vorgabe({"id": "web:xbox-cloud", "web": "https://www.xbox.com/play"}) == "pad" and Steuerung.vorgabe({"id": "web:discord", "web": "https://discord.com/app"}) == "")
+	await p._warte(1.0)
+	var chrome := OS.create_process("google-chrome", ["--app=http://127.0.0.1:18491/", "--user-data-dir=" + profil, "--ozone-platform=x11", "--window-size=1280,720", "--window-position=0,0", "--no-first-run", "--no-default-browser-check"])
+	var f := {}
+	for i in 100:
+		await p._warte(0.6)
+		for x in await Fenster.liste():
+			if String(x.titel).begins_with("Probe"):
+				f = x
+		if f:
+			break
+	p._soll("Medien: Chrome ist da", not f.is_empty(), [await Fenster.liste(true), OS.is_process_running(chrome), OS.is_process_running(server)])
+	if f:
+		var titel := func() -> String:
+			for x in await Fenster.liste():
+				if x.id == f.id:
+					return x.titel
+			return ""
+		var bis := func(was: String) -> bool:
+			for i in 20:
+				if was in await titel.call():
+					return true
+				await p._warte(0.25)
+			return false
+		os.oeffnen("fenster", f)
+		st.wie_immer(os.fenster, prog)
+		await p._warte(1.5)
+		st.set_process(false)
+		p._soll("Medien: Controller gehören der Seite", st.art == "medien")
+		var w := Steuerung.AUS.duplicate()
+		var tippe := func(k: String, bilder := 3) -> void:
+			st.auswerten(Steuerung.AUS, 0.02)
+			w = Steuerung.AUS.duplicate()
+			w[k] = true
+			for i in bilder:
+				if st.art:
+					st.auswerten(w, 0.02)
+			if st.art:
+				st.auswerten(Steuerung.AUS, 0.02)
+		var bild: Betrachter = os.offen._bild
+		var hin := func(x: float, y: float) -> void:              # Klick auf eine Stelle der Seite, dort wo sie in einem Fenster von 1280 x 720 liegt
+			var m := os.fenster.fenstermass
+			var k := minf(bild.size.x / m.x, bild.size.y / m.y)
+			var pt := (bild.size - m * k) / 2 + Vector2(x, y) * k
+			h.monitor.zeigen(pt)
+			h.monitor.druecken(true, pt)
+			await p._warte(0.1)
+			h.monitor.druecken(false, pt)
+		await hin.call(200, 250)
+		p._soll("Medien: Laser öffnet den Film", await bis.call("Film"), await titel.call())
+		await tippe.call("a")
+		p._soll("Medien: A hält an", await bis.call("Taste") or not st._mpris.is_empty(), await titel.call())
+		await tippe.call("x")
+		p._soll("Medien: X macht Vollbild, und die App weiß es", await bis.call("voll") and os.fenster.vollbild, [await titel.call(), os.fenster.vollbild])
+		await tippe.call("b")
+		p._soll("Medien: B verlässt das Vollbild", await bis.call("normal") and not os.fenster.vollbild, [await titel.call(), os.fenster.vollbild])
+		await hin.call(640, 400)
+		p._soll("Medien: Vollbild durch Antippen des Videos", await bis.call("voll"), await titel.call())
+		await tippe.call("b")
+		p._soll("Medien: auch daraus führt B hinaus", await bis.call("normal"), await titel.call())
+		await tippe.call("b")
+		p._soll("Medien: noch einmal B geht eine Seite zurück", await bis.call("Start"), await titel.call())
+		await p._warte(1.5)
+		await tippe.call("b")
+		await p._warte(1.6)
+		p._soll("Medien: am Anfang sagt die App, wie man hinauskommt", "raus" in st.meldung and "Weiter zurück" in st.meldung, st.meldung)
+		bild._regung(Vector2(900, 500))
+		await p._warte(0.4)
+		p._soll("Medien: der Knopf hinaus ist zu sehen", bild._ecke.visible and bild._ecke.get_child(1).visible)
+		var raus: Button = bild._ecke.get_child(0)
+		h.monitor.zeigen(raus.get_global_rect().get_center())
+		h.monitor.druecken(true, raus.get_global_rect().get_center())
+		h.monitor.druecken(false, raus.get_global_rect().get_center())
+		await p._warte(0.5)
+		p._soll("Medien: und führt zur Startseite", os.offen == null and st.art == "")
+		st.set_process(true)
+	os.fenster.trennen("")
+	OS.create_process("pkill", ["-f", "user-data-dir=" + profil])
+	OS.kill(server)
+	Einst.setze("steuerung_je_programm", {})
+	await p._warte(0.5)
 
 
 ## Keine Seite der Einstellungen darf breiter sein als ihr Platz

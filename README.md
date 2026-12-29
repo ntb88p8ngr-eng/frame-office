@@ -87,7 +87,14 @@ Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, bei
 **Claude** chattet über deinen API-Key von Anthropic oder öffnet claude.ai. Mit „Zugriff auf die Brille“ bedient Claude auch das Chef-OS und das Linux der Brille.
 Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach „Erlauben“. API-Keys liegen nur auf der Brille in `~/.config/frame-office/schluessel.cfg`.
 
-**Controller im Programm:** In der Leiste jedes Fensters wählst du, was die Controller dort tun. *Laser*: Der Strahl ist die Maus, der Abzug klickt, der Stick rollt. *Fernbedienung* macht aus Stick und Tasten Pfeiltasten, Enter und Zurück, ideal für YouTube TV; der Laser bleibt die Maus. *Gamepad* meldet einen virtuellen Controller an, den Spiele erkennen; der Laser bedient dann nur noch die Leiste, sie kommt am oberen Bildrand. Die Wahl wird je Programm gemerkt. Schaust du woanders hin, gehören die Controller wieder dir. Zurückholen geht immer: Menütaste eine Sekunde halten (bei der Fernbedienung auch B) oder beide Greiftasten.
+**Controller im Programm:** In der Leiste jedes Fensters wählst du, was die Controller dort tun. Die Wahl wird je Programm gemerkt.
+
+- *Laser*: Der Strahl ist die Maus, der Abzug klickt, der Stick rollt.
+- *Medien* (von selbst bei Twitch, ZDF, ARD, YouTube im Browser, Netflix, VLC und anderen Videoprogrammen): Laser klickt, Stick rollt und spult, A hält an, B geht zurück (aus dem Vollbild zuerst ins normale Bild), X Vollbild, Y Ton.
+- *Fernbedienung*: Stick und Tasten werden zu Pfeiltasten, Enter und Zurück, ideal für YouTube TV.
+- *Gamepad*: ein virtueller Controller, den Spiele erkennen. Der Laser bedient dann nur noch die Leiste, sie kommt am oberen Bildrand.
+
+**Hinaus geht es immer gleich:** B halten oder Menütaste (beim Gamepad die Menütaste halten), oder das ✕ oben links im Bild. Es erscheint, sobald sich der Laser im Bild bewegt; daneben liegt „Zurück“. Videos halten dabei an, Musik läuft weiter. Schaust du woanders hin oder hältst beide Greiftasten, gehören die Controller wieder dir.
 
 **Bildrate der Programme:** Das Fenster, auf das du schaust, läuft mit bis zu 60 Bildern je Sekunde, die anderen langsamer. Dauert das Abholen der Bilder zu lange, werden sie bei Bewegung kleiner übertragen und im Stillstand scharf nachgereicht. Die Leiste zeigt Bilder je Sekunde, Abholzeit und Bildgröße. YouTube TV startet in 720p, 1080p ist in seiner App wählbar.
 

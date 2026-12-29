@@ -423,7 +423,7 @@ func _controller() -> void:
 	var l := []
 	for a: Array in [["Rechter Stick nach vorn", "Teleport: zielen, Stick drehen für die Blickrichtung, loslassen"], ["Rechter Stick zur Seite", "Drehen, nach hinten ein Schritt zurück"],
 		["Linker Stick", "Laufen; auf einem Bildschirm rollt er"], ["Abzug", "Klicken, Agents ansprechen, Gehaltenes benutzen"],
-		["Greifen", "Dinge nehmen und werfen, Fenster verschieben"], ["A oder X", "Handmenü"], ["B oder Y", "Rechtsklick, solange der Laser auf einem Bildschirm liegt, sonst Startseite des Monitors, den du ansiehst"], ["Menütaste", "Startseite; in einem Programm eine Sekunde halten gibt dir die Controller zurück"],
+		["Greifen", "Dinge nehmen und werfen, Fenster verschieben"], ["A oder X", "Handmenü"], ["B oder Y", "Rechtsklick, solange der Laser auf einem Bildschirm liegt; auf Webseiten geht B eine Seite zurück. Sonst Startseite des Monitors, den du ansiehst"], ["Menütaste", "Startseite. Mit Gamepad-Steuerung halten, sonst reicht ein Druck"], ["B halten", "Aus jedem Programm hinaus"], ["Videos (Steuerung Medien)", "A hält an, B zurück, X Vollbild, Y Ton, Stick rollt und spult"],
 		["Beide Greiftasten halten", "Gibt dir die Controller aus einem Programm zurück"]]:
 		var t := UI.text(a[1], 25, 450, UI.LEISE)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -580,6 +580,7 @@ func _programme() -> void:
 	_gruppe("Fenster und Stream", [
 		["Bilder pro Sekunde, höchstens", _wahl(["30", "60"], "bildrate", [30, 60])],
 		["Laser, Tasten und Controller an Programme weitergeben", _an_aus("eingaben")],
+		["Videos anhalten, wenn du sie verlässt", _an_aus("video_anhalten")],
 	])
 	_gruppe("Linux-Programme", [
 		["Bildgröße neuer Programme", _wahl(["720p", "900p", "1080p"], "programm_hoehe", [720, 900, 1080])],

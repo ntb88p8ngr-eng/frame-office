@@ -12,6 +12,9 @@ var bilder_pro_s := 0.0
 var abgriff_ms := 0.0             ## so lange dauert es, ein Bild vom Fenster zu holen
 var fein := 100                   ## Größe der übertragenen Bilder in Prozent; bei viel Bewegung kleiner
 var fenstermass := Vector2.ZERO   ## Maß des Fensters selbst, unabhängig vom übertragenen Bild
+var _letztes: Image
+var vollbild := false             ## das Programm hat sich selbst auf Vollbild geschaltet
+var vollbild_wechsel := 0
 var flaechen: Array[Control] = [] ## Flächen im Chef-OS, die dieses Fenster zeigen können
 var _rohr := {}
 var _faden: Thread
@@ -76,6 +79,7 @@ func verbinden(e: Dictionary) -> void:
 	_taste_unten = false
 	_text = ""
 	_meldung = ""
+	vollbild = false
 	_faden = Thread.new()
 	_faden.start(_lesen)
 	Fenster.anmelden(self)
@@ -97,6 +101,7 @@ func trennen(grund := "Getrennt.") -> void:
 				DirAccess.remove_absolute(_pfad + endung)
 	bilder_pro_s = 0
 	abgriff_ms = 0
+	_letztes = null
 	if eintrag:
 		eintrag = {}
 		Fenster.abmelden(self)
@@ -148,6 +153,7 @@ func _process(_dt: float) -> void:
 			textur.update(bild)
 		else:
 			textur.set_image(bild)
+		_letztes = bild
 		neues_bild.emit()
 	var aus := (_rohr.stdio as FileAccess).get_buffer(512).get_string_from_utf8()
 	for z in aus.split("\n", false):
@@ -158,10 +164,25 @@ func _process(_dt: float) -> void:
 				if float(t[2]) > 0.0:
 					abgriff_ms = float(t[2])
 				fein = int(t[3])
+		elif z.begins_with("voll "):
+			vollbild = z.ends_with("1")
+			vollbild_wechsel += 1
 		elif z.begins_with("fehler ") or z.begins_with("ende "):
 			_meldung = z.substr(z.find(" ") + 1) + "."
 	if not OS.is_process_running(_rohr.pid):
 		trennen("Das Fenster wurde geschlossen." if _meldung.is_empty() or "geschlossen" in _meldung else _meldung)
+
+
+## Grober Abdruck des Bildes, um zu sehen, ob sich etwas getan hat
+func abdruck() -> PackedInt32Array:
+	var a := PackedInt32Array()
+	if _letztes:
+		var g := _letztes.get_size()
+		for y in 14:
+			for x in 24:
+				var c := _letztes.get_pixel(int((x + 0.5) * g.x / 24.0), int((y + 0.5) * g.y / 14.0))
+				a.append(int(c.r * 31) << 10 | int(c.g * 31) << 5 | int(c.b * 31))
+	return a
 
 
 func _senden(z: String) -> void:

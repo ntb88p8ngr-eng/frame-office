@@ -21,7 +21,7 @@ func bauen() -> void:
 	i.add_child(_text)
 	_knoepfe = UI.zeile(18)
 	i.add_child(_knoepfe)
-	var h := UI.text("Steuerung: Stick wählt aus, A öffnet, B geht zurück, X hält an. Der Laser ist die Maus. B eine Sekunde halten gibt dir die Controller zurück.", 26, 430, UI.LEISE)
+	var h := UI.text("Steuerung: Stick wählt aus, A öffnet, B geht zurück, X hält an. Der Laser ist die Maus. B halten oder die Menütaste führt hinaus.", 26, 430, UI.LEISE)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	i.add_child(h)
 

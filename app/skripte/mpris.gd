@@ -73,12 +73,16 @@ static func tun(stand: Dictionary, was: String, wert: Variant = null) -> void:
 	if not gueltig(stand.id):
 		return
 	var ziel := "%s %s" % [stand.id, PFAD]
-	var rufe := {"umschalten": "PlayPause", "vor": "Next", "zurueck": "Previous"}
+	var rufe := {"umschalten": "PlayPause", "vor": "Next", "zurueck": "Previous", "anhalten": "Pause"}
 	var b := ""
 	var g := ""
 	if rufe.has(was):
 		b = "call %s %s %s" % [ziel, SPIELER, rufe[was]]
 		g = "%s.%s" % [SPIELER, rufe[was]]
+	elif was == "spulen":                         # um so viele Sekunden vor oder zurück
+		var um := str(int(float(wert) * 1e6))
+		b = "call -- %s %s Seek x %s" % [ziel, SPIELER, um]
+		g = "%s.Seek -- %s" % [SPIELER, um]
 	elif was == "springen":
 		var spur := str(stand.get("spur", ""))
 		var us := str(int(float(wert) * 1e6))

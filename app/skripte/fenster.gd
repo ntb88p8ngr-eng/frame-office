@@ -64,6 +64,11 @@ func rate(s: Fensterspiegel = null) -> int:
 	return voll if gesehen == 0 else mini(voll, 30 if gesehen < 3 else 20)
 
 
+## Alle Programme, die gerade gespiegelt werden
+func offene() -> Array[Fensterspiegel]:
+	return _aktive
+
+
 func anmelden(s: Fensterspiegel) -> void:
 	if s not in _aktive:
 		_aktive.append(s)

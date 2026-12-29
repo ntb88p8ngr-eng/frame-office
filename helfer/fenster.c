@@ -17,6 +17,7 @@
  */
 #define _GNU_SOURCE
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/XShm.h>
 #include <X11/extensions/Xcomposite.h>
@@ -43,7 +44,7 @@
 #define X11_LISTE \
 	FN(XOpenDisplay) FN(XCloseDisplay) FN(XDefaultRootWindow) FN(XQueryTree) FN(XFree) FN(XGetWindowAttributes) \
 	FN(XFetchName) FN(XGetClassHint) FN(XSetErrorHandler) FN(XSync) FN(XFlush) FN(XPending) FN(XNextEvent) \
-	FN(XSelectInput) FN(XFreePixmap) FN(XInternAtom) FN(XGetWindowProperty) FN(XTranslateCoordinates) \
+	FN(XSelectInput) FN(XChangeProperty) FN(XResizeWindow) FN(XFreePixmap) FN(XInternAtom) FN(XGetWindowProperty) FN(XTranslateCoordinates) \
 	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow) FN(XDisplayKeycodes) FN(XGetKeyboardMapping) \
 	FN(XChangeKeyboardMapping) FN(XQueryKeymap) FN(XCreatePixmap) \
 	FN(XGetTransientForHint) FN(XGetSelectionOwner) FN(XConvertSelection) FN(XCreateSimpleWindow)
@@ -73,7 +74,7 @@ static int laden(void)
 	if (!x) return 0;
 	HOL(x, XOpenDisplay); HOL(x, XCloseDisplay); HOL(x, XDefaultRootWindow); HOL(x, XQueryTree); HOL(x, XFree);
 	HOL(x, XGetWindowAttributes); HOL(x, XFetchName); HOL(x, XGetClassHint); HOL(x, XSetErrorHandler); HOL(x, XSync);
-	HOL(x, XFlush); HOL(x, XPending); HOL(x, XNextEvent); HOL(x, XSelectInput); HOL(x, XFreePixmap); HOL(x, XInternAtom);
+	HOL(x, XFlush); HOL(x, XPending); HOL(x, XNextEvent); HOL(x, XSelectInput); HOL(x, XChangeProperty); HOL(x, XResizeWindow); HOL(x, XFreePixmap); HOL(x, XInternAtom);
 	HOL(x, XGetWindowProperty); HOL(x, XTranslateCoordinates); HOL(x, XKeysymToKeycode); HOL(x, XGetImage); HOL(x, XRaiseWindow);
 	HOL(x, XDisplayKeycodes); HOL(x, XGetKeyboardMapping); HOL(x, XChangeKeyboardMapping); HOL(x, XQueryKeymap);
 	HOL(e, XShmQueryExtension); HOL(e, XShmCreateImage); HOL(e, XShmAttach); HOL(e, XShmDetach); HOL(e, XShmGetImage);
@@ -538,6 +539,25 @@ static XTransform stauchen(double x, double y)
 	return m;
 }
 
+/* Vollbild: Programme bitten den Fensterverwalter darum und merken sich seine Antwort. In der unsichtbaren Umgebung antwortet niemand;
+ * Chrome verlässt das Vollbild dann mit Escape nur halb: Die Seite erfährt es erst, wenn sich auch die Fenstergröße ändert.
+ * Antwortet keiner, übernehmen wir das: Außerhalb des Vollbilds ist das Fenster zwei Zeilen niedriger. */
+static Atom a_stand, a_voll;
+
+static int ist_voll(Display *d, Window w)
+{
+	Atom typ;
+	int form, r = 0;
+	unsigned long n, rest;
+	unsigned char *p = NULL;
+	if (p_XGetWindowProperty(d, w, a_stand, 0, 32, False, XA_ATOM, &typ, &form, &n, &rest, &p) == Success && p) {
+		for (unsigned long i = 0; form == 32 && i < n; i++)
+			if (((Atom *)p)[i] == a_voll) r = 1;
+		p_XFree(p);
+	}
+	return r;
+}
+
 static int spiegeln(const char *dn, Window w, double fps)
 {
 	Display *d = p_XOpenDisplay(dn);
@@ -575,14 +595,36 @@ static int spiegeln(const char *dn, Window w, double fps)
 	takt = 1.0 / fps;
 	double naechst = jetzt(), stat = jetzt(), zwang = 0, dauer = 0, zuletzt = 0;
 	int bewegt = 0, lauf = 0, umschau = 1, kb = 0, kh = 0;
-	if (render) p_XSelectInput(d, p_XDefaultRootWindow(d), SubstructureNotifyMask);
+	p_XSelectInput(d, p_XDefaultRootWindow(d), SubstructureNotifyMask);
+	a_stand = p_XInternAtom(d, "_NET_WM_STATE", False);
+	a_voll = p_XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False);
+	int voll_ist = ist_voll(d, w), voll_soll = -1;
+	int voll_h = 0;
+	double voll_seit = 0;
 	char zeile[256];
 	size_t zl = 0;
 	fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
-	puts("bereit");
+	printf("bereit\nvoll %d\n", voll_ist);
 	fflush(stdout);
 
 	for (;;) {
+		if (voll_soll >= 0 && jetzt() - voll_seit > .1) {
+			if (ist_voll(d, w) != voll_soll) {
+				p_XChangeProperty(d, w, a_stand, XA_ATOM, 32, PropModeReplace, (unsigned char *)&a_voll, voll_soll);
+				if (p_XGetWindowAttributes(d, w, &a) && !fehler) {
+					if (a.height > voll_h) voll_h = a.height;
+					p_XResizeWindow(d, w, (unsigned)a.width, (unsigned)(voll_soll ? voll_h : voll_h - 2));
+				}
+				fehler = 0;
+				p_XFlush(d);
+			}
+			if (voll_soll != voll_ist) {
+				voll_ist = voll_soll;
+				printf("voll %d\n", voll_ist);
+				fflush(stdout);
+			}
+			voll_soll = -1;
+		}
 		while (p_XPending(d)) {
 			XEvent ev;
 			p_XNextEvent(d, &ev);
@@ -592,6 +634,10 @@ static int spiegeln(const char *dn, Window w, double fps)
 			} else if (ev.type == ConfigureNotify) {
 				if (ev.xconfigure.window == w && (ev.xconfigure.width != bb || ev.xconfigure.height != hh)) neu = 1;
 				umschau = schmutz = 1;
+			} else if (ev.type == ClientMessage && ev.xclient.window == w && ev.xclient.message_type == a_stand && ev.xclient.format == 32 &&
+				   ((Atom)ev.xclient.data.l[1] == a_voll || (Atom)ev.xclient.data.l[2] == a_voll)) {
+				voll_soll = ev.xclient.data.l[0] == 2 ? !voll_ist : ev.xclient.data.l[0] == 1;
+				voll_seit = jetzt();
 			} else if (ev.type == MapNotify || ev.type == CirculateNotify || ev.type == ReparentNotify) {
 				umschau = schmutz = 1;
 			} else if (dmg_ev >= 0 && ev.type == dmg_ev + XDamageNotify) {

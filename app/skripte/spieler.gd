@@ -117,7 +117,9 @@ func _hand(tracker: StringName) -> Dictionary:
 		if tasten_belegt or ziel.has_meta("maus"):
 			return
 		var auf := schirm_von(String(ziel.tracker))
-		if n == "by_button" and auf and auf.nimmt_tasten:      # Laser auf einem Bildschirm: rechte Maustaste
+		if n == "by_button" and auf and String(ziel.tracker) == "right_hand" and Steuerung.jetzt and Steuerung.jetzt.laser_zurueck(auf):
+			ziel.trigger_haptic_pulse("haptic", 0, 0.3, 0.02, 0)
+		elif n == "by_button" and auf and auf.nimmt_tasten:    # Laser auf einem Bildschirm: rechte Maustaste
 			rechts_auf[ziel] = auf
 			auf.rechts(true)
 			ziel.trigger_haptic_pulse("haptic", 0, 0.3, 0.02, 0)

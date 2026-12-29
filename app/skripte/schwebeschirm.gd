@@ -8,7 +8,7 @@ signal groesse_geaendert
 signal geschlossen(s: SchwebeSchirm)
 signal auf_monitor(s: SchwebeSchirm)
 
-const LEISTE := Vector2i(1500, 104)
+const LEISTE := Vector2i(1590, 104)
 const TEILE := 28
 
 var quelle := Fensterspiegel.new()
@@ -272,6 +272,7 @@ func _leiste_bauen() -> void:
 		z.add_child(UI.symbol("tastatur", func() -> void:
 			spieler.aktiv = self
 			SchwebeTastatur.jetzt.umschalten(), 76))
+		z.add_child(UI.symbol("zurueck", func() -> void: Steuerung.jetzt.zurueck(quelle), 76))
 		_knopf_steuerung = UI.knopf("Laser", func() -> void: Steuerung.jetzt.weiter(quelle), false, 26)
 		_knopf_steuerung.custom_minimum_size.x = 220
 		z.add_child(_knopf_steuerung)

@@ -11,6 +11,9 @@ var _info: Label
 var _ruhe := 0.0
 var _sagt: Label
 var _sagt_noch := 0.0
+var _ecke: HBoxContainer            ## Zurück und Raus, immer da, sobald sich der Laser im Bild bewegt
+var _ecke_noch := 0.0
+var _letzte := Vector2(-999, -999)
 var _arten := {}                    ## "", "fern", "pad" -> Knopf
 
 
@@ -52,7 +55,7 @@ func _ready() -> void:
 	_sagt.visible = false
 	v.add_child(_sagt)
 	_info = UI.text("", 24, 560)
-	_info.custom_minimum_size.x = 360
+	_info.custom_minimum_size.x = 250
 	z.add_child(_info)
 	for a: String in Steuerung.NAMEN:
 		var k := UI.knopf(Steuerung.NAMEN[a], func() -> void: Steuerung.jetzt.waehlen(os.fenster, a), false, 24)
@@ -60,9 +63,27 @@ func _ready() -> void:
 		z.add_child(k)
 	z.add_child(UI.knopf("Tastatur", func() -> void: SchwebeTastatur.jetzt.umschalten(), false, 24))
 	z.add_child(UI.knopf("Trennen", func() -> void: os.fenster.trennen("Stream getrennt. Er läuft in seinem Tab weiter."), false, 24))
-	z.add_child(UI.knopf("Startseite", os.nach_hause, true, 24))
+	z.add_child(UI.knopf("Raus", _raus, true, 24))
+	_ecke = UI.zeile(14)
+	_ecke.position = Vector2(28, 24)
+	for k: Array in [["zu", _raus], ["zurueck", func() -> void: Steuerung.jetzt.zurueck(os.fenster)]]:
+		var b := UI.symbol(k[0], k[1], 84, Color(0.06, 0.065, 0.085, 0.82))
+		b.mouse_filter = MOUSE_FILTER_STOP
+		_ecke.add_child(b)
+	add_child(_ecke)
 	Steuerung.jetzt.geaendert.connect(_beschriften)
 	_beschriften()
+
+
+func _raus() -> void:
+	Steuerung.jetzt.hinaus(os.fenster)
+
+
+## Der Laser hat sich im Bild bewegt oder ein Knopf wurde gedrückt: Knöpfe zeigen. Liegt er still, stören sie kein Video.
+func _regung(p: Vector2) -> void:
+	if p.distance_squared_to(_letzte) > 200.0:
+		_letzte = p
+		_ecke_noch = 2.5
 
 
 func _beschriften() -> void:
@@ -81,6 +102,7 @@ func _beschriften() -> void:
 
 func zeigen() -> void:
 	visible = true
+	_ecke_noch = 4.0
 	_ruhe = 0
 	grab_focus()
 	os.leiste_zeigen(false)
@@ -96,12 +118,17 @@ func _process(dt: float) -> void:
 	_ruhe = 0.0 if _sagt.visible else _ruhe + dt
 	_leiste.modulate.a = move_toward(_leiste.modulate.a, 1.0 if _ruhe < 3.0 else 0.0, dt * 5)
 	_leiste.visible = _leiste.modulate.a > 0.01
+	_ecke_noch -= dt
+	var ueber := _ecke.get_children().any(func(b: Button) -> bool: return b.is_hovered())
+	_ecke.modulate.a = move_toward(_ecke.modulate.a, 1.0 if _ecke_noch > 0.0 or _leiste.visible or ueber else 0.0, dt * 6)
+	_ecke.visible = _ecke.modulate.a > 0.01
+	(_ecke.get_child(1) as Control).visible = os.fenster.vollbild or os.fenster.get_meta("web", false) or os.fenster.get_meta("art", "") == "video"
 	var m := os.fenster.fenstermass
 	_rand.visible = os.fenster.textur.get_width() == 0 or absf(m.x * size.y - m.y * size.x) > size.x * 2.0
 	var e := os.fenster.eintrag
 	if e and _leiste.visible:
 		var f := os.fenster
-		_info.text = "%s  ·  %d Bilder/s  ·  %s ms%s" % [String(e.titel).left(16), roundi(f.bilder_pro_s), ("%.0f" % f.abgriff_ms), "" if f.fein >= 100 else "  ·  %d %%" % f.fein]
+		_info.text = "%d Bilder/s  ·  %s ms%s" % [roundi(f.bilder_pro_s), ("%.0f" % f.abgriff_ms), "" if f.fein >= 100 else "  ·  %d %%" % f.fein]
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -114,6 +141,7 @@ func _gui_input(e: InputEvent) -> void:
 	var tex := os.fenster.fenstermass
 	if tex.x < 1:
 		return
+	_regung(e.position)
 	# oberer Rand holt die Leiste hervor; gehört der Controller dem Spiel, ist er großzügiger
 	var pad := Steuerung.jetzt.an(os.fenster) == "pad"
 	if e.position.y < (110 if pad else 40) or (_leiste.visible and e.position.y < 150):

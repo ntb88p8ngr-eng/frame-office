@@ -1,0 +1,12 @@
+<!doctype html><title>Probe Sender</title><style>body{margin:0;background:#18202c;color:#fff;font:28px sans-serif}header{padding:20px;background:#c33}video{width:70%;margin:20px 15%;background:#000}</style>
+<header>Probesender <span id=s>Start</span></header><p><a id=l href="?video=1" style="color:#fff;font-size:60px">Film ansehen</a></p>
+<script>
+const q=new URLSearchParams(location.search);const s=document.getElementById('s');
+function sag(t){document.title='Probe '+t;s.textContent=t}
+if(q.get('video')){document.getElementById('l').remove();
+ const c=document.createElement('canvas');c.width=640;c.height=360;const x=c.getContext('2d');let n=0;setInterval(()=>{n++;x.fillStyle=`hsl(${n*3%360} 60% 40%)`;x.fillRect(0,0,640,360);x.fillStyle='#fff';x.fillRect((n*8)%640,100,60,160)},33);
+ const v=document.createElement('video');v.srcObject=c.captureStream(30);v.muted=true;v.autoplay=true;document.body.append(v);
+ v.onclick=()=>v.requestFullscreen();
+ addEventListener('keydown',e=>{if(e.key=='f'){document.fullscreenElement?document.exitFullscreen():v.requestFullscreen()}if(e.key==' '){v.paused?v.play():v.pause()}sag('Taste '+e.key)});
+ document.addEventListener('fullscreenchange',()=>sag(document.fullscreenElement?'voll':'normal'));sag('Film')}else sag('Start');
+</script>
