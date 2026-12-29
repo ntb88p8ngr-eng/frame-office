@@ -24,6 +24,12 @@ func lauf(wer: Node) -> void:
 	p._soll("In die Garage gelaufen", _wo() == "garage", sp.kamera.global_position)
 	w.sicht(Vector2(7.7, 179.6))
 	p._soll("Unten ist vom Büro nichts zu sehen", w.raeume.garage.visible and not w.raeume.gang.visible and not w.raeume.filmfoyer.visible, w.sichtbar.keys())
+	p._soll("Unter der Erde scheint kein Himmel durch", w._umgebung.background_mode == Environment.BG_COLOR)
+	for i in 8:                                    # früher lagen die Flügel vor dem Rahmen und offen auf denen der Nachbartür
+		var t: MeshInstance3D = w._tueren[i][0]
+		var weite: Vector2 = (t.material_override as ShaderMaterial).get_shader_parameter("oeffnung")
+		var z: float = Fahrstuhl._kabine(i).z
+		p._soll("Aufzugtür %d bleibt in ihrem Rahmen" % i, is_equal_approx(t.position.x, Welt.TUER_X) and absf(weite.x - z + 0.584) < 0.01 and absf(weite.y - z - 0.584) < 0.01, [t.position, weite])
 	p._soll("Unten wird das Apartment schon geladen", Wohnung._vorrat.size() == Wohnung.dateien().size())
 	# Der Wagen
 	var o := Vector3(6.2, 1.55, 179.0)
@@ -39,6 +45,7 @@ func lauf(wer: Node) -> void:
 	await p._warte(0.6)
 	w.sicht(Vector2(sp.kamera.global_position.x, sp.kamera.global_position.z))
 	p._soll("Dort sieht man die Aussicht des Originals", Wohnung.jetzt._aussicht.visible and w.raeume.wohnen.visible and not w.raeume.garage.visible, w.sichtbar.keys())
+	p._soll("Wände und Decken des Apartments sind immer zusammen da", w._rohbau != null and w._rohbau.visible and w._rohbau.get_child_count() > 12)
 	p._soll("Jetzt steht es im Reisemenü", Einst.hole("heim_gefunden") and Grundriss.orte.has("wohnung") and Grundriss.orte.has("wohnung_pc"))
 	for r in Grundriss.HEIM:
 		p._soll("Raum steht mit Licht: " + r, w.raeume.has(r) and w._stoffe.has(r) and (r == "balkon" or h.lebendig.schalter.has(r)))

@@ -301,7 +301,7 @@ static func bauen(plan: Dictionary, lagen: Array[Transform3D], b: float) -> Arra
 	var licht := Koerperteil.new()
 	var vesa: float = plan.platte
 	for l in lagen:
-		platte(lack, l * Transform3D(Basis(), Vector3(0, 0, -0.0125)), b + 0.018, h + 0.018, 0.022, 0.010, 0.004)
+		platte(lack, l * Transform3D(Basis(), Vector3(0, 0, -0.0140)), b + 0.018, h + 0.018, 0.022, 0.010, 0.004)
 		platte(dunkel, l * Transform3D(Basis(), Vector3(0, 0, -0.030)), b * 0.66, h * 0.66, 0.026, 0.030, 0.014)
 		platte(licht, l * Transform3D(Basis(), Vector3(0, -h * 0.27, -0.0425)), b * 0.42, 0.006, 0.003, 0.0028, 0.0005)
 		for s: float in [-1.0, 1.0]:                             # Lüftungsschlitze

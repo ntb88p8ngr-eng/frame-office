@@ -1,6 +1,10 @@
 # Wird von fluegel.py ausgeführt: UVs, Lightmaps (Lampen, Akzent, Stadt), Spiegelbilder, Export. Fertige Dateien werden übersprungen.
 import time
 
+import lichtlage as ll
+
+RAND = 3
+
 PROBEN = max(4, int(32 * TEMPO))
 t0 = time.time()
 raeume = [r for r in zimmer if not NUR or r.name in NUR]
@@ -17,22 +21,6 @@ def waehle(*os_):
     bpy.context.view_layer.objects.active = os_[0]
 
 
-def entrauschen(a):
-    import oidn
-    a = np.ascontiguousarray(a.astype(np.float32))
-    aus = np.zeros_like(a)
-    d = oidn.NewDevice()
-    oidn.CommitDevice(d)
-    f = oidn.NewFilter(d, "RTLightmap")
-    oidn.SetSharedFilterImage(f, "color", a, oidn.FORMAT_FLOAT3, a.shape[1], a.shape[0])
-    oidn.SetSharedFilterImage(f, "output", aus, oidn.FORMAT_FLOAT3, a.shape[1], a.shape[0])
-    oidn.CommitFilter(f)
-    oidn.ExecuteFilter(f)
-    oidn.ReleaseFilter(f)
-    oidn.ReleaseDevice(d)
-    return aus if aus.max() > 0 else a
-
-
 # ---- Bilder in das Raumnetz, dann zweite UV-Ebene
 netz = {}
 for r in zimmer:
@@ -41,17 +29,28 @@ for r in zimmer:
         waehle(o, ob.pop("bild_" + r.name))
         bpy.ops.object.join()
     netz[r.name] = o
+lage_ = {}
 for r in zimmer:
     o = netz[r.name]
-    uv = o.data.uv_layers.new(name="Licht")
-    o.data.uv_layers.active = uv
     waehle(o)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0016, area_weight=0, correct_aspect=False, scale_to_bounds=False)
+    bpy.ops.mesh.quads_convert_to_tris(quad_method="BEAUTY", ngon_method="BEAUTY")
     bpy.ops.object.mode_set(mode="OBJECT")
-    # Bildflächen und Böden behalten ihren Platz, alles teilt sich dieselbe Textur
-    sag("UV", r.name, len(o.data.polygons))
+    me = o.data
+    uv = me.uv_layers.new(name="Licht")
+    me.uv_layers.active = uv
+    n = len(me.polygons)
+    assert len(me.loops) == 3 * n
+    vi, co, no = np.empty(3 * n, np.int32), np.empty(len(me.vertices) * 3, np.float32), np.empty(9 * n, np.float32)
+    me.loops.foreach_get("vertex_index", vi)
+    me.vertices.foreach_get("co", co)
+    me.corner_normals.foreach_get("vector", no)
+    P_, N_ = co.reshape(-1, 3)[vi].reshape(-1, 3, 3), no.reshape(-1, 3, 3)
+    u_ = ll.auslegen([(co.reshape(-1, 3), vi.reshape(-1, 3))], r.groesse, RAND, sag=sag)
+    uv.data.foreach_set("uv", u_.astype(np.float32).ravel())
+    lage_[r.name] = u_, P_, N_
+    sag("UV", r.name, n)
 
 metall = {}
 for n, m in mats.items():                                 # Metall streut nicht: fürs Backen matt rechnen
@@ -62,14 +61,17 @@ for n, m in mats.items():                                 # Metall streut nicht:
 sc.cycles.use_denoising = False
 sc.cycles.max_bounces = 5
 sc.cycles.diffuse_bounces = 4
-sc.render.bake.margin = 6
-sc.render.bake.margin_type = "EXTEND"
+sc.render.bake.margin = 0
 for n, o in ob.items():
     if n.startswith("glas_"):
         o.hide_render = True
 for o in sc.objects:
     if o.name.startswith("glas_"):
         o.hide_render = True
+
+
+stellen = {}
+szene = ll.szene([P_ for _, P_, _ in lage_.values()])
 
 
 def lightmap(r, k, s, proben):
@@ -91,15 +93,23 @@ def lightmap(r, k, s, proben):
     a = np.empty(s * s * 4, np.float32)
     img.pixels.foreach_get(a)
     a = a.reshape(s, s, 4)[::-1]
-    leer, a = a[..., 3] < .5, a[..., :3].copy()
-    if leer.any():
-        from scipy.ndimage import distance_transform_edt
-        iy, ix = distance_transform_edt(leer, return_distances=False, return_indices=True)
-        a = a[iy, ix]
     for m, q in knoten:
         m.node_tree.nodes.remove(q)
     bpy.data.images.remove(img)
-    a = np.clip(entrauschen(a), 0, 60)
+    # Glätten nach der Lage im Raum, siehe lichtlage.py; Proben, die in anderen Teilen stecken, zählen nicht
+    if (r.name, s) not in stellen:
+        O_, R_, art = ll.bildpunkte(*lage_[r.name], s, RAND)
+        w = art == 2
+        w[w] = ll.frei(szene, O_[w], R_[w])
+        stellen[r.name, s] = O_, R_, art > 0, w
+    O_, R_, z, w = stellen[r.name, s]
+    w = w & (a[..., 3] > .5)
+    v = np.clip(a[..., :3], 0, 60)
+    a = np.zeros((s, s, 3), np.float32)
+    a[z] = ll.ruhig(O_[w], R_[w], v[w], O_[z], R_[z])
+    from scipy.ndimage import distance_transform_edt
+    iy, ix = distance_transform_edt(~z, return_distances=False, return_indices=True)
+    a = a[iy, ix]
     a.astype(np.float16).tofile(pfad + ".neu")
     os.rename(pfad + ".neu", pfad)
     sag("Lightmap", r.name, k, s, "Mittel", round(float(a.mean()), 4), "max", round(float(a.max()), 2))

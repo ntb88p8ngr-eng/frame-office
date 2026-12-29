@@ -4,10 +4,13 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 // Gebürstete Aufzugtür mit Fugen; Glanz hängt nur an der Fläche, nicht am Kopf
 
 uniform vec2 schalter = vec2(1.0);
+uniform vec2 oeffnung = vec2(-1e6, 1e6);      // von bis in z: Was darüber hinausgeht, steckt in der Wand
 varying vec3 p;
 varying vec3 n;
 
 void vertex() {
+	float z = (MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
+	VERTEX.z += clamp(z, oeffnung.x, oeffnung.y) - z;
 	p = VERTEX;
 	n = NORMAL;
 }
@@ -27,7 +30,7 @@ void fragment() {
 	float glanz = 0.42 + 0.30 * smoothstep(0.35, 1.0, h) + 0.30 * exp(-pow((p.z - 0.10) * 7.0, 2.0)) + 0.14 * exp(-pow((p.z + 0.17) * 11.0, 2.0));
 	vec3 c = vec3(0.60, 0.575, 0.55) * (glanz + b);
 	float fuge = max(linie(p.y + 0.12, 0.0022), linie(p.y - 0.62, 0.0022));
-	float kante = smoothstep(0.300, 0.286, abs(p.z)) * 0.55 + 0.45;
+	float kante = smoothstep(0.290, 0.277, abs(p.z)) * 0.55 + 0.45;
 	c *= mix(1.0, 0.30, fuge) * kante;
 	c = mix(c, vec3(0.62, 0.40, 0.18), linie(p.y - 0.25, 0.0045) * 0.9);     // schmales Messingband
 	if (abs(n.x) < 0.5) {

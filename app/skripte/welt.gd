@@ -58,6 +58,9 @@ const MODELLE := {
 const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang", "aufzug2": "foyer", "aufzug3": "foyer", "aufzug4": "filmfoyer", "aufzug5": "filmfoyer", "galerietor": "filmfoyer", "aufzug6": "garage", "aufzug7": "garage"}
 
 const VOR_DER_WAND := 0.12
+const TUER_X := 9.30
+## Wände, Decken und Böden des Apartments: Ihre Dreiecke laufen über die Raumgrenzen, darum sind sie immer alle zusammen da
+const ROHBAU := ["Eichenparkett", "Terrazzoboden", "Aussenwaende", "Eingangsfassade", "Flur_und_Trennwaende", "Decke", "Zimmertueren"]
 const HAUS_UNTEN := -156.0
 const HAUS_OBEN := 31.2
 
@@ -81,6 +84,7 @@ var _aus_seit := {}
 var _fassaden := {}                 ## Etage -> Außenhaut
 var _umgebung: Environment
 var _auge := Vector2.INF
+var _rohbau: Node3D
 
 
 func _ready() -> void:
@@ -136,6 +140,18 @@ func nachstellen(m: String) -> void:
 	licht(m, w[0], w[1], false)
 	sichtbar = {}                                  # beim nächsten Blick neu entscheiden
 	_auge = Vector2.INF
+
+
+## Holt den Rohbau aus den Räumen heraus. Wird ein Nachbarraum ausgeblendet, fehlte sonst ein Dreieck in der gemeinsamen Wand.
+func rohbau() -> void:
+	_rohbau = Node3D.new()
+	_rohbau.name = "Rohbau"
+	add_child(_rohbau)
+	for m in Grundriss.HEIM:
+		for n in raeume[m].get_children():
+			if String(n.name) in ROHBAU:
+				n.reparent(_rohbau)
+	_rohbau.visible = sichtbar.keys().any(func(z: String) -> bool: return Grundriss.etage(z) == "07")
 
 
 ## Lage eines Modells; der Teamraum steht zweimal, das Chefbüro auch
@@ -248,6 +264,8 @@ func draussen(an: bool) -> void:
 		sichtbar = {"wald": true}
 		for m: String in raeume:
 			raeume[m].visible = false
+		if _rohbau:
+			_rohbau.visible = false
 		_spiegel.visible = false
 		sicht_geaendert.emit(sichtbar)
 	else:
@@ -267,8 +285,12 @@ func sicht(auge: Vector2) -> void:
 	if neu.size() == sichtbar.size() and neu.has_all(sichtbar.keys()):
 		return
 	sichtbar = neu
+	# Unter der Erde gibt es keinen Himmel: Dort ist auch der letzte Bildpunkt neben einer Kante dunkel statt Stadtlicht
+	_umgebung.background_mode = Environment.BG_COLOR if neu.keys().all(func(z: String) -> bool: return Grundriss.etage(z) == "U1") else Environment.BG_SKY
 	for m: String in raeume:
 		raeume[m].visible = (MODELLE[m][6] as Array).any(func(z: String) -> bool: return neu.has(z))
+	if _rohbau:
+		_rohbau.visible = neu.keys().any(func(z: String) -> bool: return Grundriss.etage(z) == "07")
 	for etage: String in _fassaden:
 		_fassaden[etage].visible = neu.keys().any(func(z: String) -> bool: return Grundriss.etage(z) == etage)
 	_spiegel_an()
@@ -369,7 +391,7 @@ func _aufzugtueren() -> void:
 		for s in 2:
 			var m := MeshInstance3D.new()
 			var q := BoxMesh.new()
-			q.size = Vector3(0.03, 2.24, 0.60)
+			q.size = Vector3(0.03, 2.25, 0.58)        # stoßen in der Mitte aneinander; oben und unten steckt der Rand im Rahmen
 			m.mesh = q
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var stoff := ShaderMaterial.new()
@@ -378,6 +400,8 @@ func _aufzugtueren() -> void:
 			(_stoffe.get_or_add(flur, []) as Array).append(stoff)
 			raeume[flur].add_child(m)
 			var t := lage(["aufzugtuer%d", "aufzugtuer43_%d", "aufzugtuer44_%d", "aufzugtuerU1_%d"][i / 2] % (i % 2))
+			t.origin.x = TUER_X                      # mitten im Rahmen, nicht davor: Offen verschwinden die Flügel in der Wand
+			stoff.set_shader_parameter("oeffnung", Vector2(t.origin.z - 0.584, t.origin.z + 0.584))
 			m.set_meta("zu", t.origin + Vector3(0, 0, -0.29 + s * 0.58))
 			m.set_meta("auf", t.origin + Vector3(0, 0, -0.29 + s * 0.58 + (s * 2 - 1) * 0.55))
 			m.position = m.get_meta("zu")

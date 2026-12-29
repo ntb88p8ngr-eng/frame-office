@@ -91,7 +91,7 @@ func _ready() -> void:
 	anzeige = FlipperAnzeige.new(regeln)
 	schirm.ansicht.add_child(anzeige)
 	schirm.rate = func() -> float: return 0.2
-	schirm.position = Vector3(0, 1.170, -0.5215)
+	schirm.position = Vector3(0, 1.170, -0.5190)
 	add_child(schirm)
 	schirm.set_process(false)
 	_rollen = Klang.schleife("fl_rollen", self, 0.5)
@@ -147,13 +147,13 @@ func _gemaelde() -> void:
 	var fb := roundf(b * g / l)
 	flaeche.call([f.call(0, 0), f.call(b, 0), f.call(b, l), f.call(0, l)], Rect2(0, 0, fb, g), Color(0.80, 1, 0))
 	flaeche.call([Vector3(0, 0.80 - 0.045 * s, 0.605) + Vector3(-b / 2, 0, 0), Vector3(b / 2, 0.80 - 0.045 * s, 0.605), f.call(b, 0), f.call(0, 0)], Rect2(2, g - 10, 400, 8), Color(0.1, 0, 0))
-	flaeche.call([Vector3(-0.315, 1.056, -0.5235), Vector3(0.315, 1.056, -0.5235), Vector3(0.315, 1.744, -0.5235), Vector3(-0.315, 1.744, -0.5235)], Rect2(1012, 0, 1036, 1134), Color(1.15, 0, 0))
+	flaeche.call([Vector3(-0.315, 1.056, -0.5220), Vector3(0.315, 1.056, -0.5220), Vector3(0.315, 1.744, -0.5220), Vector3(-0.315, 1.744, -0.5220)], Rect2(1012, 0, 1036, 1134), Color(1.15, 0, 0))
 	for x: float in [-1.0, 1.0]:
-		var e := [Vector3(x * 0.2958, 0.475, 0.61), Vector3(x * 0.2958, 0.535, -0.61), Vector3(x * 0.2958, 1.030, -0.61), Vector3(x * 0.2958, 0.892, 0.61)]
+		var e := [Vector3(x * 0.2980, 0.475, 0.61), Vector3(x * 0.2980, 0.535, -0.61), Vector3(x * 0.2980, 1.030, -0.61), Vector3(x * 0.2980, 0.892, 0.61)]
 		if x < 0:
 			e = [e[1], e[0], e[3], e[2]]
 		flaeche.call(e, Rect2(1012, 1142, 1036, 420), Color(0.10, 0, 0))
-	flaeche.call([Vector3(-0.272, 0.475, 0.6345), Vector3(0.272, 0.475, 0.6345), Vector3(0.272, 0.880, 0.6345), Vector3(-0.272, 0.880, 0.6345)], Rect2(1012, 1570, 1036, 470), Color(0.10, 0, 0))
+	flaeche.call([Vector3(-0.272, 0.475, 0.6370), Vector3(0.272, 0.475, 0.6370), Vector3(0.272, 0.880, 0.6370), Vector3(-0.272, 0.880, 0.6370)], Rect2(1012, 1570, 1036, 470), Color(0.10, 0, 0))
 	var k := MeshInstance3D.new()
 	k.mesh = st.commit()
 	Lager.beleuchten(k, raum)

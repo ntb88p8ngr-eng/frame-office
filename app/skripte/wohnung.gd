@@ -137,6 +137,7 @@ func _fertig() -> void:
 	Lager.von_welt(_haupt.welt)
 	_aussicht_bauen()
 	_spiegel()
+	_haupt.welt.rohbau()
 	_plattenspieler()
 	_schreibtisch()
 	_stadt = Klang.schleife("abendstadt", self, 0.5, 5.0)
@@ -268,7 +269,7 @@ func _spiegel() -> void:
 	# Im Spiegel ist die Schiebetür zu, sonst sähe man durch sie ins Freie
 	var t := MeshInstance3D.new()
 	var q := BoxMesh.new()
-	q.size = Vector3(0.03, 2.30, 0.95)
+	q.size = Vector3(0.03, 2.50, 1.10)          # rundum in die Wand hinein, sonst bliebe ein Spalt
 	t.mesh = q
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

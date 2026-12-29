@@ -7,9 +7,9 @@ uniform sampler2D licht_a : filter_nearest, repeat_disable;
 uniform sampler2D licht_b : filter_nearest, repeat_disable;
 uniform sampler2D licht_c : filter_nearest, repeat_disable;
 #else
-uniform sampler2D licht_a : filter_linear_mipmap, repeat_disable;
-uniform sampler2D licht_b : filter_linear_mipmap, repeat_disable;
-uniform sampler2D licht_c : filter_linear_mipmap, repeat_disable;
+uniform sampler2D licht_a : filter_linear, repeat_disable;
+uniform sampler2D licht_b : filter_linear, repeat_disable;
+uniform sampler2D licht_c : filter_linear, repeat_disable;
 #endif
 #ifdef SCHRIFT
 uniform sampler2DArray schrift : source_color, filter_linear_mipmap_anisotropic, repeat_disable;

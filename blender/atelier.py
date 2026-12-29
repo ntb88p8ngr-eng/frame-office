@@ -48,7 +48,7 @@ else:
     raeume = og.sichtbare(raeume, sag=sag)
     pickle.dump((raeume, anker_), open(lager, "wb"))
 RAEUME = list(raeume)
-GROESSE = {"wohnen": (2048, 1024, 3072), "schlafen": (1536, 512, 2048), "bad": (1536, 512, 1024), "balkon": (1024, 512, 2048)}
+GROESSE = {"wohnen": (2560, 1280, 2560), "schlafen": (2048, 512, 2048), "bad": (1536, 512, 1536), "balkon": (768, 512, 1536)}
 TEIL = int(os.environ.get("KLEIN", "1"))                    # Probelauf mit kleinen Karten
 GROESSE = {k: tuple(x // TEIL for x in v) for k, v in GROESSE.items()}
 PUNKTE = {"wohnen": 512, "schlafen": 256, "bad": 256, "balkon": 256}
@@ -215,7 +215,7 @@ bg, env = welt(os.path.join(AUS, "umgebung.npy"))
 # ------------------------------------------------------------------ Lampen: stehen da, wo im Original etwas leuchtet
 SONNE = V((-.66, .735, .215)).normalized()
 x = bpy.data.lights.new("sonne", "SUN")
-x.energy, x.color, x.angle = 10.5, (1.0, .70, .42), .012
+x.energy, x.color, x.angle = 10.5, (1.0, .70, .42), .035
 sonne = bpy.data.objects.new("sonne", x)
 sonne.rotation_euler = (-SONNE).to_track_quat("-Z", "Y").to_euler()
 sc.collection.objects.link(sonne)

@@ -289,6 +289,8 @@ Etage 43 und 44: `blender/anbau.py` und `blender/filmetage.py` (Aufruf steht am 
 
 Tiefgarage: `blender/garage.py`. Apartment: `blender/atelier.py` liest das Originalmodell (GLB, liegt nicht im Repo), wirft weg, was man nirgends sieht, und berechnet das Licht dazu. Das Einlesen steht in `blender/original.py`.
 
+Nach jedem Export kommt `python3 blender/dichten.py app/assets`: Es sucht in allen Räumen Flächen, die übereinander liegen, rückt sie auseinander oder schneidet sie aus und setzt fehlende Abschlüsse ein. Die Lichtkarten bleiben dabei gültig. Wie Lichtkarten ausgelegt und geglättet werden, steht in `blender/lichtlage.py`.
+
 Selbsttest: `godot --path app -- --flach --test`
 
 Schrift: Inter, SIL Open Font License. Wetterdaten: Open-Meteo.

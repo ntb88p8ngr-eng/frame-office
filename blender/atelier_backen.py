@@ -1,10 +1,12 @@
 # Wird von atelier.py ausgeführt: Lichtkarten für Flächen, Licht je Ecke für Kleinteile und Blätter, Spiegelbilder, Export.
 # Fertige Dateien werden übersprungen.
-PROBEN = max(4, int(32 * TEMPO))
+import lichtlage as ll
+
+RAND = 3
+BACKEN = {"wohnen": 1920, "schlafen": 1344, "bad": 1152, "balkon": 1024}      # Proben alle zwei Zentimeter, geglättet wird im Raum
 sc.cycles.use_denoising = False
 sc.cycles.max_bounces = 5
 sc.cycles.diffuse_bounces = 4
-sc.render.bake.margin = 6
 sc.render.bake.margin_type = "EXTEND"
 for k, r in list(ob):
     if k == "spiegel":
@@ -17,44 +19,23 @@ def waehle(o):
     bpy.context.view_layer.objects.active = o
 
 
-def entrauschen(a):
-    import oidn
-    a = np.ascontiguousarray(a.astype(np.float32))
-    aus = np.zeros_like(a)
-    d = oidn.NewDevice()
-    oidn.CommitDevice(d)
-    f = oidn.NewFilter(d, "RTLightmap")
-    oidn.SetSharedFilterImage(f, "color", a, oidn.FORMAT_FLOAT3, a.shape[1], a.shape[0])
-    oidn.SetSharedFilterImage(f, "output", aus, oidn.FORMAT_FLOAT3, a.shape[1], a.shape[0])
-    oidn.CommitFilter(f)
-    oidn.ExecuteFilter(f)
-    oidn.ReleaseFilter(f)
-    oidn.ReleaseDevice(d)
-    return aus if aus.max() > 0 else a
-
-
 # ------------------------------------------------------------------ Flächen: zweite UV-Ebene
-licht_uv = {}
+licht_uv, flaechen = {}, {}
 for r in RAEUME:
     p = os.path.join(AUS, f"uv_{r}.npy")
-    o = ob["flach", r]
-    me = o.data
-    uv = me.uv_layers.new(name="Licht")
-    me.uv_layers.active = uv
+    l = [x for x in raeume[r] if x["klasse"] == "flach"]
     if os.path.exists(p):
         u = np.load(p)
-        uv.data.foreach_set("uv", u.ravel())
     else:
-        waehle(o)
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0009, area_weight=0, correct_aspect=False, scale_to_bounds=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
-        u = np.empty(len(me.loops) * 2, np.float32)
-        me.uv_layers["Licht"].data.foreach_get("uv", u)
-        u = u.reshape(-1, 2)
+        u = ll.auslegen([(x["P"], x["T"]) for x in l], GROESSE[r][2], RAND, sag=sag).astype(np.float32)
         np.save(p, u)
-    licht_uv[r] = u
+    flaechen[r] = np.concatenate([x["P"][x["T"]] for x in l]), np.concatenate([x["N"][x["T"]] for x in l])
+    me = ob["flach", r].data
+    assert len(me.loops) == len(u) * 3, (r, len(me.loops), len(u))
+    uv = me.uv_layers.new(name="Licht")
+    me.uv_layers.active = uv
+    uv.data.foreach_set("uv", u.astype(np.float32).ravel())
+    licht_uv[r] = u.reshape(-1, 2)
     sag("UV", r, len(me.polygons))
 
 # ------------------------------------------------------------------ Kleinteile: gleiche Lage und Richtung teilen sich einen Lichtpunkt
@@ -98,49 +79,76 @@ for r in RAEUME:
         o = bpy.data.objects.new(name, me)
         sc.collection.objects.link(o)
         return o
-    ob["punkt", r] = bau("punkt_" + r, fest)
+    blatt = np.isin(M, [n for n, (m, _) in enumerate(namen) if m in og.LAUB])
+    ob["punkt", r] = bau("punkt_" + r, fest & ~blatt)
+    if blatt.any():
+        ob["laub", r] = bau("laub_" + r, blatt)
     if (~fest).any():
         ob["schrift", r] = bau("schrift_" + r, ~fest)
         ob["schrift", r].visible_shadow = ob["schrift", r].visible_diffuse = ob["schrift", r].visible_glossy = False
     S = PUNKTE[r]
     while S * S < len(erst):
         S *= 2
-    punkte[r] = {"inv": inv, "zahl": len(erst), "S": S, "T": t, "P": P[erst], "N": N[erst]}
+    punkte[r] = {"inv": inv, "zahl": len(erst), "S": S, "T": t, "P": P[erst], "N": N[erst], "laub": np.isin(np.arange(len(erst)), t[blatt])}
     sag("Lichtpunkte", r, len(erst), "von", len(P), "Ecken, Bild", S)
+
+
+# Was sieht eine Stelle? Proben, die in einem anderen Teil stecken oder verdeckt anliegen, sind schwarz und würden als Schatten in die
+# sichtbaren Nachbarn laufen. Sie zählen nicht mit.
+_szene = ll.szene([x["P"][x["T"]] for l in raeume.values() for x in l if x["klasse"] in ("flach", "punkt") and x["mat"] not in og.LAUB])
+frei = lambda P, N: ll.frei(_szene, P, N)
 
 
 def lightmap(r, k, s, proben):
     pfad = os.path.join(AUS, f"licht_{r}_{k}_{s}x{s}.raw")
     if os.path.exists(pfad):
         return
-    o = ob["flach", r]
-    o.data.uv_layers.active = o.data.uv_layers["Licht"]
-    img = bpy.data.images.new("ziel", s, s, float_buffer=True, alpha=True)
-    img.colorspace_settings.name = "Linear Rec.709"
-    knoten = []
-    for m in o.data.materials:
-        q = m.node_tree.nodes.new("ShaderNodeTexImage")
-        q.image = img
-        m.node_tree.nodes.active = q
-        knoten.append((m, q))
-    sc.cycles.samples = proben
-    waehle(o)
-    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True)
-    a = np.empty(s * s * 4, np.float32)
-    img.pixels.foreach_get(a)
-    a = a.reshape(s, s, 4)[::-1]
-    leer, a = a[..., 3] < .5, a[..., :3].copy()
-    if leer.any():
-        from scipy.ndimage import distance_transform_edt
-        iy, ix = distance_transform_edt(leer, return_distances=False, return_indices=True)
-        a = a[iy, ix]
-    for m, q in knoten:
-        m.node_tree.nodes.remove(q)
-    bpy.data.images.remove(img)
-    a = np.clip(entrauschen(a), 0, 60)
-    a.astype(np.float16).tofile(pfad + ".neu")
+    b = BACKEN[r] if k != "b" or r == "wohnen" else 512
+    roh = os.path.join(AUS, f"roh_{r}_{k}_{b}.npy")
+    if not os.path.exists(roh):
+        o = ob["flach", r]
+        o.data.uv_layers.active = o.data.uv_layers["Licht"]
+        img = bpy.data.images.new("ziel", b, b, float_buffer=True, alpha=True)
+        img.colorspace_settings.name = "Linear Rec.709"
+        knoten = []
+        for m in o.data.materials:
+            q = m.node_tree.nodes.new("ShaderNodeTexImage")
+            q.image = img
+            m.node_tree.nodes.active = q
+            knoten.append((m, q))
+        sc.cycles.samples = proben
+        sc.render.bake.margin = 0
+        waehle(o)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True)
+        a = np.empty(b * b * 4, np.float32)
+        img.pixels.foreach_get(a)
+        for m, q in knoten:
+            m.node_tree.nodes.remove(q)
+        bpy.data.images.remove(img)
+        np.save(roh, a.reshape(b, b, 4)[::-1].astype(np.float16))
+        sag("Gebacken", r, k, b)
+    a = np.load(roh).astype(np.float32)
+    if (r, b) not in stellen:
+        o_, n_, art = ll.bildpunkte(licht_uv[r].reshape(-1, 3, 2), *flaechen[r], b, 0)
+        w = art == 2
+        w[w] = frei(o_[w], n_[w])
+        stellen[r, b] = o_[w], n_[w], w
+        sag("Proben", r, b, int(w.sum()), "von", int((art == 2).sum()))
+    P_, N_, w = stellen[r, b]
+    da = a[w][:, 3] > .5
+    O_, R_, art = ll.bildpunkte(licht_uv[r].reshape(-1, 3, 2), *flaechen[r], s, RAND)
+    z = art > 0
+    aus = np.zeros((s, s, 3), np.float32)
+    aus[z] = ll.ruhig(P_[da], N_[da], np.clip(a[w][da][:, :3], 0, 60), O_[z], R_[z])
+    from scipy.ndimage import distance_transform_edt
+    iy, ix = distance_transform_edt(~z, return_distances=False, return_indices=True)
+    aus = aus[iy, ix]
+    aus.astype(np.float16).tofile(pfad + ".neu")
     os.rename(pfad + ".neu", pfad)
-    sag("Lichtkarte", r, k, s, "belegt", round(1 - float(leer.mean()), 2), "Mittel", round(float(a.mean()), 4), "max", round(float(a.max()), 2))
+    sag("Lichtkarte", r, k, s, "belegt", round(float(z.mean()), 2), "Mittel", round(float(aus[z].mean()), 4), "max", round(float(aus.max()), 2))
+
+
+stellen = {}
 
 
 def lichtpunkte(r, k, proben):
@@ -150,10 +158,13 @@ def lichtpunkte(r, k, proben):
     if os.path.exists(pfad):
         return
     w = np.zeros((q["zahl"], 3), np.float32)
-    for n in ("punkt", "schrift"):
+    for n in ("punkt", "schrift", "laub"):
         o = ob.get((n, r))
-        if o is None:
+        if o is None or not len(o.data.polygons):
             continue
+        for x in RAEUME:                                     # Blätter beschatten einander, aber nicht den Raum
+            if ("laub", x) in ob:
+                ob["laub", x].visible_shadow = n == "laub"
         waehle(o)
         o.data.color_attributes.active_color = o.data.color_attributes["Bake"]
         sc.cycles.samples = proben
@@ -164,32 +175,32 @@ def lichtpunkte(r, k, proben):
         o.data.loops.foreach_get("vertex_index", i)
         i = np.unique(i)
         w[i] = a.reshape(-1, 4)[i, :3]
-    # Rauschen: zweimal mit den Nachbarn mitteln, die in dieselbe Richtung schauen
-    from scipy.sparse import coo_matrix
-    e = np.concatenate([q["T"][:, [0, 1]], q["T"][:, [1, 2]], q["T"][:, [2, 0]]])
-    e = np.concatenate([e, e[:, ::-1]])
-    g = np.clip((q["N"][e[:, 0]] * q["N"][e[:, 1]]).sum(1) - .5, 0, 1) / (np.linalg.norm(q["P"][e[:, 0]] - q["P"][e[:, 1]], axis=1) + .004)
-    M_ = coo_matrix((g, (e[:, 0], e[:, 1])), shape=(q["zahl"],) * 2).tocsr()
-    s = np.maximum(np.asarray(M_.sum(1)).ravel(), 1e-9)[:, None]
-    nachbar = M_ @ w / s
-    schwarz = w.sum(1) < nachbar.sum(1) * .12                # steckt in einem anderen Teil
-    w[schwarz] = nachbar[schwarz]
-    for _ in range(2):
-        m = M_ @ w / s
-        w = np.where(s > 1e-6, w * .5 + m * .5, w)
+    for x in RAEUME:
+        if ("laub", x) in ob:
+            ob["laub", x].visible_shadow = False
+    if "frei" not in q:
+        q["frei"] = frei(q["P"], q["N"]) | q["laub"]
+    f, w = q["frei"], np.clip(w, 0, 60)
+    neu = np.zeros_like(w)
+    for g, rad, n in ((q["laub"], .008, 6), (~q["laub"], .012, 12)):
+        if g.any():
+            neu[g] = ll.glaetten(q["P"][g & f], q["N"][g & f], w[g & f], q["P"][g], q["N"][g], rad, .5, min(n, int((g & f).sum())))
     a = np.zeros((S * S, 3), np.float32)
-    a[:len(w)] = np.clip(w, 0, 60)
+    a[:len(w)] = neu
     a.reshape(S, S, 3).astype(np.float16).tofile(pfad + ".neu")
     os.rename(pfad + ".neu", pfad)
-    sag("Lichtpunkte", r, k, "Mittel", round(float(w.mean()), 4), "max", round(float(w.max()), 2), "steckt", int(schwarz.sum()))
+    sag("Lichtpunkte", r, k, "Mittel", round(float(neu.mean()), 4), "max", round(float(neu.max()), 2), "steckt", int((~f).sum()))
 
 
+for (n, r), o in ob.items():
+    if n == "laub":                                          # gesprenkelte Blattschatten auf jeder Fläche sahen aus wie Flecken
+        o.visible_shadow = False
 for k, was in (("c", (False, False, True)), ("a", (True, False, False)), ("b", (False, True, False))):
     an(*was)
     for r in RAEUME:
         s = GROESSE[r]["abc".index(k)]
-        lightmap(r, k, s, {"a": PROBEN + 8, "b": PROBEN, "c": PROBEN + 4}[k])
-        lichtpunkte(r, k, PROBEN * 3)
+        lightmap(r, k, s, max(4, int({"a": 26, "b": 16, "c": 24}[k] * TEMPO)))
+        lichtpunkte(r, k, max(8, int(48 * TEMPO)))
 
 # ------------------------------------------------------------------ Spiegelbilder
 for k, r in list(ob):

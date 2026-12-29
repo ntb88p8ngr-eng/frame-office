@@ -189,7 +189,7 @@ func _bedienfeld() -> void:
 	q.size = Vector3(0.286, 0.181, 0.012)
 	r.mesh = q
 	r.material_override = _stoff("lack", Color(0.012, 0.012, 0.014), 0.07, 0.0)
-	r.position.z = -0.0075
+	r.position.z = -0.009                   # drei Millimeter Luft: weniger flackert in der Brille
 	_feld.add_child(r)
 	var p := PanelContainer.new()
 	p.theme = UI.thema()
