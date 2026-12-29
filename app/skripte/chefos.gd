@@ -220,6 +220,26 @@ func bildrate() -> float:
 	return offen.rate if offen else 3.0 if nebenan else 8.0
 
 
+## Das Bild eines Programms, wenn es gerade allein zu sehen ist: ohne Leiste, Mitteilung, Tastatur oder Übergang darüber
+func direkt() -> Texture2D:
+	if offen == null or not fenster.laeuft() or fenster.textur.get_width() < 8:
+		return null
+	var b: Betrachter
+	for f in fenster.flaechen:
+		if f is Betrachter and is_instance_valid(f) and f.is_visible_in_tree():
+			b = f
+	if b == null or not b.allein() or (offen.get_parent() as Control).scale != Vector2.ONE or (offen.get_parent() as Control).modulate.a < 1.0:
+		return null
+	for i in range(_ebene.get_index() + 1, get_child_count()):
+		var k := get_child(i) as Control
+		if k and k.visible and k != _pfeil and (k != _hinweise or k.get_child_count() > 0):
+			return null
+	for k in get_viewport().get_children():
+		if k is Window and k.visible or k is Control and k != self and k.visible:       # Menü zum Rechtsklick und Ähnliches
+			return null
+	return fenster.textur
+
+
 func _bewegt(ms := 450) -> void:
 	_bewegt_bis = maxi(_bewegt_bis, Time.get_ticks_msec() + ms)
 

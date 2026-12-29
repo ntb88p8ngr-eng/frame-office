@@ -17,6 +17,9 @@ var rate := Callable()          ## liefert gewünschte Bilder/s, wenn niemand et
 var kamera := Callable()        ## liefert die Kamera, um Zeichnen außerhalb des Blicks zu sparen
 var geschwister: Array[Schirm] = []
 var gezeichnet := 0
+static var vorrang: Schirm     ## hier läuft gerade ein Video: Die anderen Monitore halten sich zurück
+var direkt := Callable()       ## liefert eine Textur, wenn sie den Bildschirm allein füllt (Video), sonst null
+var _direkt: Texture2D
 static var grenze := 60.0      ## Obergrenze aus der Leistungsregelung
 static var faktor := 1.3333    ## Bildpunkte je Punkt der Oberfläche; mehr ist schärfer
 var neu_gezeichnet := true     ## für die scharfe Ebene: Inhalt hat sich geändert
@@ -71,11 +74,17 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if not _eigen or not (is_visible_in_tree() or geschwister.any(func(g: Schirm) -> bool: return g.is_visible_in_tree())):
 		return
+	if direkt.is_valid():
+		_direkt_setzen(direkt.call())
 	_seit += dt
+	if _direkt:
+		return
 	var soll := 60.0
 	if Time.get_ticks_msec() > _aktiv_bis:
 		soll = rate.call() if rate.is_valid() else 10.0
 	soll = minf(soll, grenze)
+	if vorrang and vorrang != self and Time.get_ticks_msec() > _aktiv_bis:
+		soll = minf(soll, 6.0)
 	if not _im_blick():
 		soll = minf(soll, 1.0)
 	if _seit >= 1.0 / soll - 0.002:
@@ -88,7 +97,20 @@ func zeichnen() -> void:
 	neu_gezeichnet = true
 	for s in geschwister:
 		s.neu_gezeichnet = true
-	ansicht.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if _direkt == null:
+		ansicht.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Füllt ein Video den Bildschirm, kommt es ohne Umweg über die Oberfläche auf die Fläche: spart je Bild einen ganzen
+## Zeichendurchgang und bleibt schärfer.
+func _direkt_setzen(t: Texture2D) -> void:
+	if t == _direkt:
+		return
+	_direkt = t
+	for s: Schirm in [self] + geschwister:
+		s.material.set_shader_parameter("bild", t if t else ansicht.get_texture())
+		s.material.set_shader_parameter("bgr", 1.0 if t else 0.0)
+	zeichnen()
 
 
 ## Schärfe der Oberfläche ändern: gleiche Aufteilung, mehr Bildpunkte
@@ -103,7 +125,7 @@ func schaerfen() -> void:
 func ebenenmass() -> Dictionary:
 	if not _quad.visible:
 		return {}
-	return {"textur": ansicht.get_texture(), "mass": mass, "lage": _quad.global_transform, "radius": INF, "bgr": 0.0, "hell": helligkeit}
+	return {"textur": _direkt if _direkt else ansicht.get_texture(), "mass": mass, "lage": _quad.global_transform, "radius": INF, "bgr": 1.0 if _direkt else 0.0, "hell": helligkeit}
 
 
 ## Als Ebene zeigt die Brille das Bild selbst, die Fläche im Raum bleibt leer

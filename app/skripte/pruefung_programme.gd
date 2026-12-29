@@ -208,6 +208,18 @@ func _medien(h: Node3D, os: ChefOS) -> void:
 		p._soll("Medien: Laser öffnet den Film", await bis.call("Film"), await titel.call())
 		await tippe.call("a")
 		p._soll("Medien: A hält an", await bis.call("Taste") or not st._mpris.is_empty(), await titel.call())
+		st.auswerten(Steuerung.AUS, 0.02)
+		bild._ecke_noch = 0.0
+		bild._sagt_noch = 0.0
+		var direkt := false
+		for i in 80:
+			await p._warte(0.1)
+			direkt = direkt or h.monitor._direkt == os.fenster.textur
+		p._soll("Medien: das Video geht ohne Umweg auf den Bildschirm", direkt)
+		var gezeichnet: int = h.monitor.ansicht.render_target_update_mode
+		bild._regung(Vector2(300, 700))
+		await p._warte(0.3)
+		p._soll("Medien: mit Knöpfen im Bild zeichnet wieder das Chef-OS", h.monitor._direkt == null, gezeichnet)
 		await tippe.call("x")
 		p._soll("Medien: X macht Vollbild, und die App weiß es", await bis.call("voll") and os.fenster.vollbild, [await titel.call(), os.fenster.vollbild])
 		await tippe.call("b")

@@ -100,6 +100,11 @@ func _beschriften() -> void:
 		_sagt_noch = 0.0
 
 
+## Nichts liegt über dem Bild, und es füllt die Fläche
+func allein() -> bool:
+	return not _leiste.visible and not _ecke.visible and not _rand.visible
+
+
 func zeigen() -> void:
 	visible = true
 	_ecke_noch = 4.0

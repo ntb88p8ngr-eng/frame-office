@@ -60,8 +60,18 @@ func rate(s: Fensterspiegel = null) -> int:
 		return 2
 	if not blick.call(s):
 		return mini(5, voll)
+	if s.get_meta("art", "") == "video":         # Videos behalten ihre volle Rate, egal was daneben läuft
+		return maxi(voll, mini(wunsch, 60))
 	var gesehen := _aktive.filter(func(x: Fensterspiegel) -> bool: return x != s and x.zu_sehen() and blick.call(x)).size()
 	return voll if gesehen == 0 else mini(voll, 30 if gesehen < 3 else 20)
+
+
+## Das Video, das man gerade ansieht. Alles andere richtet sich danach.
+func video() -> Fensterspiegel:
+	for s in _aktive:
+		if s.get_meta("art", "") == "video" and s.bilder_pro_s > 8.0 and s.zu_sehen() and (not blick.is_valid() or blick.call(s)):
+			return s
+	return null
 
 
 ## Alle Programme, die gerade gespiegelt werden
@@ -83,7 +93,7 @@ func abmelden(s: Fensterspiegel) -> void:
 func _verteilen() -> void:
 	for s in _aktive:
 		s.takt_setzen()
-		s.grob_setzen(_grob)
+		s.grob_setzen(0 if s.get_meta("art", "") == "video" else _grob)
 
 
 func _process(dt: float) -> void:
@@ -92,3 +102,15 @@ func _process(dt: float) -> void:
 		_naechste = 0.15
 		for s in _aktive:
 			s.takt_setzen()
+		var v := video()
+		Schirm.vorrang = _schirm_von(v) if v else null
+
+
+func _schirm_von(q: Fensterspiegel) -> Schirm:
+	if q.get_parent() is Schirm:
+		return q.get_parent()
+	var h: Node = get_tree().current_scene
+	for s: Schirm in (h.spieler.schirme if h and h.get("spieler") else []):
+		if is_instance_valid(s) and q.gehoert_zu(s):
+			return s
+	return null

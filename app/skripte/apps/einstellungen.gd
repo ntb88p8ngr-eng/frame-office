@@ -584,6 +584,7 @@ func _programme() -> void:
 	])
 	_gruppe("Linux-Programme", [
 		["Bildgröße neuer Programme", _wahl(["720p", "900p", "1080p"], "programm_hoehe", [720, 900, 1080])],
+		["Bildgröße für Videos", _wahl(["720p, flüssig", "1080p, scharf"], "video_hoehe", [720, 1080], 200)],
 		["Eigene Umgebung je Programm", _an_aus("programme_eigen")],
 	])
 	_inhalt.add_child(UI.text("Kleiner läuft flüssiger, größer ist schärfer. Bewegt sich viel, überträgt Frame Office von selbst kleinere Bilder und holt das scharfe nach, sobald es stillsteht.", 24, 430, UI.LEISE))

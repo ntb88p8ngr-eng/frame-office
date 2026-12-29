@@ -389,6 +389,7 @@ func _greifen(h: Dictionary, an: bool) -> void:
 func koppeln(s: Schirm, o: ChefOS) -> void:
 	s.kamera = func() -> Camera3D: return spieler.kamera
 	s.rate = o.bildrate
+	s.direkt = o.direkt
 	o.set_meta("leistung", leistung)
 	o.fenster.neues_bild.connect(func() -> void:
 		if o.fenster.zu_sehen():

@@ -228,7 +228,7 @@ func _laeuft_schon(e: Dictionary) -> Dictionary:
 
 ## Bildgröße eines Programms: seine eigene oder die aus den Einstellungen
 func groesse(e: Dictionary) -> Vector2i:
-	return GROESSEN.get(int(e.get("hoehe", Einst.hole("programm_hoehe"))), GROESSEN[1080])
+	return GROESSEN.get(int(e.get("hoehe", Einst.hole("video_hoehe" if art_von(e) == "video" else "programm_hoehe"))), GROESSEN[1080])
 
 
 func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
@@ -339,7 +339,7 @@ func web_app(e: Dictionary) -> Dictionary:
 				var o := heim.path_join(".var/app/%s/data" % id.trim_suffix(".desktop")) if "flatpak" in p.befehl else heim.path_join(".local/share")
 				var name_ := RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true)
 				var b := e.duplicate()
-				b["befehl"] = "%s --app=%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check" % [p.befehl, _q(e.web), _q(o.path_join("frame-office/" + name_)), groesse(e).x, groesse(e).y]
+				b["befehl"] = "%s --app=%s --user-data-dir=%s --ozone-platform=x11 --window-size=%d,%d --window-position=0,0 --no-first-run --no-default-browser-check --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling" % [p.befehl, _q(e.web), _q(o.path_join("frame-office/" + name_)), groesse(e).x, groesse(e).y]
 				return b
 	return {}
 

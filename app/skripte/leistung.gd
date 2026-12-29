@@ -33,6 +33,7 @@ var _gut := 0
 var _sperre := 0.0            # bis dahin keine höhere Stufe
 var _rueckfaelle := 0
 var _sichtbar := true
+var _traege := 0              ## so oft hintereinander kam ein Video zu langsam
 
 
 func _init(welt: Welt, vr: bool) -> void:
@@ -128,7 +129,16 @@ func _auswerten() -> void:
 	gemessen.emit()
 	if int(Einst.hole("leistung")) > 0:
 		return
-	var n := entscheiden(stufe, float(_verpasst) / _n, grafik_ms / 1000.0 / takt, Time.get_ticks_msec() / 1000.0)
+	# Ein Browser teilt sich die Grafik mit dem Büro. Läuft ein Video, bleibt ihm deshalb Luft, und kommt es trotzdem zu langsam,
+	# wird zuerst das Büro einfacher.
+	var last := grafik_ms / 1000.0 / takt
+	var v := Fenster.video()
+	_traege = _traege + 1 if v and v.bilder_pro_s < 23.0 else 0
+	if v:
+		last *= 1.35
+	var n := entscheiden(stufe, float(_verpasst) / _n, 1.0 if _traege >= 3 else last, Time.get_ticks_msec() / 1000.0)
+	if _traege >= 3:
+		_traege = 0
 	if n != stufe:
 		stufe = n
 		Einst.setze("stufe", n)

@@ -27,9 +27,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Werkzeuge
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-aarch64-linux-gnu libx11-dev libxext-dev libxcomposite-dev libxdamage-dev libxrender-dev libpulse-dev x11-apps x11-utils xvfb mesa-vulkan-drivers
+          # Die Paketserver hängen manchmal minutenlang: dann abbrechen und neu versuchen
+          for i in 1 2 3 4; do
+            timeout -k 5 100 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update -qq && timeout -k 5 240 sudo apt-get -o Acquire::http::Timeout=20 install -y -qq gcc-aarch64-linux-gnu libx11-dev libxext-dev libxcomposite-dev libxdamage-dev libxrender-dev libpulse-dev x11-apps x11-utils xvfb mesa-vulkan-drivers && exit 0
+            sudo pkill -9 apt-get || true; sleep 5
+          done
+          exit 1
 
       - name: Godot aus dem Cache
         id: cache
