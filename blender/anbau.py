@@ -148,8 +148,8 @@ for i in range(3):                                          # Bildwand im Westen
         schirmrahmen(stat, f"stat{i + k * 3}", (-7.90, Y0 + 2.55 - i * 2.13 - .42, 2.22 - k * 1.215), (1, 0, 0), 2.08)
 kiste(stat.a, (-7.95, Y0, .36), (.03, 7.0, .02), "licht_akzent", (1, 1, 1))
 kiste(stat.a, (-7.95, Y0, 2.94), (.03, 7.0, .02), "licht_akzent", (1, 1, 1))
-licht("akzent", "AREA", (-7.85, Y0, 2.97), 46, groesse=(.05, 7.0), ziel=(-7.4, Y0, 3.4))
-licht("akzent", "AREA", (-7.85, Y0, .33), 34, groesse=(.05, 7.0), ziel=(-7.3, Y0, 0))
+licht("akzent", "AREA", (-7.85, Y0, 2.97), 46, groesse=(.05, 7.0), ziel=(-7.4, Y0, 3.4), laengs=(0, 1, 0))
+licht("akzent", "AREA", (-7.85, Y0, .33), 34, groesse=(.05, 7.0), ziel=(-7.3, Y0, 0), laengs=(0, 1, 0))
 for i, x in enumerate((-4.9, -1.9)):                          # zwei große an der Holzwand
     schirmrahmen(stat, f"stat{6 + i}", (x, SU + .10, 1.72), (0, 1, 0), 2.7)
 kiste(stat.w, (-3.4, SU + .07, 2.66), (6.2, .02, .02), "licht_warm", (1, 1, 1))
@@ -173,7 +173,7 @@ for q in range(n):
     flaeche(g, e, "satin", (.03, .032, .036))
     flaeche(g, e[::-1], "satin", (.03, .032, .036))
     kiste(stat.a, p((a0 + a1) / 2, RADIUS + .715, .10), (.012, .22, .012), "licht_akzent", (1, 1, 1), 0, None) if q % 2 == 0 else None
-licht("akzent", "AREA", M_ + V((-RADIUS - .9, 0, .12)), 14, groesse=(.05, 3.4), ziel=M_ + V((-RADIUS - 1.6, 0, 0)))
+licht("akzent", "AREA", M_ + V((-RADIUS - .9, 0, .12)), 14, groesse=(.05, 3.4), ziel=M_ + V((-RADIUS - 1.6, 0, 0)), laengs=(0, 1, 0))
 for i, a in enumerate((-.60, 0, .60)):
     w = math.pi + a
     c = M_ + V((math.cos(w) * (RADIUS + .46), math.sin(w) * (RADIUS + .46), 0))

@@ -712,7 +712,7 @@ kugel(g, (0, 0, 0), .035, "chrom", MESSING, 18, 12, S @ T((0, -.115, 1.0)))
 neonschrift(deko, "LEVEL 42", T((4.93, .1, 2.60)) @ dreh_z(-math.pi / 2) @ R(math.pi / 2, 4, "X"), .36)
 for y in (-1.0, 1.2):
     rohr(g, [(4.93, y, 2.96), (4.93, y, H)], .003, "stahl", DUNKEL, 5, False)
-licht("akzent", "AREA", (4.7, .1, 2.8), 16, groesse=(.05, 2.4), ziel=(3.5, .1, 2.6))
+licht("akzent", "AREA", (4.7, .1, 2.8), 16, groesse=(.05, 2.4), ziel=(3.5, .1, 2.6), laengs=(0, 1, 0))
 schalter(deko, "chef", (4.955, -2.36, 1.15), (-1, 0, 0))
 ort("flipper", (-3.95, .55, 0), (1, 0, 0))
 
