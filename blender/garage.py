@@ -6,6 +6,9 @@ Aufruf wie filmetage.py:
 """
 import os
 
+import mapbox_earcut
+import shapely
+
 HIER = os.path.dirname(os.path.abspath(__file__))
 q_ = open(os.path.join(HIER, "anbau.py")).read()
 exec(q_[:q_.index("# ================================================================== Empfang")].replace("Y0 = -60.0", "Y0 = -180.0").replace("random.seed(43)", "random.seed(71)")
@@ -53,22 +56,30 @@ def malschrift(g, text, M, h, dick, mat, farbe, art="band"):
     """Buchstaben aus Strichen, in der Ebene von M; aufgemalt oder als leuchtendes Rohr"""
     b = sum((.82 if c != " " else .5) * h for c in text) - .22 * h
     x = -b / 2
+    N = (M.to_3x3() @ V((0, 0, 1))).normalized()
     for c in text:
-        for k, s in enumerate(STRICHE[c]):
-            ps = [(x + p[0] * h, p[1] * h) for p in s]
-            if art == "rohr":
+        zuege = [[(x + p[0] * h, p[1] * h) for p in s] for s in STRICHE[c]]
+        if art == "rohr":
+            for ps in zuege:
                 rohr(g, [M @ V((*p, 0)) for p in ps], dick / 2, mat, farbe, 8)
-            else:
-                band(g, ps, dick, M @ T((0, 0, k * .0006)), mat, farbe)
+        elif zuege:                                         # ein Buchstabe ist eine einzige Fläche: kein Strich liegt über dem anderen
+            f = shapely.union_all([shapely.LineString(ps).buffer(dick / 2, cap_style="square", join_style="mitre", mitre_limit=2.2) for ps in zuege]).simplify(dick * .01)
+            for q in getattr(f, "geoms", [f]):
+                ringe = [np.array(r.coords)[:-1] for r in (q.exterior, *q.interiors)]
+                P = np.concatenate(ringe)
+                D = mapbox_earcut.triangulate_float64(P, np.cumsum([len(r) for r in ringe]).astype(np.uint32)).reshape(-1, 3)
+                e1, e2 = P[D[:, 1]] - P[D[:, 0]], P[D[:, 2]] - P[D[:, 0]]
+                D = np.where((e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0])[:, None] < 0, D[:, ::-1], D)
+                g.netz([M @ V((*p, 0)) for p in P], [N] * len(P), [tuple(int(i) for i in d) for d in D], mat, farbe)
         x += (.82 if c != " " else .5) * h
 
 
-BODEN = lambda x, y, w=0: T((x, y, .0015)) @ dreh_z(w)
+BODEN = lambda x, y, w=0: T((x, y, .003)) @ dreh_z(w)
 WAND = {"S": lambda x, y, z: T((x, y, z)) @ R(math.pi / 2, 4, "X"),                                   # blickt nach Süden (-y)
         "N": lambda x, y, z: T((x, y, z)) @ dreh_z(math.pi) @ R(math.pi / 2, 4, "X"), "W": lambda x, y, z: T((x, y, z)) @ dreh_z(-math.pi / 2) @ R(math.pi / 2, 4, "X"),
         "O": lambda x, y, z: T((x, y, z)) @ dreh_z(math.pi / 2) @ R(math.pi / 2, 4, "X")}
 
-ga = Zimmer("garage", (GX0, GU), (GX1, GO), 2048)
+ga = Zimmer("garage", (GX0, GU), (GX1, GO), 2560)
 g = ga.g
 boden(ga, "estrich", (.066, .070, .076))
 decke(ga, GRAU, h=HG)
@@ -139,9 +150,9 @@ kiste(g, (9.18, Y0, 1.15), (.02, .10, .22), "chrom", MESSING, .004)
 for i, y in enumerate((-.72, .72)):
     aufzug(ga, i, Y0 + y)
 malschrift(ga.a, "U1", WAND["W"](9.185, Y0, 2.36), .36, .030, "licht_akzent", (1, 1, 1), art="rohr")
-licht("akzent", "AREA", (9.10, Y0, 2.52), 9, groesse=(.05, .6), ziel=(7.2, Y0, 0))
+licht("akzent", "AREA", (9.10, Y0, 2.52), 9, groesse=(.05, .6), ziel=(7.2, Y0, 0), laengs=(0, 1, 0))
 kiste(ga.w, (9.17, Y0, 2.262), (.03, 2.9, .012), "licht_warm", (1, 1, 1))
-licht("warm", "AREA", (9.15, Y0, 2.25), 26, NW, (.04, 2.8), (8.7, Y0, 0))
+licht("warm", "AREA", (9.15, Y0, 2.25), 26, NW, (.04, 2.8), (8.7, Y0, 0), laengs=(0, 1, 0))
 # Stellplätze: Linien, Nummern, Gehweg vom Aufzug
 PX = [-6.30, -3.72, -.98, 1.62, 4.36, 7.00]
 KX = [GX0 + .05, -5.01, -2.35, .32, 2.95, 5.68, 8.32]
@@ -170,8 +181,8 @@ for k in (-1, 1):
     kiste(ga.a, (EX + k * 2.50, EY, .003), (.018, 4.66, .003), "licht_akzent", (1, 1, 1))
     kiste(ga.a, (EX, EY + k * 2.32, .003), (5.0, .018, .003), "licht_akzent", (1, 1, 1))
 licht("akzent", "AREA", (EX, EY - 2.35, .05), 10, groesse=(4.8, .03), ziel=(EX, EY - 2.0, 1.5))
-licht("akzent", "AREA", (EX - 2.52, EY, .05), 8, groesse=(.03, 4.5), ziel=(EX - 1.5, EY, 1.0))
-licht("akzent", "AREA", (EX + 2.52, EY, .05), 8, groesse=(.03, 4.5), ziel=(EX + 1.5, EY, 1.0))
+licht("akzent", "AREA", (EX - 2.52, EY, .05), 8, groesse=(.03, 4.5), ziel=(EX - 1.5, EY, 1.0), laengs=(0, 1, 0))
+licht("akzent", "AREA", (EX + 2.52, EY, .05), 8, groesse=(.03, 4.5), ziel=(EX + 1.5, EY, 1.0), laengs=(0, 1, 0))
 malschrift(g, "PRIVAT", BODEN(EX, EY - 2.16), .26, .042, "satin", (.55, .24, .05))
 malschrift(ga.a, "07", WAND["S"](EX, GO - .03, 1.75), .62, .034, "licht_akzent", (1, 1, 1), art="rohr")
 licht("akzent", "AREA", (EX, GO - .12, 2.05), 12, groesse=(1.0, .5), ziel=(EX, GO - 3, 1.2))
@@ -235,7 +246,7 @@ for s in (-1, 1):
     for k in range(5):
         kiste(g, (GX0 + .012, TY + s * 3.06, .25 + k * .5), (.166, .146, .22), "satin", (.02, .02, .022), .008)
 kiste(ga.a, (GX0 + .115, TY, 2.44), (.012, 5.9, .018), "licht_akzent", (1, 1, 1))
-licht("akzent", "AREA", (GX0 + .13, TY, 2.42), 22, groesse=(.03, 5.8), ziel=(GX0 + .9, TY, 0))
+licht("akzent", "AREA", (GX0 + .13, TY, 2.42), 22, groesse=(.03, 5.8), ziel=(GX0 + .9, TY, 0), laengs=(0, 1, 0))
 malschrift(g, "AUSFAHRT", WAND["O"](GX0 + .116, TY, 2.545), .16, .028, "satin", (.60, .60, .58))
 for k, f in ((0, (.30, .02, .015)), (1, (.03, .32, .10))):  # Ampel
     kiste(g, (GX0 + .06, TY + 3.42, 2.05 - k * .17), (.09, .15, .15), "satin", (.02, .02, .022), .02)

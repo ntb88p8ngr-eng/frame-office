@@ -165,7 +165,7 @@ def teile_dazu(glbs):
             uv = [licht_bei(g, ("gummi",), np.array([x, 0, z + s]), oben) for x, s in ((9.6, -.4), (9.75, -.4), (9.75, .4), (9.6, .4))]
             flaeche_dazu(g, "stahl", [(9.2, .006, z - .58), (9.41, .006, z - .58), (9.41, .006, z + .58), (9.2, .006, z + .58)], oben, (.30, .29, .28), np.array(uv))
             for x, s in ((9.2, -1), (9.41, 1)):
-                flaeche_dazu(g, "stahl", [(x, 0, z - .58), (x, 0, z + .58), (x, .006, z + .58), (x, .006, z - .58)], (s, 0, 0), (.16, .155, .15), uv[0])
+                flaeche_dazu(g, "stahl", [(x, 0, z - .58), (x, 0, z + .58), (x, .006, z + .58), (x, .006, z - .58)], (s, 0, 0), (.30, .29, .28), uv[0])
             # Sturz über der Tür, von innen
             uv = licht_bei(g, ("holz",), np.array([9.7, 2.05, z + .58]), (0, 0, -1))
             flaeche_dazu(g, "holz" if name != "garage" else "satin", [(9.394, 2.23, z - .58), (9.394, 2.23, z + .58), (9.394, 2.31, z + .58), (9.394, 2.31, z - .58)], (1, 0, 0), rahmen, uv)
@@ -451,9 +451,10 @@ def dichten(glbs, runden=8, sag=print):
             dr = shapely.Polygon(T2)
             saum = max(SAUM, 4 * max(ab_ for _, ab_ in l) if max(ab_ for _, ab_ in l) > GLEICH else 0)
             # alle Dreiecke der Gewinnerinseln, damit an ihren inneren Kanten kein Steg stehen bleibt
-            s_ = (insel[x], frozenset(insel[z_] for z_, _ in l), round(saum, 5))
+            selbst = [z_ for z_, _ in l if insel[z_] == insel[x]]     # ein Strich, der sich selbst überdeckt: nur das obere Dreieck zählt, nicht der ganze Strich
+            s_ = (insel[x], frozenset(insel[z_] for z_, _ in l), round(saum, 5), tuple(selbst))
             if s_ not in formen:
-                y = np.unique(np.concatenate([insel_dreiecke(insel, z_) for z_, _ in l]))
+                y = np.unique(np.concatenate([insel_dreiecke(insel, z_) for z_, _ in l if insel[z_] != insel[x]] + [np.array(selbst, int)]))
                 formen[s_] = shapely.union_all(shapely.buffer(shapely.polygons(flach(P[y])), 1e-6, join_style="mitre")).buffer(-saum, join_style="mitre")
             a_, b_ = T2.min(0) - .01, T2.max(0) + .01
             w = shapely.clip_by_rect(formen[s_], a_[0], a_[1], b_[0], b_[1])

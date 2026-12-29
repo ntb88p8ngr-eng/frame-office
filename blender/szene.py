@@ -53,7 +53,8 @@ class Zimmer:
         return self.name
 
 
-def licht(art, typ, pos, watt, farbe=(1, 1, 1), groesse=(.1, .1), ziel=None, kegel=60, weich=.6):
+def licht(art, typ, pos, watt, farbe=(1, 1, 1), groesse=(.1, .1), ziel=None, kegel=60, weich=.6, laengs=None):
+    """laengs: so liegt die zweite Kante einer Leuchtfläche in der Welt. Nötig bei gekippten Streifen, sonst dreht sie sich quer"""
     d = bpy.data.lights.new("l", typ)
     d.energy, d.color = watt, farbe
     if typ == "AREA":
@@ -66,6 +67,11 @@ def licht(art, typ, pos, watt, farbe=(1, 1, 1), groesse=(.1, .1), ziel=None, keg
     o.location = pos
     if ziel is not None:
         o.rotation_euler = (Vector(ziel) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+        if laengs is not None:
+            z = (Vector(pos) - Vector(ziel)).normalized()
+            y = Vector(laengs)
+            y = (y - z * y.dot(z)).normalized()
+            o.rotation_euler = Matrix((y.cross(z), y, z)).transposed().to_euler()
     o.visible_camera = False
     bpy.context.scene.collection.objects.link(o)
     lichter[art].append(o)

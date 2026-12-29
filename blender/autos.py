@@ -143,6 +143,11 @@ class Auto:
                 glatt(s.g, ps, fs, "matt", FUGE, s.M)
                 h = min(s.r + s.rb - .02, s.z(w, y0) - .04)
                 kiste(s.g, (w, sg * y0, (h + .14) / 2), (s.rb * 2, .01, h - .14), "matt", FUGE, 0, s.M)
+                for i, p in enumerate(s.g.v[-24:]):          # vorn fällt die Haube ab: Die Rückwand des Radhauses bleibt überall darunter
+                    q = s.M.inverted() @ V(p)
+                    if q.z > h - .01:
+                        q.z = min(h, s.z(q.x, y0) - .04)
+                        s.g.v[len(s.g.v) - 24 + i] = tuple(s.M @ q)
 
     def y(s, x, z):
         """Halbe Breite der Haut an dieser Stelle der Seitenansicht"""
