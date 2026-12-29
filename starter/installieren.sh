@@ -37,7 +37,7 @@ kein-zugang*)
 	exit 1
 	;;
 platz*)
-	echo "Auf dem Speicher ist zu wenig Platz. Etwa 1 GB muss frei sein." >&2
+	echo "Auf dem Speicher ist zu wenig Platz. Etwa 2 GB müssen frei sein." >&2
 	exit 1
 	;;
 *)
