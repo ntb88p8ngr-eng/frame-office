@@ -13,7 +13,7 @@ var _lauf := 0
 func bauen() -> void:
 	var v := rahmen("Fotos", [handyknopf(_laden), UI.symbol("neu", _laden)])
 	_raster = GridContainer.new()
-	_raster.columns = 6
+	_raster.columns = 3 if os.hochkant else 6
 	_raster.add_theme_constant_override("h_separation", 14)
 	_raster.add_theme_constant_override("v_separation", 14)
 	v.add_child(UI.rolle(_raster))
@@ -33,10 +33,17 @@ func bauen() -> void:
 	_name = UI.text("", 26, 520, UI.LEISE)
 	_name.position = Vector2(150, 74)
 	_gross.add_child(_name)
-	for a: Array in [["zurueck", Vector2(56, 64), func() -> void: _gross.visible = false], ["zurueck", Vector2(40, 500), func() -> void: _zeigen(_nr - 1)], ["vor", Vector2(1800, 500), func() -> void: _zeigen(_nr + 1)]]:
+	for a: Array in [["zurueck", Vector2(56, 64), func() -> void: _gross.visible = false], ["zurueck", Vector2(40, -40), func() -> void: _zeigen(_nr - 1)], ["vor", Vector2(-120, -40), func() -> void: _zeigen(_nr + 1)]]:
 		var b := UI.symbol(a[0], a[2], 72)
-		b.position = a[1]
 		_gross.add_child(b)
+		b.anchor_left = 1.0 if a[1].x < 0 else 0.0
+		b.anchor_top = 0.5 if a[1].y < 0 else 0.0
+		b.anchor_right = b.anchor_left
+		b.anchor_bottom = b.anchor_top
+		b.offset_left = a[1].x
+		b.offset_top = a[1].y
+		b.offset_right = a[1].x + 72
+		b.offset_bottom = a[1].y + 72
 
 
 func gezeigt(ziel: Variant = null) -> void:
@@ -64,7 +71,7 @@ func _laden() -> void:
 		_raster.columns = 1
 		_raster.add_child(leerhinweis("Noch keine Bilder", "Tippe oben auf „Vom Handy“. Auch Screenshots aus Steam und deine Zeichnungen erscheinen hier."))
 		return
-	_raster.columns = 6
+	_raster.columns = 3 if os.hochkant else 6
 	for i in mini(_liste.size(), 240):
 		var b := TextureButton.new()
 		b.ignore_texture_size = true

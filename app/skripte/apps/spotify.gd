@@ -32,10 +32,10 @@ func bauen() -> void:
 	for s: Array in [["left", 64], ["right", 64], ["top", 84], ["bottom", 60]]:
 		rand.add_theme_constant_override("margin_" + s[0], s[1])
 	add_child(rand)
-	var h := UI.zeile(40)
+	var h := paar(40)
 	rand.add_child(h)
 	var k := UI.karte(36, Color(0.11, 0.20, 0.17, 0.75), 44)
-	k.custom_minimum_size.x = 760
+	k.custom_minimum_size = Vector2(760, 900 if os.hochkant else 0)
 	h.add_child(k)
 	var v := UI.spalte(8)
 	k.add_child(v)
@@ -88,6 +88,7 @@ func bauen() -> void:
 	# rechts
 	var r := UI.spalte(22)
 	r.size_flags_horizontal = SIZE_EXPAND_FILL
+	r.size_flags_vertical = SIZE_EXPAND_FILL
 	h.add_child(r)
 	var kopf := UI.zeile(12)
 	for t: Array in REITER:
@@ -127,7 +128,7 @@ func gezeigt(_ziel: Variant = null) -> void:
 
 func _tun(was: String, wert: Variant = null) -> void:
 	if Medien.jetzt.is_empty():
-		os.hinweis("Spotify", "Gerade läuft nichts. Starte rechts einen Player.")
+		os.hinweis("Spotify", "Gerade läuft nichts. Starte %s einen Player." % ("unten" if os.hochkant else "rechts"))
 		return
 	var fremd: bool = Medien.jetzt.quelle == "spotify"
 	await Medien.tun(was, wert)
@@ -150,7 +151,7 @@ func _process(dt: float) -> void:
 func _stand() -> void:
 	var j := Medien.jetzt
 	_titel.text = (j.titel if j.titel else j.name) if j else "Gerade läuft nichts"
-	_wer.text = (" · ".join([j.kuenstler, j.album].filter(func(x: String) -> bool: return x != ""))) if j else "Starte rechts einen Player oder verbinde Spotify."
+	_wer.text = (" · ".join([j.kuenstler, j.album].filter(func(x: String) -> bool: return x != ""))) if j else "Starte %s einen Player oder verbinde Spotify." % ("unten" if os.hochkant else "rechts")
 	_woher.text = Medien.quelle()
 	_tasten.umschalten.icon = load("res://icons/z_%s.svg" % ("pause" if j and j.laeuft else "play"))
 	_tasten.schleife.icon = load("res://icons/z_%s.svg" % ("schleife_eins" if j and j.schleife == "Track" else "schleife"))

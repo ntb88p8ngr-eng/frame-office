@@ -18,12 +18,14 @@ var _ton: AudioStreamPlayer
 
 func bauen() -> void:
 	var v := rahmen("Uhr")
-	var h := UI.zeile(28)
+	var h := paar(28)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(h)
 	# Timer
 	var k := UI.karte(36, UI.KARTE, 40)
 	h.add_child(UI.dehnen(k))
+	if os.hochkant:
+		k.size_flags_vertical = SIZE_EXPAND_FILL
 	var t := UI.spalte(18)
 	k.add_child(t)
 	t.add_child(UI.text("Timer", 34, 680))
@@ -83,7 +85,9 @@ func bauen() -> void:
 		_runden_zeigen())))
 	s.add_child(z2)
 	_rundenliste = UI.spalte(6)
-	s.add_child(UI.rolle(_rundenliste))
+	var ro := UI.rolle(_rundenliste)
+	ro.custom_minimum_size.y = 90 if os.hochkant else 0
+	s.add_child(ro)
 	# Weltuhr
 	var k3 := UI.karte(36, UI.KARTE, 40)
 	h.add_child(UI.dehnen(k3))

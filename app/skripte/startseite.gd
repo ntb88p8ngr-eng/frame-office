@@ -70,13 +70,20 @@ static func eigenes(kennung: String) -> bool:
 
 static func laden(kennung: String) -> Dictionary:
 	var d: Dictionary = (Einst.hole("menue_eigen") as Dictionary)[kennung] if eigenes(kennung) else Einst.hole("menue")
+	if kennung in ChefOS.HOCHKANT and not eigenes(kennung):        # gleiche Symbole, anderes Raster
+		d = d.duplicate(true)
+		d.merge({"spalten": 4, "zeilen": 3, "leiste_ort": "unten"}, true)
 	return normal(d, bekannt())
 
 
 static func speichern(kennung: String, d: Dictionary) -> void:
-	if eigenes(kennung):
+	var hoch := kennung in ChefOS.HOCHKANT                         # hochkant ändert man nie die Anordnung der anderen
+	if eigenes(kennung) or hoch:
 		var e: Dictionary = (Einst.hole("menue_eigen") as Dictionary).duplicate(true)
-		e[kennung] = d.duplicate(true)
+		if hoch and d.is_empty():
+			e.erase(kennung)
+		else:
+			e[kennung] = d.duplicate(true)
 		Einst.setze("menue_eigen", e)
 	else:
 		Einst.setze("menue", d.duplicate(true))
@@ -276,7 +283,8 @@ func _masse() -> void:
 	var quer: bool = plan.leiste_ort in ["unten", "oben"]
 	_dock_symbol = 128.0 * plan.leiste_symbol
 	var name_h := 34.0 if plan.leiste_namen else 0.0
-	var platz := os.breit - 160.0 if quer else 860.0
+	var rand := 40.0 if os.hochkant else 96.0
+	var platz := os.breit - (80.0 if os.hochkant else 160.0) if quer else os.tief - 220.0
 	var luecke := 30.0 if quer else 22.0
 	if l:
 		_dock_symbol = minf(_dock_symbol, (platz - 40.0 + luecke) / l - luecke - (0.0 if quer else name_h))
@@ -286,28 +294,34 @@ func _masse() -> void:
 		_dock = Rect2()
 	elif quer:
 		lang = maxf(lang, 300.0)
-		_dock = Rect2(os.breit / 2 - lang / 2, 1030 - dick if plan.leiste_ort == "unten" else 84.0, lang, dick)
+		_dock = Rect2(os.breit / 2 - lang / 2, os.tief - 50.0 - dick if plan.leiste_ort == "unten" else 84.0, lang, dick)
 	else:
 		lang = maxf(lang, 300.0)
-		_dock = Rect2(34.0 if plan.leiste_ort == "links" else os.breit - 34.0 - dick, 558 - lang / 2, dick, lang)
-	var frei := Rect2(96, 96, os.breit - 192.0, 934)
+		_dock = Rect2(34.0 if plan.leiste_ort == "links" else os.breit - 34.0 - dick, os.tief / 2 + 18.0 - lang / 2, dick, lang)
+	var frei := Rect2(rand, 96, os.breit - rand * 2, os.tief - 146.0)
 	if _dock.has_area():
 		match plan.leiste_ort:
 			"unten":
 				frei.end.y = _dock.position.y - 6
 			"oben":
 				frei.position.y = _dock.end.y + 20
-				frei.size.y = 1030 - frei.position.y
+				frei.size.y = os.tief - 50.0 - frei.position.y
 			"links":
 				frei.position.x = _dock.end.x + 40
-				frei.size.x = os.breit - 96.0 - frei.position.x
+				frei.size.x = os.breit - rand - frei.position.x
 			"rechts":
 				frei.size.x = _dock.position.x - 40 - frei.position.x
 	var w := Rect2()
 	if plan.widgets != "aus":
 		w = Rect2(frei.position.x if plan.widgets == "links" else frei.end.x - 500, frei.position.y, 500, minf(frei.size.y + 4, 860))
 	_flaeche = Rect2(frei.position.x - 26, frei.position.y + 4, frei.size.x + 72, frei.size.y - 56)
-	if w.has_area():
+	if os.hochkant:                                                # Widgets oben, die Symbole darunter
+		_flaeche = Rect2(frei.position.x - 20, frei.position.y, frei.size.x + 40, frei.size.y - 56)
+		if w.has_area():
+			w = Rect2(frei.position.x, 92, frei.size.x, 556) if plan.leiste_ort != "oben" else Rect2(frei.position.x, frei.position.y, frei.size.x, 556)
+			_flaeche.position.y = w.end.y + 4
+			_flaeche.size.y = frei.end.y - 56 - _flaeche.position.y
+	elif w.has_area():
 		_flaeche.size.x -= 574 - (0 if plan.widgets == "links" else 26)
 		if plan.widgets == "links":
 			_flaeche.position.x += 600
@@ -651,7 +665,7 @@ func _karte(breite: float) -> Array:
 
 ## Langes Drücken auf ein Symbol
 func _auswahl(id: String) -> void:
-	var t := _karte(680)
+	var t := _karte(minf(680, os.breit - 120))
 	var g: Control = t[0]
 	var v: Control = t[1]
 	v.add_child(UI.text(name_von(id), 38, 700))
@@ -681,7 +695,7 @@ func _auswahl(id: String) -> void:
 
 func ordner_zeigen(id: String) -> void:
 	_ordner_zu()
-	var t := _karte(920)
+	var t := _karte(minf(920, os.breit - 40))
 	_ordner = t[0]
 	var v: Control = t[1]
 	var o := UI.zeile(14)
@@ -700,7 +714,7 @@ func ordner_zeigen(id: String) -> void:
 	o.add_child(n)
 	o.add_child(UI.symbol("zu", _ordner_zu, 64))
 	var g := GridContainer.new()
-	g.columns = 5
+	g.columns = 4 if os.hochkant else 5
 	g.add_theme_constant_override("h_separation", 4)
 	g.add_theme_constant_override("v_separation", 14)
 	v.add_child(g)
@@ -725,12 +739,12 @@ func _ordner_zu() -> void:
 
 
 func _ausgeblendete() -> void:
-	var t := _karte(920)
+	var t := _karte(minf(920, os.breit - 40))
 	var v: Control = t[1]
 	v.add_child(UI.text("Ausgeblendete Apps", 36, 700))
 	v.add_child(UI.text("Antippen holt eine App zurück." if plan.aus else "Es ist keine App ausgeblendet.", 25, 450, UI.LEISE))
 	var g := GridContainer.new()
-	g.columns = 5
+	g.columns = 4 if os.hochkant else 5
 	v.add_child(g)
 	for a: String in plan.aus:
 		var s := symbol(a, 118, true)

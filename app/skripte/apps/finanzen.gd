@@ -17,11 +17,11 @@ func bauen() -> void:
 	var kopf: HBoxContainer = v.get_child(0)
 	_summe = UI.zeile(44)
 	kopf.add_child(_summe)
-	var h := UI.zeile(32)
+	var h := paar(32)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(h)
 	var l := UI.spalte(14)
-	l.custom_minimum_size.x = 830
+	l.custom_minimum_size = Vector2(830, 640 if os.hochkant else 0)
 	h.add_child(l)
 	_liste = UI.spalte(10)
 	l.add_child(UI.rolle(_liste))
@@ -30,6 +30,7 @@ func bauen() -> void:
 	l.add_child(plus)
 	var k := UI.karte(32, UI.KARTE, 36)
 	k.size_flags_horizontal = SIZE_EXPAND_FILL
+	k.size_flags_vertical = SIZE_EXPAND_FILL
 	h.add_child(k)
 	_rechts = UI.spalte(14)
 	k.add_child(_rechts)

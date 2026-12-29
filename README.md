@@ -85,7 +85,7 @@ Wie man beides benutzt, steht unter [Filme und 3D-Modelle](#filme-und-3d-modelle
 Im Aufzug **U1** drücken. Unten stehen ein paar Autos, der weiße Sportwagen gehört dir (ein eigener Entwurf). Auf ihn zeigen und abdrücken: Die Lichter blinken, es wird schwarz, und du stehst zu Hause im **Atelier 07**. Bis zur ersten Fahrt ist das Apartment nirgends im Menü zu sehen, danach steht es bei den Reisezielen. Zurück in die Garage geht es durch die Wohnungstür.
 
 - Wohnraum mit Küche, Schlafzimmer, Bad und Balkon stammen aus dem Originalmodell des Hausherrn, samt Möbeln, Pflanzen, Texturen und Aussicht.
-- **PC:** Auf dem gebogenen Monitor läuft ein eigenes Chef-OS. Es lässt sich mit Laser und Finger bedienen und mit der Tastatur und der Maus, die auf dem Tisch liegen.
+- **PC:** Auf dem gebogenen Monitor läuft ein eigenes Chef-OS. Es lässt sich mit Laser und Finger bedienen und mit der Tastatur und der Maus, die auf dem Tisch liegen. Der zweite Monitor daneben steht hochkant und hat sein eigenes Chef-OS: Widgets oben, Symbole darunter, Apps über die volle Höhe. Anordnung und Widgets stellst du dort getrennt ein.
 - **Fernseher:** ebenfalls ein eigenes Chef-OS.
 - **Plattenspieler** hinter dem Sofa: antippen startet und hält die Musik an, auch die aus Spotify. Läuft nichts, liegt eine eigene Platte auf.
 - Die Lichtschalter an der Wand schalten links die Lampen, rechts das Neon. Die Badspiegel spiegeln wirklich.

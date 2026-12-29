@@ -147,6 +147,11 @@ func _bauen(r: String) -> void:
 			var s := Bogenschirm.new(Vector2i(2552, 1080), Vector2(l[4], l[6]), l[5])
 			s.transform = _welt.lage("pc_wohnen")
 			_os_drauf(r, s, "atelier07")
+			l = _welt.lagen["pc2_wohnen"]                         # daneben der zweite, hochkant
+			var z := Schirm.new(Vector2i(900, 1596), Vector2(l[4], l[5]))
+			z.transform = _welt.lage("pc2_wohnen")
+			z.eigener_faktor = 1.0
+			_os_drauf(r, z, "hochkant07")
 		"kino":
 			var s := _setze(r, "kino1", BREIT, Leinwand.new())
 			s.eigener_faktor = 1.0

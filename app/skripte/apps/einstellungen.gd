@@ -27,24 +27,32 @@ const BEREICHE := [
 ]
 
 var _bereich := "allgemein"
-var _leiste_links: VBoxContainer
+var _leiste_links: GridContainer
 var _titel: Label
 var _rolle: ScrollContainer
 
 
 func bauen() -> void:
 	var v := rahmen("Einstellungen")
-	var z := UI.zeile(32)
+	var z := paar(32)
 	z.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(z)
 	var links := UI.karte(14, UI.KARTE, 32)
 	links.custom_minimum_size.x = 560
-	links.size_flags_vertical = SIZE_EXPAND_FILL
+	links.size_flags_vertical = SIZE_FILL if os.hochkant else SIZE_EXPAND_FILL
 	z.add_child(links)
-	_leiste_links = UI.spalte(4)
-	links.add_child(UI.rolle(_leiste_links))
+	var g := GridContainer.new()
+	g.columns = 2 if os.hochkant else 1        # hochkant liegen die Bereiche als Raster über dem Inhalt
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 4)
+	_leiste_links = g
+	if os.hochkant:
+		links.add_child(g)
+	else:
+		links.add_child(UI.rolle(g))
 	var rechts := UI.spalte(18)
 	rechts.size_flags_horizontal = SIZE_EXPAND_FILL
+	rechts.size_flags_vertical = SIZE_EXPAND_FILL
 	z.add_child(rechts)
 	_titel = UI.text("", 40, 680)
 	rechts.add_child(_titel)
@@ -88,6 +96,7 @@ func _eintrag(a: Array, an: bool) -> Button:
 	var k := Button.new()
 	k.focus_mode = FOCUS_NONE
 	k.custom_minimum_size = Vector2(0, 88)
+	k.size_flags_horizontal = SIZE_EXPAND_FILL
 	for s: Array in [["normal", 0.12 if an else 0.0], ["hover", 0.16 if an else 0.07], ["pressed", 0.22]]:
 		k.add_theme_stylebox_override(s[0], UI.box(Color(1, 1, 1, s[1]), 22, 14))
 	k.pressed.connect(func() -> void: zeigen(a[0]))
@@ -115,10 +124,12 @@ func _eintrag(a: Array, an: bool) -> Button:
 	v.add_child(UI.text(a[1], 29, 600))
 	var u := UI.text(a[2], 21, 430, UI.LEISE)
 	u.clip_text = true
+	u.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(u)
 	z.add_child(v)
 	var p := UI.text("›", 40, 500, UI.LEISE)
 	p.size_flags_vertical = SIZE_SHRINK_CENTER
+	p.visible = not os.hochkant
 	z.add_child(p)
 	for n: Control in z.find_children("*", "Control", true, false):
 		n.mouse_filter = MOUSE_FILTER_IGNORE
@@ -156,6 +167,7 @@ func _allgemein() -> void:
 		b.custom_minimum_size = Vector2(0, 76)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		g.add_child(b)
 	_inhalt.add_child(UI.text("Eigene Punkte merkst du dir im Handmenü unter Orte.", 24, 430, UI.LEISE))
 	_update = UI.text("", 28, 480, UI.LEISE)
@@ -275,7 +287,7 @@ func _menue() -> void:
 		["Apps verschieben, Ordner, ausblenden", UI.knopf("Jetzt anordnen", func() -> void:
 			os.nach_hause()
 			os._start.setze_anordnen(true), true, 26)],
-		["Spalten", wahl.call(["4", "5", "6", "7", "8"], "spalten", [4, 5, 6, 7, 8], 84)],
+		["Spalten", wahl.call(["4", "5", "6"] if os.hochkant else ["4", "5", "6", "7", "8"], "spalten", [4, 5, 6, 7, 8], 84)],
 		["Zeilen", wahl.call(["2", "3", "4", "5"], "zeilen", [2, 3, 4, 5], 84)],
 		["Größe", UI.regler(0.45, 1.1, d.symbol, func(w: float) -> void: Startseite.setze(k, "symbol", w))],
 		["Namen unter den Symbolen", UI.schalter(d.namen, func(w: bool) -> void: Startseite.setze(k, "namen", w))],
@@ -286,7 +298,7 @@ func _menue() -> void:
 		["Namen", UI.schalter(d.leiste_namen, func(w: bool) -> void: Startseite.setze(k, "leiste_namen", w))],
 		["Hintergrund", UI.schalter(d.leiste_flaeche, func(w: bool) -> void: Startseite.setze(k, "leiste_flaeche", w))],
 	])
-	_gruppe("Widgets", [["Platz", wahl.call(["Links", "Rechts", "Aus"], "widgets", ["links", "rechts", "aus"])]])
+	_gruppe("Widgets", [["Platz", wahl.call(["Oben", "Aus"], "widgets", ["links", "aus"]) if os.hochkant else wahl.call(["Links", "Rechts", "Aus"], "widgets", ["links", "rechts", "aus"])]])
 	var f := UI.zeile(12)
 	for c: String in FARBEN:
 		var an := String(Einst.hole("os_farbe")).to_lower() == c
@@ -300,7 +312,7 @@ func _menue() -> void:
 			_nochmal("menue"))
 		f.add_child(b)
 	_gruppe("Farben", [["Akzent", f], ["Hintergrund", _wahl(["Abendrot", "Lagune", "Beere", "Graphit"], "hintergrund", [0, 1, 2, 3])]])
-	_gruppe(ChefOS.monitorname(k), [
+	var eigen: Array = [] if os.hochkant else [                    # hochkant hat jeder Monitor immer seine eigene Anordnung
 		["Eigenes Hauptmenü nur für diesen Monitor", UI.schalter(Startseite.eigenes(k), func(w: bool) -> void:
 			var e: Dictionary = (Einst.hole("menue_eigen") as Dictionary).duplicate(true)
 			if w:
@@ -308,7 +320,8 @@ func _menue() -> void:
 			else:
 				e.erase(k)
 			Einst.setze("menue_eigen", e)
-			_nochmal("menue"))],
+			_nochmal("menue"))]]
+	_gruppe(ChefOS.monitorname(k), eigen + [
 		["Alles zurücksetzen", UI.knopf("Zurücksetzen", func() -> void:
 			Startseite.speichern(k, {})
 			_nochmal("menue"), false, 26)],

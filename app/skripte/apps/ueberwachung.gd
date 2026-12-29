@@ -24,7 +24,9 @@ func bauen() -> void:
 		var b := UI.knopf(r[1], func() -> void: _wechseln(r[0]), false, 27)
 		_knoepfe[r[0]] = b
 		leiste.add_child(b)
-	var v := rahmen("Überwachung", [leiste])
+	var v := rahmen("Überwachung", [] if os.hochkant else [leiste])
+	if os.hochkant:                            # fünf Reiter passen nicht neben den Titel
+		v.add_child(leiste)
 	_inhalt = UI.spalte(20)
 	_inhalt.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(_inhalt)
@@ -109,7 +111,7 @@ func _uebersicht() -> void:
 	_leer = leerhinweis("Noch niemand im Büro", "Setz ein Ziel, dann stellt der Büroleiter Leute ein. Oder stell selbst jemanden ein.")
 	_inhalt.add_child(_leer)
 	_raster = GridContainer.new()
-	_raster.columns = 3
+	_raster.columns = 2 if os.hochkant else 3
 	_raster.add_theme_constant_override("h_separation", 22)
 	_raster.add_theme_constant_override("v_separation", 22)
 	var r := UI.rolle(_raster)

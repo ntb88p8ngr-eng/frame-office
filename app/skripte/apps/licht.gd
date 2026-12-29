@@ -18,13 +18,15 @@ var _farbknoepfe := []
 func bauen() -> void:
 	var v := rahmen("Licht")
 	var g := GridContainer.new()
-	g.columns = 6
+	g.columns = 3 if os.hochkant else 6
 	g.add_theme_constant_override("h_separation", 20)
+	g.add_theme_constant_override("v_separation", 20)
 	v.add_child(g)
 	for s: Array in SZENEN:
 		var b := Button.new()
 		b.focus_mode = FOCUS_NONE
 		b.custom_minimum_size = Vector2(278, 190)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		for z: Array in [["normal", 0.0], ["hover", 0.1], ["pressed", 0.25]]:
 			b.add_theme_stylebox_override(z[0], UI.box(Color(s[1].darkened(0.5), 1).lerp(Color.WHITE, z[1]), 34))
 		b.draw.connect(func() -> void:
@@ -42,7 +44,9 @@ func bauen() -> void:
 	var r := UI.spalte(28)
 	k.add_child(r)
 	r.add_child(UI.text("Farbe der Lichtlinien", 30, 640))
-	var f := UI.zeile(26)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 26)
+	f.add_theme_constant_override("v_separation", 20)
 	r.add_child(f)
 	for c: Color in FARBEN:
 		var b := Button.new()

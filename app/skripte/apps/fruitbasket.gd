@@ -2,7 +2,8 @@ extends AppBasis
 ## App Store: Linux-Apps von Flathub, Web-Apps und Android-Apps von F-Droid. Die Arbeit macht der Autoload "Obstladen".
 
 const SEITEN := [["entdecken", "Entdecken"], ["spiele", "Spiele"], ["medien", "Musik und Video"], ["netz", "Internet und Chat"], ["kreativ", "Kreativ"], ["buero", "Büro und Lesen"], ["werkzeuge", "Werkzeuge"], ["web", "Web-Apps"], ["android", "Android"], ["installiert", "Installiert"]]
-const BREITE := 1402.0
+var _breite := 1402.0
+var _spalten := 3
 
 var _seite := "entdecken"
 var _nav := {}
@@ -15,7 +16,10 @@ var _lauf := 0
 
 
 func bauen() -> void:
-	var h := UI.zeile(0)
+	var h := paar(0)
+	if os.hochkant:                            # Bereiche oben statt an der Seite
+		_breite = 990.0
+		_spalten = 2
 	h.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(h)
 	var links := PanelContainer.new()
@@ -40,15 +44,22 @@ func bauen() -> void:
 		get_viewport().gui_release_focus()
 		_suchen(t))
 	v.add_child(_feld)
+	var reihen: Container = v
+	if os.hochkant:
+		reihen = HFlowContainer.new()
+		reihen.add_theme_constant_override("h_separation", 8)
+		reihen.add_theme_constant_override("v_separation", 6)
+		v.add_child(reihen)
 	for n: Array in SEITEN:
 		var b := UI.knopf(n[1], func() -> void: _zeige(n[0]), false, 27)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.y = 68
 		_nav[n[0]] = b
-		v.add_child(b)
+		reihen.add_child(b)
 	var rand := MarginContainer.new()
 	rand.size_flags_horizontal = SIZE_EXPAND_FILL
-	for q: Array in [["left", 48], ["right", 40], ["top", 76], ["bottom", 50]]:
+	rand.size_flags_vertical = SIZE_EXPAND_FILL
+	for q: Array in [["left", 48], ["right", 40], ["top", 36 if os.hochkant else 76], ["bottom", 50]]:
 		rand.add_theme_constant_override("margin_" + q[0], q[1])
 	h.add_child(rand)
 	_inhalt = UI.spalte(22)
@@ -162,7 +173,7 @@ func _entdecken() -> void:
 func _plakat(e: Dictionary) -> Control:
 	var f := Color.html(e.farbe)
 	var k := UI.karte(32, Color(f.darkened(0.35), 0.95), 36)
-	k.custom_minimum_size = Vector2((BREITE - 22) / 2, 280)
+	k.custom_minimum_size = Vector2((_breite - 22) / 2, 280)
 	k.gui_input.connect(_tipp.bind(e))
 	k.mouse_filter = MOUSE_FILTER_PASS
 	var v := UI.spalte(8)
@@ -187,7 +198,7 @@ func _plakat(e: Dictionary) -> Control:
 
 func _raster(l: Array) -> GridContainer:
 	var g := GridContainer.new()
-	g.columns = 3
+	g.columns = _spalten
 	g.add_theme_constant_override("h_separation", 18)
 	g.add_theme_constant_override("v_separation", 18)
 	g.mouse_filter = MOUSE_FILTER_PASS
@@ -199,7 +210,7 @@ func _raster(l: Array) -> GridContainer:
 
 func _karte(e: Dictionary) -> Control:
 	var k := UI.karte(20, UI.KARTE, 28)
-	k.custom_minimum_size = Vector2((BREITE - 36) / 3, 208)
+	k.custom_minimum_size = Vector2((_breite - 36) / _spalten, 208)
 	k.mouse_filter = MOUSE_FILTER_PASS
 	k.gui_input.connect(_tipp.bind(e))
 	var v := UI.spalte(10)

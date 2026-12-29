@@ -42,6 +42,22 @@ func rahmen(titel: String, aktionen: Array = []) -> VBoxContainer:
 	return v
 
 
+## Zwei oder mehr Teile nebeneinander, auf einem Monitor im Hochformat untereinander
+func paar(abstand := 32) -> BoxContainer:
+	var b := BoxContainer.new()
+	b.vertical = os.hochkant
+	b.add_theme_constant_override("separation", abstand)
+	return b
+
+
+## Text, der auf einem Monitor im Hochformat umbricht statt die App breiter zu machen
+func umbruch(l: Label, breite := 0.0) -> Label:
+	if os.hochkant:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = breite
+	return l
+
+
 ## Knopf, der Dateien vom Handy holt. neu wird gerufen, wenn etwas angekommen und die App zu sehen ist.
 func handyknopf(neu := Callable(), dateien_ := Callable()) -> Button:
 	if SchwebeTastatur.jetzt and neu.is_valid():
@@ -60,7 +76,7 @@ func leerhinweis(titel: String, zeile: String) -> CenterContainer:
 	var v := UI.spalte(10)
 	var a := UI.text(titel, 38, 650)
 	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var b := UI.text(zeile, 28, 420, UI.LEISE)
+	var b := umbruch(UI.text(zeile, 28, 420, UI.LEISE), 820)
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(a)
 	v.add_child(b)

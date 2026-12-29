@@ -20,13 +20,13 @@ func bauen() -> void:
 	_ton.finished.connect(func() -> void: _starten(_nr + 1))
 	add_child(_ton)
 	var v := rahmen("Musik", [handyknopf(_laden), UI.symbol("neu", _laden)])
-	var h := UI.zeile(36)
+	var h := paar(36)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(h)
 	_liste = UI.spalte(8)
 	h.add_child(UI.rolle(_liste))
 	var k := UI.karte(40, Color(0.75, 0.16, 0.30, 0.28), 40)
-	k.custom_minimum_size.x = 720
+	k.custom_minimum_size = Vector2(720, 700 if os.hochkant else 0)
 	h.add_child(k)
 	var r := UI.spalte(22)
 	k.add_child(r)

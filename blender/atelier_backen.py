@@ -330,7 +330,7 @@ for r in RAEUME:
     def dazu(x, art, L, T_=None):
         """L: Lichtlage je Dreiecksecke"""
         T_ = x["T"] if T_ is None else T_
-        if not len(T_):
+        if not len(T_) or x["mat"] == "System":             # auf dem zweiten Monitor läuft ein echter Bildschirm
             return
         nr = stoffe.index(x["mat"]) if x["mat"] in stoffe else 0
         if r in ("bad", "wohnen") and art in ("atelier", "atelier_punkt", "atelier_punkt_zwei"):
@@ -454,6 +454,9 @@ t, p = anker_["Abendsee"], anker_["Pixelmeer"]
 orte["tv_wohnen"] = [round(t["lo"][0] + .004, 4), round((t["lo"][1] + t["hi"][1]) / 2, 4), round((t["lo"][2] + t["hi"][2]) / 2, 4), round(math.pi / 2, 4), round(t["hi"][2] - t["lo"][2], 4)]
 s_, c_ = p["hi"][0] - p["lo"][0], (p["hi"][2] - p["lo"][2]) / 2
 orte["pc_wohnen"] = [round(p["hi"][0], 4), round((p["lo"][1] + p["hi"][1]) / 2, 4), round((p["lo"][2] + p["hi"][2]) / 2, 4), round(-math.pi / 2, 4), round(2 * c_, 4), round((c_ * c_ + s_ * s_) / (2 * s_), 3), round(p["hi"][1] - p["lo"][1], 4)]
+q = next(q for q in orig.teile() if q["mat"] == "System")          # steht hochkant und schräg
+lo, hi, m, n_ = q["P"].min(0), q["P"].max(0), (q["P"].min(0) + q["P"].max(0)) / 2, q["N"].mean(0)
+orte["pc2_wohnen"] = [*np.round(m + n_ * .0008, 4).tolist(), round(math.atan2(n_[0], n_[2]), 4), round(float(np.hypot(hi[0] - lo[0], hi[2] - lo[2])), 4), round(float(hi[1] - lo[1]), 4)]
 orte["wohnungstuer"] = [6.48, 1.10, round(Z0 - .06, 3), round(math.pi, 4)]
 orte["plattenteller"] = [*np.round(PLATTE, 4).tolist(), 0]
 orte["schalter_wohnen"] = [7.405, 1.19, round(Z0 - 3.197, 3), round(-math.pi / 2, 4)]

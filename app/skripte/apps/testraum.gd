@@ -23,13 +23,16 @@ var _laenge := -1
 func bauen() -> void:
 	_koepfe = UI.zeile(12)
 	var v := rahmen("Testraum", [_koepfe])
-	_spiele = UI.zeile(30)
+	_spiele = paar(30)
 	_spiele.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(_spiele)
 	_links = UI.spalte(12)
 	var r := UI.rolle(_links)
 	r.size_flags_horizontal = SIZE_FILL
 	r.custom_minimum_size.x = 560
+	if os.hochkant:                            # die Liste oben, das Projekt darunter
+		r.size_flags_vertical = SIZE_FILL
+		r.custom_minimum_size.y = 460
 	_spiele.add_child(r)
 	_rechts = UI.spalte(18)
 	_spiele.add_child(UI.rolle(_rechts))

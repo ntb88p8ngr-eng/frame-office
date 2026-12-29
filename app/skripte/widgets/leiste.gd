@@ -1,7 +1,8 @@
 class_name WidgetLeiste
 extends Control
 ## Widgets links auf der Startseite: Seiten mit 2 x 3 Feldern, wischen blättert, langes Drücken oder "Anpassen" bearbeitet.
-## Die Auswahl liegt im Einst-Schlüssel "widgets" als Liste aus [Art, Größe].
+## Die Auswahl liegt im Einst-Schlüssel "widgets" als Liste aus [Art, Größe]. Ein Monitor im Hochformat hat 2 x 2 Felder über den
+## Symbolen und seine eigene Auswahl in "widgets_hoch".
 
 signal bearbeiten(an: bool)
 
@@ -26,6 +27,8 @@ const LUECKE := 20.0
 const FUSS := 72.0
 
 var os: ChefOS
+var felder := FELD
+var schluessel := "widgets"
 var seite := 0
 var seiten := 1
 var am_bearbeiten := false
@@ -42,6 +45,9 @@ var _lang: Timer
 
 func _init(os_: ChefOS) -> void:
 	os = os_
+	if os.hochkant:
+		felder.y = 2
+		schluessel = "widgets_hoch"
 
 
 func _ready() -> void:
@@ -65,28 +71,28 @@ func _ready() -> void:
 			setze_bearbeiten(true))
 	add_child(_lang)
 	Einst.geaendert.connect(func(n: String) -> void:
-		if n == "widgets":
+		if n == schluessel:
 			bauen())
 	bauen()
 
 
 ## Nur gültige Einträge, auch wenn die Einstellungen von einer anderen Version stammen
-static func plan() -> Array:
+static func plan(aus := "widgets") -> Array:
 	var l := []
-	for w: Variant in Einst.hole("widgets"):
+	for w: Variant in Einst.hole(aus):
 		if w is Array and w.size() == 2 and ARTEN.has(w[0]):
 			l.append([w[0], w[1] if w[1] in ARTEN[w[0]].groessen else ARTEN[w[0]].groessen[0]])
 	return l
 
 
 ## Verteilt die Widgets der Reihe nach auf Seiten. Rückgabe je Widget: Seite und Feld.
-static func verteilen(l: Array) -> Array[Vector3i]:
+static func verteilen(l: Array, raster := FELD) -> Array[Vector3i]:
 	var erg: Array[Vector3i] = []
 	var s := 0
 	var belegt := {}
 	for w: Array in l:
 		var m: Vector2i = MASS[w[1]]
-		var ort := _luecke(belegt, m)
+		var ort := _luecke(belegt, m, raster)
 		if ort.x < 0:
 			s += 1
 			belegt = {}
@@ -98,9 +104,9 @@ static func verteilen(l: Array) -> Array[Vector3i]:
 	return erg
 
 
-static func _luecke(belegt: Dictionary, m: Vector2i) -> Vector2i:
-	for y in FELD.y - m.y + 1:
-		for x in FELD.x - m.x + 1:
+static func _luecke(belegt: Dictionary, m: Vector2i, raster: Vector2i) -> Vector2i:
+	for y in raster.y - m.y + 1:
+		for x in raster.x - m.x + 1:
 			var frei := true
 			for a in m.x:
 				for b in m.y:
@@ -111,7 +117,7 @@ static func _luecke(belegt: Dictionary, m: Vector2i) -> Vector2i:
 
 
 func _feld() -> Vector2:
-	return Vector2((size.x + LUECKE) / FELD.x, (size.y - FUSS - 8 + LUECKE) / FELD.y)
+	return Vector2((size.x + LUECKE) / felder.x, (size.y - FUSS - 8 + LUECKE) / felder.y)
 
 
 static func neu(art_: String, groesse_: String, os_: ChefOS, probe_ := false) -> WidgetBasis:
@@ -129,8 +135,8 @@ static func neu(art_: String, groesse_: String, os_: ChefOS, probe_ := false) ->
 func bauen() -> void:
 	UI.leeren(_fenster)
 	widgets.clear()
-	var l := plan()
-	var orte := verteilen(l)
+	var l := plan(schluessel)
+	var orte := verteilen(l, felder)
 	seiten = maxi(1, orte[-1].x + 1 if orte else 1)
 	seite = clampi(seite, 0, seiten - 1)
 	_band = Control.new()
@@ -222,8 +228,8 @@ func _process(dt: float) -> void:
 
 ## Widgets auf anderen Seiten sind ausgeblendet und fragen deshalb nichts ab
 func _sichtbarkeit(alle := false) -> void:
-	var l := plan()
-	var orte := verteilen(l)
+	var l := plan(schluessel)
+	var orte := verteilen(l, felder)
 	for i in mini(widgets.size(), orte.size()):
 		widgets[i].visible = alle or orte[i].x == seite
 
@@ -276,7 +282,7 @@ func setze_bearbeiten(an: bool) -> void:
 
 
 func _setze(l: Array) -> void:
-	Einst.setze("widgets", l)
+	Einst.setze(schluessel, l)
 
 
 ## Knöpfe über einem Widget: weg, nach vorn, nach hinten, Größe
@@ -325,19 +331,22 @@ func _griffe(w: WidgetBasis, i: int, l: Array) -> void:
 
 ## Auswahl neuer Widgets, liegt beim Bearbeiten über den App-Symbolen
 func auswahl() -> Control:
-	var k := UI.karte(36, Color(0.07, 0.078, 0.10, 0.97), 40)
+	var k := UI.karte(36, Color(0.07, 0.078, 0.10, 0.97), 24 if os.hochkant else 40)
 	var v := UI.spalte(20)
 	k.add_child(v)
 	v.add_child(UI.text("Widgets hinzufügen", 40, 700))
-	v.add_child(UI.text("Antippen fügt eins hinzu. Links kannst du verschieben, die Größe ändern und entfernen.", 25, 440, UI.LEISE))
+	var t := UI.text("Antippen fügt eins hinzu. %s kannst du verschieben, die Größe ändern und entfernen." % ("Oben" if os.hochkant else "Links"), 25, 440, UI.LEISE)
+	if os.hochkant:
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(t)
 	var g := GridContainer.new()
 	g.columns = 3
-	g.add_theme_constant_override("h_separation", 18)
+	g.add_theme_constant_override("h_separation", 10 if os.hochkant else 18)
 	g.add_theme_constant_override("v_separation", 18)
 	v.add_child(g)
 	for a: String in ARTEN:
 		var b := UI.knopf(ARTEN[a].name, func() -> void:
-			var l := plan()
+			var l := plan(schluessel)
 			l.append([a, "mittel" if "mittel" in ARTEN[a].groessen else ARTEN[a].groessen[0]])
 			seite = 99
 			_setze(l), false, 29)
@@ -346,5 +355,10 @@ func auswahl() -> Control:
 		b.add_theme_constant_override("h_separation", 20)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(356, 108)
+		if os.hochkant:
+			b.custom_minimum_size.x = 236
+			b.add_theme_font_size_override("font_size", 25)
+			b.add_theme_constant_override("icon_max_width", 36)
+			b.add_theme_constant_override("h_separation", 8)
 		g.add_child(b)
 	return k

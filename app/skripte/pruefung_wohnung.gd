@@ -43,9 +43,10 @@ func lauf(wer: Node) -> void:
 	for r in Grundriss.HEIM:
 		p._soll("Raum steht mit Licht: " + r, w.raeume.has(r) and w._stoffe.has(r) and (r == "balkon" or h.lebendig.schalter.has(r)))
 	var s: Array = h.einrichtung._schirme.get("wohnen", [])
-	p._soll("Fernseher und Monitor laufen mit eigenem Chef-OS", s.size() == 2 and s.all(func(x: Schirm) -> bool: return x.ansicht.get_child(0) is ChefOS), s.size())
+	p._soll("Fernseher und beide Monitore laufen mit eigenem Chef-OS", s.size() == 3 and s.all(func(x: Schirm) -> bool: return x.ansicht.get_child(0) is ChefOS), s.size())
 	p._soll("Möbel und Pflanzen sind die des Originals", ["Fenstergarten", "Modulsofa", "Tower_Glas_und_RGB", "Fruehstuecksinsel"].all(func(n: String) -> bool: return w.raeume.wohnen.find_child(n, true, false) is MeshInstance3D))
 	await _schreibtisch(s)
+	await _hochkant(s)
 	p._soll("Hinter den Badspiegeln steht das Bad gespiegelt", w.raeume.bad.has_node("Spiegelbad") and is_equal_approx((w.raeume.bad.get_node("Spiegelbad") as Node3D).basis.z.z, -1.0))
 	# Wege in alle Räume
 	for z: Array in [["schlafen", Vector2(8.2, 240.2)], ["bad", Vector2(8.3, 242.5)], ["balkon", Vector2(4.8, 235.0)]]:
@@ -131,6 +132,40 @@ func _schreibtisch(schirme: Array) -> void:
 	p._soll("Maus nach rechts, Zeiger nach rechts", pc._letzte.x > 950.0 and absf(pc._letzte.y - 400.0) < 1.0, pc._letzte)
 	feld.queue_free()
 	await p._warte(0.3)
+
+
+## Der zweite Monitor steht hochkant: eigene Startseite, und jede App passt in die Breite
+func _hochkant(schirme: Array) -> void:
+	var m: Schirm = schirme[2]
+	var o: ChefOS = m.ansicht.get_child(0)
+	var sp: Spieler = h.spieler
+	p._soll("Zweiter Monitor steht hochkant", o.hochkant and o.tief > o.breit * 1.7 and m.mass.y > m.mass.x * 1.7 and m in sp.schirme, m.mass)
+	var auge := sp.kamera.global_position
+	var t := m.treffer(auge, (m.global_position - auge).normalized())
+	p._soll("Laser trifft ihn vom Stuhl aus", not t.is_empty() and (t.pixel as Vector2).distance_to(Vector2(o.breit, o.tief) / 2) < 3.0, t)
+	var vorher: Dictionary = (Einst.hole("menue") as Dictionary).duplicate(true)
+	p._soll("Startseite im Hochformat", o._start.plan.spalten == 4 and o._start._dock.end.y < o.tief and o._start._dock.end.x < o.breit and o._start._flaeche.position.y > 500.0, o._start._flaeche)
+	Startseite.setze("hochkant07", "leiste_ort", "oben")
+	p._soll("Anordnen ändert nur diesen Monitor", Startseite.eigenes("hochkant07") and Einst.hole("menue").hash() == vorher.hash())
+	Startseite.speichern("hochkant07", {})
+	p._soll("Zurücksetzen räumt die eigene Anordnung weg", not Startseite.eigenes("hochkant07") and Einst.hole("menue").hash() == vorher.hash())
+	for a: Dictionary in ChefOS.APPS:
+		o.oeffnen(a.id)
+		await p._warte(0.15)
+		var r := Rect2()
+		for c in o.offen.get_children():
+			if c is Container and c.visible:
+				r = r.merge(o._rahmen(o.offen).get_global_transform().affine_inverse() * c.get_global_rect())   # ohne das Federn beim Öffnen
+		p._soll("App passt ins Hochformat: " + a.id, r.end.x <= o.breit + 1.0 and r.end.y <= o.tief + 1.0 and r.position.x > -1.0, r)
+	o.oeffnen("notizen")
+	o._tastatur_zeigen(true)
+	await p._warte(0.6)
+	var q := o._tastatur.get_global_rect()
+	p._soll("Tastatur passt ins Hochformat", q.position.x >= 0.0 and q.end.x <= o.breit and q.end.y <= o.tief and o._tastatur.scale.x > 0.4, q)
+	o._tastatur_zeigen(false)
+	o.nach_hause()
+	await p._warte(0.6)
+	p._soll("Zurück zur Startseite", o.offen == null)
 
 
 func _wo() -> String:

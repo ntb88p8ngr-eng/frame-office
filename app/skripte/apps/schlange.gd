@@ -1,8 +1,8 @@
 extends AppBasis
 ## Neon-Schlange: folgt dem Zeiger oder den Pfeiltasten.
 
-const FELD := Vector2(1680, 880)
-const ORT := Vector2(120, 110)
+var _feld := Vector2(1680, 880)
+var _ort := Vector2(120, 110)
 
 var _weg := PackedVector2Array()
 var _laenge := 220.0
@@ -23,6 +23,9 @@ var _stand: Label
 func bauen() -> void:
 	focus_mode = FOCUS_ALL
 	set_meta("tasten", true)
+	if os and os.hochkant:
+		_feld = Vector2(960, 1660)
+		_ort = Vector2(60, 130)
 	_rekord = Einst.hole("rekord_schlange")
 	_stand = UI.text("", 32, 650)
 	_stand.position = Vector2(130, 62)
@@ -56,11 +59,11 @@ func verborgen() -> void:
 func _start() -> void:
 	_weg = PackedVector2Array()
 	for i in 40:
-		_weg.append(ORT + FELD / 2 - Vector2(i * 6, 0))
+		_weg.append(_ort + _feld / 2 - Vector2(i * 6, 0))
 	_laenge = 220
 	_winkel = 0
 	_punkte = 0
-	_ziel = ORT + FELD / 2 + Vector2(300, 0)
+	_ziel = _ort + _feld / 2 + Vector2(300, 0)
 	_maus = false
 	_neues_futter()
 	_laeuft = true
@@ -69,7 +72,7 @@ func _start() -> void:
 
 
 func _neues_futter() -> void:
-	_futter = ORT + Vector2(randf_range(60, FELD.x - 60), randf_range(60, FELD.y - 60))
+	_futter = _ort + Vector2(randf_range(60, _feld.x - 60), randf_range(60, _feld.y - 60))
 
 
 func _ende(t: String) -> void:
@@ -127,7 +130,7 @@ func _process(dt: float) -> void:
 		if s > 70 and _weg[i].distance_to(kopf) < 15:
 			_ende("Du hast dich selbst erwischt.")
 			return
-	if not Rect2(ORT, FELD).grow(-8).has_point(kopf):
+	if not Rect2(_ort, _feld).grow(-8).has_point(kopf):
 		_ende("Gegen die Wand.")
 		return
 	if kopf.distance_to(_futter) < 34:
@@ -139,7 +142,7 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	draw_style_box(UI.box(Color(0.02, 0.05, 0.055), 36, 0, Color(0.15, 0.8, 0.6, 0.55)), Rect2(ORT, FELD))
+	draw_style_box(UI.box(Color(0.02, 0.05, 0.055), 36, 0, Color(0.15, 0.8, 0.6, 0.55)), Rect2(_ort, _feld))
 	for f: Dictionary in _funken:
 		draw_circle(f.p, 5 * f.t / 0.6 + 1, Color(1, 0.55, 0.25, f.t * 1.6))
 	if _weg.size() < 2:

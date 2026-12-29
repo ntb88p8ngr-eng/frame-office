@@ -20,7 +20,7 @@ func bauen() -> void:
 	var s := UI.box(Color(1, 1, 1, 0.045), 0, 40)
 	s.content_margin_top = 84
 	links.add_theme_stylebox_override("panel", s)
-	links.custom_minimum_size.x = 560
+	links.custom_minimum_size.x = 400 if os.hochkant else 560
 	h.add_child(links)
 	var v := UI.spalte(22)
 	links.add_child(v)

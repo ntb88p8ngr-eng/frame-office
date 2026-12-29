@@ -189,6 +189,8 @@ static func mikro_an(b: Button, an: bool) -> void:
 
 ## Verdunkelter Hintergrund mit Karte in der Mitte. Rückgabe: Spalte für den Inhalt, schließt beim Tippen daneben.
 static func fenster(wo: Control, breite: float, zu := true) -> VBoxContainer:
+	if wo.size.x > 400.0:                      # auf dem Monitor im Hochformat ist die App schmaler als manches Fenster
+		breite = minf(breite, wo.size.x - 60.0)
 	var g := ColorRect.new()
 	g.color = Color(0, 0, 0, 0.62)
 	g.set_anchors_preset(Control.PRESET_FULL_RECT)

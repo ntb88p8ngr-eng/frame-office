@@ -13,7 +13,7 @@ func bauen() -> void:
 	var v := rahmen("Programme", [_feld, UI.symbol("neu", func() -> void:
 		Programme.liste(true)
 		_zeigen())])
-	v.add_child(UI.text("Linux-Programme dieser Brille. Öffne sie hier, lass sie im Raum schweben oder leg sie auf die Startseite.", 27, 430, UI.LEISE))
+	v.add_child(umbruch(UI.text("Linux-Programme dieser Brille. Öffne sie hier, lass sie im Raum schweben oder leg sie auf die Startseite.", 27, 430, UI.LEISE)))
 	_liste = UI.spalte(12)
 	v.add_child(UI.rolle(_liste))
 	Einst.geaendert.connect(func(n: String) -> void:

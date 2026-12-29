@@ -25,11 +25,11 @@ func _wand() -> PosterWand:
 func bauen() -> void:
 	rate = 3.0
 	var v := rahmen("Poster")
-	var z := UI.zeile(48)
+	var z := paar(48)
 	z.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(z)
 	var links := UI.spalte(20)
-	links.custom_minimum_size.x = 640
+	links.custom_minimum_size = Vector2(640, 800 if os.hochkant else 0)
 	z.add_child(links)
 	_platz = Control.new()
 	_platz.size_flags_vertical = SIZE_EXPAND_FILL
@@ -43,6 +43,7 @@ func bauen() -> void:
 	links.add_child(_tun)
 	var r := UI.spalte(18)
 	r.size_flags_horizontal = SIZE_EXPAND_FILL
+	r.size_flags_vertical = SIZE_EXPAND_FILL
 	z.add_child(r)
 	_koepfe = UI.zeile(10)
 	r.add_child(_koepfe)

@@ -39,6 +39,11 @@ const APPS := [
 ]
 ## Die Bildschirme im Apartment haben ihre eigenen Bilder
 const TAPETEN := {"wohnen": "apartment_see", "atelier07": "apartment_nacht"}
+## Monitore, die hochkant stehen. Startseite, Leiste und Tastatur ordnen sich dort neu, Apps stellen ihre Spalten untereinander
+## (AppBasis.paar) und werden verkleinert, bis sie in die Breite passen.
+const HOCHKANT := ["hochkant07"]
+const APP_BREITE := {"programme": 1240.0, "insight": 1500.0}     ## Mindestbreite in Punkten
+const APP_BREITE_SONST := 1080.0
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
 	[Color(0.02, 0.05, 0.07), Color(0.03, 0.34, 0.33), Color(0.05, 0.13, 0.32)],
@@ -65,7 +70,10 @@ var _uhr: Label
 var _netz := {}                 ## Name -> Symbol in der Statusleiste
 var _hinweise: VBoxContainer
 var widgets: WidgetLeiste
-var breit := 1920.0                ## Breite der Oberfläche; der gebogene Monitor im Apartment ist breiter als 16:9
+var breit := 1920.0             ## Breite der Oberfläche; der gebogene Monitor im Apartment ist breiter als 16:9
+var tief := 1080.0              ## Höhe der Oberfläche
+var hochkant := false
+var _tast_hoch := float(Tastatur.HOEHE)
 var kennung := ""               ## welcher Monitor das ist, z. B. "chef", "studio2", "statistik3"; vor add_child setzen
 var schlicht := false           ## für viele Monitore: ruhiger Hintergrund, Startseite erst beim Heimgehen, keine Mitteilungen des Teams
 var _pfeil: Control
@@ -76,7 +84,10 @@ var _hoch := {}                 ## Wischen am unteren Balken: {"von", "zeit", "s
 
 
 func _ready() -> void:
-	breit = maxf(1920.0, get_viewport_rect().size.x)
+	var g := get_viewport_rect().size
+	hochkant = kennung in HOCHKANT
+	breit = g.x if hochkant else maxf(1920.0, g.x)
+	tief = g.y if hochkant else 1080.0
 	UI.farbe(Einst.hole("os_farbe"))
 	theme = UI.thema()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -93,6 +104,20 @@ func _ready() -> void:
 		t.set_anchors_preset(PRESET_FULL_RECT)
 		t.mouse_filter = MOUSE_FILTER_IGNORE
 		t.modulate = Color(0.68, 0.68, 0.72)       # damit die Namen unter den Symbolen lesbar bleiben
+		h.add_child(t)
+	elif hochkant:                             # die Farben, die dieser Monitor im Originalmodell hat
+		var t := TextureRect.new()
+		var v := GradientTexture2D.new()
+		v.gradient = Gradient.new()
+		v.gradient.offsets = [0.0, 1.0]
+		v.gradient.colors = [Color8(16, 18, 49), Color8(57, 40, 116)]
+		v.fill_to = Vector2(0, 1)
+		v.width = 4
+		v.height = 512
+		t.texture = v
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.set_anchors_preset(PRESET_FULL_RECT)
+		t.mouse_filter = MOUSE_FILTER_IGNORE
 		h.add_child(t)
 	elif not schlicht:
 		m.shader = load("res://shader/hintergrund.gdshader")
@@ -119,8 +144,12 @@ func _ready() -> void:
 	add_child(_ebene)
 	_statusleiste()
 	_tastatur = Tastatur.new()
-	_tastatur.position = Vector2(breit / 2 - 810, 1090)
 	_tastatur.size = Vector2(1620, Tastatur.HOEHE)
+	if hochkant:                               # höhere Tasten, dafür im Ganzen verkleinert
+		_tastatur.size.y = 700
+		_tastatur.scale = Vector2.ONE * (breit - 28.0) / 1620.0
+		_tast_hoch = 700.0 * _tastatur.scale.y
+	_tastatur.position = Vector2(breit / 2 - 810 * _tastatur.scale.x, tief + 10)
 	_tastatur.custom_minimum_size = _tastatur.size
 	_tastatur.visible = false
 	_tastatur.schliessen.connect(func() -> void:
@@ -130,7 +159,7 @@ func _ready() -> void:
 	_balken = Button.new()
 	_balken.focus_mode = FOCUS_NONE
 	_balken.size = Vector2(520, 44)
-	_balken.position = Vector2(breit / 2 - 260, 1036)
+	_balken.position = Vector2(breit / 2 - 260, tief - 44)
 	for z in ["normal", "hover", "pressed"]:
 		_balken.add_theme_stylebox_override(z, StyleBoxEmpty.new())
 	_balken.draw.connect(func() -> void:
@@ -141,7 +170,7 @@ func _ready() -> void:
 	_balken.visible = false
 	add_child(_balken)
 	_hinweise = UI.spalte(12)
-	_hinweise.position = Vector2(breit - 620, 70)
+	_hinweise.position = Vector2(breit - 620, 70) if not hochkant else Vector2(breit / 2 - 290, 70)
 	_hinweise.custom_minimum_size = Vector2(580, 0)
 	_hinweise.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hinweise)
@@ -206,7 +235,7 @@ static func monitorname(k: String) -> String:
 	var nr := k.lstrip("abcdefghijklmnopqrstuvwxyz_-")
 	if k == "chef2":
 		return "Zweites Chefbüro"
-	return {"wohnen": "Fernseher im Atelier 07", "atelier": "PC im Atelier %s" % nr, "chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "test": "Testraum, Schirm %s" % nr, "schnitt": "Schnittplatz im Animationsstudio", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
+	return {"wohnen": "Fernseher im Atelier 07", "atelier": "PC im Atelier %s" % nr, "hochkant": "Hochkant-Monitor im Atelier %s" % nr, "chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "test": "Testraum, Schirm %s" % nr, "schnitt": "Schnittplatz im Animationsstudio", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
 
 
 func _start_app_oeffnen() -> void:
@@ -260,7 +289,7 @@ func direkt() -> Texture2D:
 	for f in fenster.flaechen:
 		if f is Betrachter and is_instance_valid(f) and f.is_visible_in_tree():
 			b = f
-	if b == null or not b.allein() or (offen.get_parent() as Control).scale != Vector2.ONE or (offen.get_parent() as Control).modulate.a < 1.0:
+	if b == null or not b.allein() or _rahmen(offen).scale != Vector2.ONE or _rahmen(offen).modulate.a < 1.0:
 		return null
 	for i in range(_ebene.get_index() + 1, get_child_count()):
 		var k := get_child(i) as Control
@@ -436,12 +465,12 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 		var g := Panel.new()
 		g.add_theme_stylebox_override("panel", UI.box(UI.GRUND, 0))
 		rahmen.add_child(g)
-		rahmen.add_child(a)
+		rahmen.add_child(Lupe.new(a, APP_BREITE.get(id, APP_BREITE_SONST)) if hochkant else a)
 		_ebene.add_child(rahmen)
 		_apps[id] = a
 		a.bauen()
 	offen = _apps[id]
-	var r: Control = offen.get_parent()
+	var r: Control = _rahmen(offen)
 	r.visible = true
 	_ebene.move_child(r, -1)
 	_balken.visible = true
@@ -470,6 +499,11 @@ func oeffnen(id: String, ziel: Variant = null) -> void:
 	app_gewechselt.emit(id)
 
 
+## Der Rahmen einer App: Er wächst aus dem Symbol und folgt beim Wischen der Hand
+func _rahmen(a: AppBasis) -> Control:
+	return a.get_parent().get_parent() if hochkant else a.get_parent()
+
+
 func nach_hause() -> void:
 	if _start == null:
 		_startseite()
@@ -488,7 +522,7 @@ func _schliessen(animiert: bool) -> void:
 	_tastatur_zeigen(false)
 	a.verborgen()
 	leiste_zeigen(true)
-	var r: Control = a.get_parent()
+	var r := _rahmen(a)
 	if not animiert:
 		r.visible = false
 		return
@@ -542,7 +576,7 @@ func _balken_ziehen(e: InputEvent) -> void:
 		_hoch.spur.append([Time.get_ticks_usec(), e.global_position.y])
 		while _hoch.spur.size() > 2 and int(_hoch.spur[-1][0]) - int(_hoch.spur[0][0]) > 100000:
 			_hoch.spur.pop_front()
-		var r: Control = offen.get_parent()
+		var r: Control = _rahmen(offen)
 		var hoch := maxf(-d.y, 0.0)
 		r.pivot_offset = Vector2(r.size.x / 2, r.size.y)
 		r.scale = Vector2.ONE * (1.0 - 0.62 * hoch / (hoch + 620.0))
@@ -553,7 +587,7 @@ func _balken_ziehen(e: InputEvent) -> void:
 
 func _zurueckfedern() -> void:
 	fluss(350)
-	var r: Control = offen.get_parent()
+	var r: Control = _rahmen(offen)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	tw.tween_property(r, "scale", Vector2.ONE, 0.28)
 	tw.tween_property(r, "position", Vector2.ZERO, 0.28)
@@ -588,8 +622,8 @@ func _tastatur_zeigen(an: bool) -> void:
 	_bewegt()
 	_tastatur.visible = true
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_tastatur, "position:y", 1080.0 - Tastatur.HOEHE - 48 if an else 1090.0, 0.25)
-	tw.tween_property(_ebene, "offset_bottom", -float(Tastatur.HOEHE + 40) if an else 0.0, 0.25)
+	tw.tween_property(_tastatur, "position:y", tief - _tast_hoch - 48 if an else tief + 10, 0.25)
+	tw.tween_property(_ebene, "offset_bottom", -(_tast_hoch + 40.0) if an else 0.0, 0.25)
 	if not an:
 		tw.chain().tween_callback(func() -> void: _tastatur.visible = _tast_an)
 
@@ -634,3 +668,39 @@ func hinweis(titel: String, inhalt: String, aktion := "", tun := Callable(), dau
 	var frist := k.create_tween()               # endet mit der Karte, falls sie vorher weggetippt wird
 	frist.tween_interval(dauer)
 	frist.tween_callback(weg)
+
+
+## Hochkant: Die App rechnet mit der Breite, die ihr Inhalt braucht, und wird auf den Monitor verkleinert
+class Lupe extends Control:
+	const LEISTE := 70.0                       # so weit reicht die Statuszeile
+	var _a: AppBasis
+	var _breite: float
+
+	func _init(a: AppBasis, breite: float) -> void:
+		_a = a
+		_breite = breite
+		clip_contents = true
+		mouse_filter = MOUSE_FILTER_IGNORE
+		a.set_anchors_preset(PRESET_TOP_LEFT)
+		a.child_entered_tree.connect(_neu)
+		a.child_exiting_tree.connect(func(_c: Node) -> void: passen.call_deferred())
+		resized.connect(passen)
+		add_child(a)
+
+	func _neu(c: Node) -> void:
+		if c is Container and not c.minimum_size_changed.is_connected(passen):
+			c.minimum_size_changed.connect(passen, CONNECT_DEFERRED)
+			c.visibility_changed.connect(passen, CONNECT_DEFERRED)
+
+	func passen() -> void:
+		var w := _breite
+		for c in _a.get_children():
+			if c is Container and c.visible and not c.is_queued_for_deletion():
+				w = maxf(w, c.get_combined_minimum_size().x)
+		w = minf(ceilf(w / 40.0) * 40.0, 2600.0)                # in Stufen, damit nichts zappelt
+		var f := size.x / w
+		if f <= 0.0:
+			return
+		_a.scale = Vector2.ONE * f
+		_a.position.y = maxf(0.0, LEISTE - 84.0 * f)            # stark verkleinert rückte der Titel unter die Uhrzeit
+		_a.size = Vector2(w, (size.y - _a.position.y) / f)
