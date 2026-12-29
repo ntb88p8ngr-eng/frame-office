@@ -103,6 +103,8 @@ func _schreibtisch(schirme: Array) -> void:
 	p._soll("85 Tasten", ta.tasten.size() == 85, ta.tasten.size())
 	p._soll("Eingaben gehen an den Monitor darüber", Tischtastatur.ziel_bei(ta.global_position) == pc)
 	if feld:
+		var warten := Tischtastatur.warten
+		Tischtastatur.warten = 60000               # hier dauert ein Bild manchmal länger als die Zeit bis zur Wiederholung
 		feld.grab_focus()
 		feld.text = ""
 		for z: Array in [[KEY_SHIFT, 0], [KEY_H, 0], [KEY_A, 0], [KEY_L, 0], [KEY_L, 0], [KEY_O, 0], [KEY_SPACE, 0], ["ü".to_upper().unicode_at(0), 0], [KEY_Z, 0], [KEY_7, 0]]:
@@ -114,6 +116,7 @@ func _schreibtisch(schirme: Array) -> void:
 			await p._warte(0.05)
 			ta.los(n)
 			await p._warte(0.05)
+		Tischtastatur.warten = warten
 		p._soll("Getippter Text kommt am Monitor an", feld.text == "Hallo üz7", feld.text)
 	ta.druecken(ta.nummer(KEY_ENTER))
 	await p._warte(0.3)
