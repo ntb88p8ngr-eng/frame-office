@@ -100,7 +100,7 @@ icon("ueberwachung", "#4a5bd8", "#1c2358",
 icon("app", "#20242f", "#07080c",
      strich("M52 196 H204", 14, "#ff7a2a") + f'<rect x="62" y="64" width="132" height="86" rx="12" fill="none" stroke="{W}" stroke-width="13"/>' + strich("M128 150 V194", 13))
 for n, d in {"zurueck": "M150 60 L82 128 L150 196", "plus": "M128 60 V196 M60 128 H196", "loeschen": "M70 84 H186 M84 84 L92 200 H164 L172 84 M106 84 V62 H150 V84",
-             "vor": "M106 60 L174 128 L106 196", "shift": "M128 56 L56 134 H94 V196 H162 V134 H200 Z", "rueck": "M96 66 H208 V190 H96 L42 128 Z M126 102 L176 154 M176 102 L126 154",
+             "vor": "M106 60 L174 128 L106 196", "shift": "M128 56 L56 134 H94 V196 H162 V134 H200 Z", "anfang": "M72 64 V192 M196 66 L104 128 L196 190 Z", "rueck": "M96 66 H208 V190 H96 L42 128 Z M126 102 L176 154 M176 102 L126 154",
              "tastatur_zu": "M44 60 H212 V150 H44 Z M96 190 L128 214 L160 190", "wlan": "M40 110 Q128 34 216 110 M72 146 Q128 96 184 146 M104 180 Q128 160 152 180",
              "akku": "M36 84 H196 V172 H36 Z M216 112 V144", "lautsprecher": "M48 104 H84 L128 66 V190 L84 152 H48 Z M160 100 Q180 128 160 156 M186 78 Q220 128 186 178",
              "pause": "M92 60 V196 M164 60 V196", "voll": "M52 98 V52 H98 M158 52 H204 V98 M204 158 V204 H158 M98 204 H52 V158", "mikro": "M128 48 Q156 48 156 76 V120 Q156 148 128 148 Q100 148 100 120 V76 Q100 48 128 48 Z M70 118 Q70 178 128 178 Q186 178 186 118 M128 178 V212", "senden": "M128 200 V60 M70 116 L128 58 L186 116", "stopp": "M84 84 H172 V172 H84 Z", "schweben": "M52 84 H172 V164 H52 Z M196 72 L216 52 M216 52 V92 M216 52 H176", "hand": "M92 132 V72 Q92 56 106 56 Q120 56 120 72 V116 M120 112 V84 Q120 70 134 70 Q148 70 148 84 V120 M148 116 V96 Q148 84 160 84 Q174 84 174 98 V152 Q174 206 128 206 Q100 206 84 176 L62 138 Q70 122 92 140", "kino": "M44 64 H212 V160 H44 Z M80 200 H176", "bogen": "M44 72 Q128 104 212 72 V184 Q128 152 44 184 Z", "griff": "M60 128 H196", "einfuegen": "M96 64 H64 V208 H192 V64 H160 M96 48 H160 V84 H96 Z M100 128 H156 M100 162 H140", "handy": "M84 44 H172 V212 H84 Z M116 184 H140", "tastatur": "M44 76 H212 V180 H44 Z M76 108 H78 M112 108 H114 M148 108 H150 M180 108 H182 M92 148 H164", "zu": "M72 72 L184 184 M184 72 L72 184", "groesse": "M60 100 V60 H100 M196 156 V196 H156 M60 60 L112 112 M196 196 L144 144", "suche": "M112 56 A56 56 0 1 1 111 56 M154 154 L202 202", "haken": "M56 136 L106 184 L200 76", "laden": "M128 52 V152 M84 112 L128 156 L172 112 M56 172 V200 H200 V172",
@@ -121,3 +121,9 @@ icon("testraum", "#1d8a93", "#0b2f3a",
      f'<path d="M52 92 H204 V188 H52 Z" fill="none" stroke="{W}" stroke-width="13" stroke-linejoin="round"/>'
      + strich("M82 96 V184 M174 96 V184", 9, W, 'opacity=".55"') + f'<path d="M112 114 L112 166 L154 140 Z" fill="#ffb03a" stroke="#ffb03a" stroke-width="7" stroke-linejoin="round"/>'
      + strich("M96 92 V66 H160 V92", 12))
+icon("kino", "#b3202c", "#3a070f",
+     f'<path d="M50 60 H206 V160 H50 Z" fill="{W}" opacity=".95"/>' + f'<path d="M112 84 L112 136 L156 110 Z" fill="#b3202c" stroke="#b3202c" stroke-width="7" stroke-linejoin="round"/>'
+     + f'<path d="M66 204 a18 18 0 0 1 36 0 Z M110 204 a18 18 0 0 1 36 0 Z M154 204 a18 18 0 0 1 36 0 Z" fill="#ffb03a"/>')
+icon("modelle", "#1b6fa8", "#0a2238",
+     f'<path d="M128 44 L196 82 V160 L128 198 L60 160 V82 Z M60 82 L128 120 L196 82 M128 120 V198" fill="none" stroke="{W}" stroke-width="13" stroke-linejoin="round"/>'
+     + '<path d="M70 222 H186" fill="none" stroke="#ffb03a" stroke-width="12" stroke-linecap="round"/>')

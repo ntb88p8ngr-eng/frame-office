@@ -7,7 +7,7 @@ const ZEILEN := 6
 const RAND := 26.0
 const KOPF := 78.0
 const ABSTAND := 16.0
-const NAMEN := {"team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung", "gym": "Fitnessraum", "archiv": "Archiv", "treff": "Treffpunkt", "kantine": "Kantine", "wc": "WC", "chef": "Chefbüro"}
+const NAMEN := {"team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung", "gym": "Fitnessraum", "archiv": "Archiv", "treff": "Treffpunkt", "kantine": "Kantine", "wc": "WC", "chef": "Chefbüro", "atelier": "Animationsstudio"}
 const VORGABE := {
 	"team": [["bilder", 0, 0, 7, 4], ["aufgaben", 7, 0, 5, 3], ["fragen", 7, 3, 5, 3], ["verlauf", 0, 4, 5, 2], ["kosten", 5, 4, 2, 2]],
 	"leiter": [["ziel", 0, 0, 6, 3], ["team", 6, 0, 6, 4], ["fragen", 0, 3, 6, 3], ["kosten", 6, 4, 2, 2], ["verlauf", 8, 4, 4, 2]],
@@ -73,7 +73,7 @@ func aufbauen() -> void:
 
 
 static func vorgabe(r: String) -> Array:
-	var l: Array = VORGABE.get("team" if r.begins_with("team") else r, VORGABE.chef)
+	var l: Array = VORGABE.get("team" if r in Mitarbeiter.TEAMRAEUME else r, VORGABE.chef)
 	return l.map(func(w: Array) -> Dictionary: return {"art": w[0], "x": w[1], "y": w[2], "b": w[3], "h": w[4]})
 
 

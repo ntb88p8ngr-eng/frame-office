@@ -14,3 +14,9 @@ mkdir -p "$ziel"
 "${cc%gcc}strip" "$ziel/frame-office-kamera" 2>/dev/null || strip "$ziel/frame-office-kamera"
 "${cc%gcc}strip" "$ziel/fenster" 2>/dev/null || strip "$ziel/fenster"
 [ "${3:-}" != probe ] || "$cc" -std=gnu11 -O2 -Wall -Wextra -o "$ziel/probe" "$hier/probe.c" -lX11
+# Filmhelfer: FFmpeg wird einmal je Architektur gebaut und danach wiederverwendet
+bib=${FILM_BIB:-$hier/build/ffmpeg-$arch}
+"$hier/film-bib.sh" "$bib" "$arch"
+"$cc" -std=gnu11 -O2 -Wall -Wextra -I"$bib/include" -o "$ziel/frame-office-film" "$hier/film.c" -L"$bib/lib" -lavformat -lavcodec -lswresample -lswscale -lavutil -lm -lpthread
+"${cc%gcc}strip" "$ziel/frame-office-film" 2>/dev/null || strip "$ziel/frame-office-film"
+cp "$bib/COPYING.LGPLv2.1" "$ziel/FFmpeg-LGPLv2.1.txt"

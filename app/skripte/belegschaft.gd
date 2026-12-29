@@ -7,7 +7,8 @@ signal angesprochen(m: Mitarbeiter, figur: Figur)
 signal ziele_geaendert
 
 const BESUCH: Array[Vector3] = [Vector3(-0.95, 0, -2.05), Vector3(0.35, 0, -2.0), Vector3(1.1, 0, -0.9), Vector3(-0.3, 0, 1.75)]
-const PAUSENORTE: Array[Vector2] = [Vector2(11.95, -11.45), Vector2(8.2, -11.5), Vector2(6.3, -14.6), Vector2(11.8, -14.6), Vector2(7.1, 0.4), Vector2(12.9, 18.6), Vector2(3.3, 9.9)]
+const PAUSENORTE := {"42": [Vector2(11.95, -11.45), Vector2(8.2, -11.5), Vector2(6.3, -14.6), Vector2(11.8, -14.6), Vector2(7.1, 0.4), Vector2(12.9, 18.6), Vector2(3.3, 9.9)],
+	"44": [Vector2(6.35, 116.3), Vector2(7.6, 122.9), Vector2(0.6, 105.3), Vector2(-0.2, 109.6), Vector2(1.2, 112.6), Vector2(10.6, 106.0)]}
 const HALTUNG := {"bereit": "warten", "denkt": "denken", "arbeitet": "tippen", "wartet": "warten", "frage": "frage", "pause": "schlafen", "fehler": "denken", "kommt": "stehen"}
 
 class Person:
@@ -21,13 +22,15 @@ class Person:
 	var plan := 0                   ## zählt hoch, damit alte Wege nichts mehr auslösen
 	var pausiert := 0.0
 	var raum := ""
+	var sass := false               ## stand gerade von einem Stuhl auf
 
 var leute := {}                     ## Mitarbeiter-id -> Person
 var _welt: Welt
 var _spieler: Spieler
 var _aufzug := 0
-var _tuer_bis: Array[int] = [0, 0]
-var _tuer_offen: Array[bool] = [false, false]
+var _tuer_bis: Array[int] = [0, 0, 0, 0, 0, 0]
+var _tuer_offen: Array[bool] = [false, false, false, false, false, false]
+var _film := false                  ## arbeitet das Team gerade im Animationsstudio?
 var _besucher: Array = []
 var _im_treff := false
 
@@ -58,6 +61,8 @@ func _ready() -> void:
 				if p.wo == "besuch":
 					p.figur.haltung = "warten")
 	Team.kommt_ins_buero.connect(besuchen)
+	_film = Team.im_studio()
+	Team.projekt_geaendert.connect(_umzug)
 	_welt.licht_geaendert.connect(func(_r: String) -> void:
 		for p: Person in leute.values():
 			p.raum = "")
@@ -83,6 +88,8 @@ func figur(id: Variant) -> Figur:
 
 ## Sitzplatz: etwas vor dem Stuhl, damit die Hände die Tastatur erreichen
 func _platz(nr: int) -> Transform3D:
+	if nr < 8 and _film:
+		return _welt.lage("atelier_platz%d" % nr).translated_local(Vector3(0, 0, 0.22))
 	var t := _welt.lage("platz_leiter") if nr >= 8 else _welt.lage("platz%d" % (nr % 4), "team_ost" if nr >= 4 else "")
 	return t.translated_local(Vector3(0, 0, 0.22 if nr < 8 else 0.18))
 
@@ -102,9 +109,8 @@ func _kommen(m: Mitarbeiter) -> void:
 	p.unter = _schild(p.figur, 40, 0.00125, -0.085)
 	p.sitzplatz = _platz(m.platz)
 	leute[m.id] = p
-	var i := _aufzug
-	_aufzug = 1 - _aufzug
-	var a := _welt.lage("aufzug%d" % i)
+	var i := _kabine(Grundriss.etage_bei(p.sitzplatz.origin.z))
+	var a := _kabinenort(i)
 	p.figur.transform = a
 	p.figur.set_process(false)
 	ziele_geaendert.emit()
@@ -134,6 +140,17 @@ func _schild(f: Figur, groesse: int, pixel: float, tiefer: float) -> Label3D:
 	return l
 
 
+## Aufzugkabine auf dieser Etage: 0 und 1 auf 42, 2 und 3 auf 43, 4 und 5 auf 44. Immer abwechselnd.
+func _kabine(etage: String) -> int:
+	_aufzug = 1 - _aufzug
+	return (int(etage) - 42) * 2 + _aufzug
+
+
+func _kabinenort(i: int) -> Transform3D:
+	@warning_ignore("integer_division")
+	return _welt.lage(["aufzug%d", "aufzug43_%d", "aufzug44_%d"][i / 2] % (i % 2))
+
+
 func _tuer(i: int, dauer: float) -> void:
 	_tuer_bis[i] = maxi(_tuer_bis[i], Time.get_ticks_msec() + int(dauer * 1000))
 	if not _tuer_offen[i]:
@@ -145,12 +162,21 @@ func _tuer(i: int, dauer: float) -> void:
 func _losgehen(p: Person, nach: Vector2, vorweg := PackedVector2Array(), danach := Callable()) -> void:
 	p.plan += 1
 	var nr := p.plan
+	p.sass = p.figur.sitzt
 	p.figur.sitzt = false
 	p.figur.blickziel = null
 	p.figur.haltung = "stehen"
 	var ab := Vector2(p.figur.position.x, p.figur.position.z)
+	var hier := Grundriss.etage_bei(ab.y)
+	if Grundriss.etage_bei(nach.y) != hier:
+		_fahren(p, nr, hier, nach, vorweg, danach)
+		return
+	var z := Grundriss.zimmer(ab)
+	if vorweg.is_empty() and z.begins_with("aufzug"):      # wurde in der Kabine umgeplant
+		_tuer(int(z.trim_prefix("aufzug")), 3.4)
+		vorweg = PackedVector2Array([ab, Vector2(8.7, ab.y)])
 	var weg := vorweg.duplicate()
-	if vorweg.is_empty() and p.wo in ["platz", "treff"]:
+	if vorweg.is_empty() and p.sass:
 		var hinter := p.figur.transform.translated_local(Vector3(0.55, 0, -0.35)).origin
 		var frei := Grundriss.freie_stelle(Vector2(hinter.x, hinter.z), 0.9, 0.24)
 		if frei != Vector2.INF:
@@ -160,6 +186,64 @@ func _losgehen(p: Person, nach: Vector2, vorweg := PackedVector2Array(), danach 
 	await p.figur.angekommen
 	if is_instance_valid(p.figur) and p.plan == nr and danach.is_valid():
 		danach.call()
+
+
+## Auf eine andere Etage: zum Aufzug gehen, einsteigen, Tür zu, oben oder unten aussteigen und dort weitergehen
+func _fahren(p: Person, nr: int, hier: String, nach: Vector2, vorweg: PackedVector2Array, danach: Callable) -> void:
+	var i := _kabine(hier)
+	var a := _kabinenort(i)
+	var los := func() -> bool: return is_instance_valid(p.figur) and p.plan == nr
+	var ab := Vector2(p.figur.position.x, p.figur.position.z)
+	if not Grundriss.zimmer(ab).begins_with("aufzug"):
+		var davor := Vector2(8.7, a.origin.z)
+		var weg := vorweg.duplicate()
+		if vorweg.is_empty() and p.sass:
+			var hinter := p.figur.transform.translated_local(Vector3(0.55, 0, -0.35)).origin
+			var frei := Grundriss.freie_stelle(Vector2(hinter.x, hinter.z), 0.9, 0.24)
+			if frei != Vector2.INF:
+				weg.append(frei)
+		weg.append_array(Grundriss.weg(weg[-1] if weg.size() else ab, davor))
+		p.figur.gehe(weg)
+		await p.figur.angekommen
+		if not los.call():
+			return
+		_tuer(i, 4.2)
+		await get_tree().create_timer(1.0).timeout
+		if not los.call():
+			return
+		p.figur.gehe(PackedVector2Array([Vector2(a.origin.x, a.origin.z)]))
+		await p.figur.angekommen
+	else:
+		i = int(Grundriss.zimmer(ab).trim_prefix("aufzug"))
+	await get_tree().create_timer(3.4).timeout
+	if not los.call():
+		return
+	var j := (int(Grundriss.etage_bei(nach.y)) - 42) * 2 + i % 2
+	var b := _kabinenort(j)
+	p.figur.transform = b
+	_beleuchten(p)
+	_tuer(j, 3.4)
+	await get_tree().create_timer(1.0).timeout
+	if los.call():
+		_losgehen(p, nach, PackedVector2Array([Vector2(b.origin.x, b.origin.z), Vector2(8.7, b.origin.z)]), danach)
+
+
+## Das Projekt hat gewechselt: Bei Filmen und 3D-Modellen zieht das Team ins Studio, bei Spielen zurück in die Teamräume. Einer nach dem anderen.
+func _umzug() -> void:
+	if Team.im_studio() == _film:
+		return
+	_film = Team.im_studio()
+	var i := 0
+	for p: Person in leute.values():
+		if p.m.platz >= 8:
+			continue
+		p.sitzplatz = _platz(p.m.platz)
+		if p.wo in ["geht", "besuch", "treff", "buehne"]:
+			continue                                          # die kommen danach von selbst an den neuen Platz
+		get_tree().create_timer(0.4 + i * 1.7).timeout.connect(func() -> void:
+			if is_instance_valid(p.figur) and p.wo not in ["geht", "besuch", "treff", "buehne"]:
+				_an_den_platz(p))
+		i += 1
 
 
 func _an_den_platz(p: Person, vorweg := PackedVector2Array()) -> void:
@@ -190,8 +274,8 @@ func _gehen(m: Mitarbeiter) -> void:
 	var p: Person = leute[m.id]
 	p.wo = "geht"
 	_besucher.erase(m.id)
-	var i := _aufzug
-	var a := _welt.lage("aufzug%d" % i)
+	var i := _kabine(Grundriss.etage_bei(p.figur.position.z))
+	var a := _kabinenort(i)
 	_losgehen(p, Vector2(8.7, a.origin.z), PackedVector2Array(), func() -> void:
 		_tuer(i, 5.0)
 		await get_tree().create_timer(1.0).timeout
@@ -306,7 +390,7 @@ func _beleuchten(p: Person) -> void:
 
 func _process(dt: float) -> void:
 	var jetzt := Time.get_ticks_msec()
-	for i in 2:
+	for i in 6:
 		if _tuer_offen[i] and jetzt > _tuer_bis[i]:
 			_tuer_offen[i] = false
 			_welt.aufzug(i, false)
@@ -335,7 +419,7 @@ func _process(dt: float) -> void:
 			if p.pausiert > 100.0:
 				p.pausiert = randf() * 70.0
 				p.wo = "unterwegs"
-				_losgehen(p, PAUSENORTE.pick_random(), PackedVector2Array(), func() -> void:
+				_losgehen(p, (PAUSENORTE.get(Grundriss.etage_bei(p.figur.position.z), PAUSENORTE["42"]) as Array).pick_random(), PackedVector2Array(), func() -> void:
 					p.wo = "pause"
 					p.figur.haltung = "warten"
 					await get_tree().create_timer(randf_range(15, 40)).timeout

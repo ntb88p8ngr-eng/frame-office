@@ -32,6 +32,8 @@ func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF     # nur fliegende Dinge werden geglättet
 	_spur()
 	Schirm.faktor = Einst.hole("schirm_schaerfe")
+	Kino.haupt = self
+	Galerie.haupt = self
 	welt = Welt.new()
 	add_child(welt)
 	pflanzen = Pflanzen.new()

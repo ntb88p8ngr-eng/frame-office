@@ -97,10 +97,11 @@ func _schicken(ereignis: Dictionary, text := "") -> Dictionary:
 
 func _anlegen() -> bool:
 	for versuch in 2:
-		var u := await Cloud.umgebung("3d" if "3D" in m.rolle or "Blender" in m.rolle else "standard")
+		var art := Projekt.art(Team.projekt_von(m))
+		var u := await Cloud.umgebung("film" if art == "film" else "3d" if art == "modell" or "3D" in m.rolle or "Blender" in m.rolle else "standard")
 		if u.has("fehler"):
 			return _kein(u.fehler)
-		var a := await Cloud.agent(m.rolle, m.modell, SYSTEM % [m.rolle, Team.rollentext(m.rolle)], gemeinsame())
+		var a := await Cloud.agent(m.rolle, m.modell, fuer_art(SYSTEM, art) % [m.rolle, Team.rollentext(m.rolle)], gemeinsame())
 		if a.has("fehler"):
 			return _kein(a.fehler)
 		var grenze := Team.spielraum(m)
@@ -177,8 +178,9 @@ func _quellen() -> Array:
 	var l := []
 	var da: Dictionary = _c("mitgegeben", {})
 	var summe := 0
+	var platz_da := 40000000 if Projekt.art(Team.projekt_von(m)) == "spiel" else 400000000       # für den Schnitt braucht es alle Szenen
 	for f in Projekt.dateien(Team.projekt_von(m)):
-		if String(f.rel).begins_with(m.name + "/") or da.get(f.rel, 0) == f.zeit or l.size() >= MAX_MITGEBEN or summe + f.gross > 40000000:
+		if String(f.rel).begins_with(m.name + "/") or da.get(f.rel, 0) == f.zeit or l.size() >= MAX_MITGEBEN or summe + f.gross > platz_da:
 			continue
 		var s := "%s@%d" % [f.pfad, f.zeit]
 		if not _hochgeladen.has(s):
@@ -588,7 +590,7 @@ func _dateien_holen() -> int:
 		if id in da or f.get("downloadable") == false or (_c("eigene", {}) as Dictionary).has("%s:%d" % [f.get("filename", ""), int(f.get("size_bytes", 0))]):
 			continue
 		da.append(id)
-		if int(f.get("size_bytes", 0)) > Projekt.MAX_DATEI:
+		if int(f.get("size_bytes", 0)) > Projekt.grenze(String(f.get("filename", ""))):
 			m.notiere("info", "%s ist zu groß für die Brille und bleibt in der Cloud." % f.get("filename", ""))
 			continue
 		var b := await Cloud.laden(id)

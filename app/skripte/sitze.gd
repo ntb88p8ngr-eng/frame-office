@@ -45,7 +45,7 @@ func _ready() -> void:
 	_punkte.multimesh = mm
 	_punkte.material_override = s
 	_punkte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_punkte.custom_aabb = AABB(Vector3(-12, 0, -22), Vector3(32, 3, 100))
+	_punkte.custom_aabb = AABB(Vector3(-12, 0, -22), Vector3(32, 4, 150))
 	add_child(_punkte)
 	_an.resize(plaetze.size())
 	_hell.resize(plaetze.size())

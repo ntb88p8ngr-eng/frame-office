@@ -60,6 +60,14 @@ Mit dem Aufzug im Flur: hineingehen, 43 drücken. Oder über das Handmenü.
 - **Gaming-Kammer:** Sitzsack, Mini-PC und Wandmonitor.
 - **Testraum:** ein Container mit großem Schirm, in dem die Spiele deiner Agents laufen, siehe [Testraum](#testraum).
 
+### Etage 44
+
+- **Animationsstudio:** acht Zeichenplätze, Storyboardwand, Schnittplatz und eine kleine Trickfilmbühne. Hier arbeitet dein Team, wenn das Ziel eine Animation oder 3D-Modelle sind.
+- **Kino:** fünfzehn Plätze, Leinwand, Vorhang. Beginnt ein Film, geht das Licht aus, und die Leinwand beleuchtet den Saal.
+- **Modellgalerie:** 3D-Modelle als Projektion in der Mitte des Raums, sechs weitere klein auf Sockeln.
+
+Wie man beides benutzt, steht unter [Filme und 3D-Modelle](#filme-und-3d-modelle).
+
 ### ChefAI
 
 Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Zuhören braucht er den Spracherkenner oder einen OpenAI-Key, zum Vorlesen einen OpenAI-Key, zum Denken dein Claude-Abo oder einen API-Key.
@@ -163,7 +171,7 @@ Findet ein Start kein Fenster, beendet Frame Office das Programm von selbst und 
 
 ## KI-Büro
 
-Zwei Teamräume mit je vier Plätzen und ein Büroleiter, gemacht für Spieleentwicklung. Alle arbeiten in der Cloud über deine API-Keys. Auf der Brille läuft davon nur, was du selbst im Testraum startest.
+Zwei Teamräume mit je vier Plätzen und ein Büroleiter. Beim Ziel wählst du, was entstehen soll: ein **Spiel**, eine **Animation** oder nur **3D-Modelle**. Alle arbeiten in der Cloud über deine API-Keys. Auf der Brille läuft davon nur, was du selbst im Testraum startest.
 
 **So geht's:** Ziel an der Zieltafel oder in der App Überwachung setzen. Der Büroleiter plant, stellt bis zu acht Leute ein, verteilt die Arbeit und räumt am Ende auf. Du kannst auch selbst einstellen, Aufträge geben und entlassen.
 
@@ -195,6 +203,14 @@ Auf Etage 43 steht ein Container mit einem großen Schirm. Hier probierst du die
 | Linux-Programm für ARM64, Python | Container |
 
 Der Container (bubblewrap) hat kein Netz und sieht nur die Dateien des Spiels, einen eigenen Ordner für Spielstände, Grafik, Ton, den virtuellen Controller und seinen eigenen Bildschirm. Deine Ordner, andere Programme und die Zwischenablage sieht er nicht. Windows- und x86-Programme laufen dort nicht. Es startet nie etwas von selbst.
+
+### Filme und 3D-Modelle
+
+**Animation:** Das Team zieht ins Animationsstudio und macht erst Drehbuch, Storyboard und ein grobes Animatic, dann die Szenen, den Ton und den Schnitt. Zwischenstände und die fertige Fassung legt die Büroleitung ins Kino, du bekommst eine Mitteilung mit „Ins Kino“. Auf der Leinwand suchst du dir einen Film aus. Zeigst du auf das Bild, erscheint die Leiste mit Pause, Spulen, Lautstärke und Beenden. Die App **Kino** zeigt dieselben Filme auf jedem Monitor und schickt deine Rückmeldung mit der angehaltenen Stelle ans Büro. Eigene Videos (MP4 mit H.264, WebM, OGV) gehören in `~/FrameOffice/Filme`.
+
+**3D-Modelle:** Die Agents bauen nur Modelle, noch keine Animation. Sie erscheinen in der Modellgalerie: Du gehst um sie herum, drehst sie mit dem Laser (Abzug halten und ziehen), stellst am Pult Größe, echte Größe und Aussehen ein (wie gebaut, Ton, Gitter, Hologramm) und gibst an der Tafel oder in der App **Modelle** Rückmeldung. „Daraus einen Film machen“ führt dasselbe Projekt als Animation weiter. Eigene Modelle (GLB) gehören in `~/FrameOffice/Modelle`.
+
+Filme entpackt ein eigener kleiner Prozess, der weder ins Netz noch andere Programme starten darf. So bleibt das Büro beim Zuschauen flüssig. Modelle werden vor dem Laden geprüft: Dateien, die auf andere Dateien verweisen oder zu groß sind, lehnt die Galerie ab.
 
 ## Durchsicht (Versuch)
 
@@ -232,7 +248,7 @@ Den Stand siehst du unter Einstellungen → Allgemein. Hängt ein Update fest, h
 
 - `app/` Godot-Projekt (4.7.2)
 - `blender/` Büro und Skyline als Python-Skripte für Blender, dazu `buero.blend`
-- `helfer/` kleine C-Programme: spiegeln Linux-Fenster, holen Kamerabilder für das Klarbild (mit der Client-Bibliothek von Frame Camera Access, siehe `helfer/fremd/fca/`)
+- `helfer/` kleine C-Programme: spiegeln Linux-Fenster, holen Kamerabilder für das Klarbild (mit der Client-Bibliothek von Frame Camera Access, siehe `helfer/fremd/fca/`), lesen Filme mit einem kleinen Teil von [FFmpeg](https://ffmpeg.org) (LGPL 2.1, gebaut von `helfer/film-bib.sh`)
 - `starter/` Installer und Updater
 
 Büro neu berechnen (braucht `pip install bpy oidn numpy pillow scipy opencv-python-headless`):
@@ -246,6 +262,8 @@ cp bau/modell/anker.json app/assets/
 python3 blender/kanten.py bau/licht bau/modell/buero.glb app/assets/buero.glb
 godot --headless --path app -s werkzeuge/lichtkarten.gd -- "$PWD/bau/licht"
 ```
+
+Etage 43 und 44: `blender/anbau.py` und `blender/filmetage.py` (Aufruf steht am Anfang der Dateien), danach `karte43.py`, `karte44.py` und `sitze.py`. Der Vorfilm im Kino kommt aus `blender/vorfilm.py`.
 
 Selbsttest: `godot --path app -- --flach --test`
 

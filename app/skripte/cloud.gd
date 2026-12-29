@@ -7,7 +7,8 @@ const BETA := "anthropic-beta: managed-agents-2026-04-01"
 ## Pakete je Umgebung. Blender ist groß, deshalb bekommt es nur, wer 3D macht.
 const UMGEBUNGEN := {
 	"standard": {"apt": ["ffmpeg", "imagemagick", "sox", "xvfb"], "pip": ["pillow", "numpy", "pygame-ce"]},
-	"3d": {"apt": ["blender", "imagemagick", "xvfb"], "pip": ["pillow", "numpy"]},
+	"film": {"apt": ["blender", "ffmpeg", "imagemagick", "sox", "xvfb", "fonts-dejavu", "fonts-comfortaa"], "pip": ["pillow", "numpy", "scipy", "cairosvg", "trimesh"]},
+	"3d": {"apt": ["blender", "imagemagick", "xvfb"], "pip": ["pillow", "numpy", "trimesh"]},
 }
 
 static var eile := 1.0             ## Test: Wartezeiten verkürzen

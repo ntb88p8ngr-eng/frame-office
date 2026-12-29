@@ -1,4 +1,4 @@
-"""Erweitert die Karte zum Gehen um Etage 43 (z 47 bis 75). Nach teilen.py aufrufen.
+"""Erweitert die Karte zum Gehen um Etage 43 (z 47 bis 75). Nach teilen.py aufrufen, danach karte44.py.
 
 Aufruf: python3 karte43.py ORDNER_MIT_RAUM_GLBS app/assets
 """

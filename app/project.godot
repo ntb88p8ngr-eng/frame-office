@@ -37,6 +37,8 @@ Obstladen="*res://skripte/obstladen.gd"
 Chronik="*res://skripte/chronik.gd"
 Github="*res://skripte/github.gd"
 Testraum="*res://skripte/testraum.gd"
+Kino="*res://skripte/kino.gd"
+Galerie="*res://skripte/galerie.gd"
 
 [display]
 

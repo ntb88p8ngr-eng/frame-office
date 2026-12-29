@@ -58,7 +58,7 @@ func _uhr(s: float, tun: Callable) -> void:
 
 
 func _leute() -> Array[Mitarbeiter]:
-	return Team.im_raum(raum) if raum in ["team_west", "team_ost"] else Team.alle()
+	return Team.im_raum(raum) if raum in Mitarbeiter.TEAMRAEUME else Team.alle()
 
 
 ## true, wenn sich etwas geändert hat und neu gebaut werden muss
@@ -138,7 +138,7 @@ func bildliste() -> Array:
 		for m in _leute():
 			if m.bilder.size() >= i and l.size() < 12:
 				l.append([m, m.bilder[-i]])
-	if l.is_empty() and raum not in ["team_west", "team_ost"]:
+	if l.is_empty() and raum not in Mitarbeiter.TEAMRAEUME:
 		for p in Projekt.bilder(Team.projekt).slice(-8) if Team.projekt else []:
 			l.append([null, p])
 	return l
@@ -194,7 +194,7 @@ func _team() -> void:
 	var l := _leute()
 	if not _anders(l.map(func(m: Mitarbeiter) -> Array: return [m.id, m.zustand, m.taetigkeit, m.programm])):
 		return
-	_titel(Mitarbeiter.RAEUME.get(raum, "Team") if raum != "leiter" else "Team", "%d von %d Plätzen" % [Team.leute.size(), Team.PLAETZE] if raum not in ["team_west", "team_ost"] else "")
+	_titel(Mitarbeiter.RAEUME.get(raum, "Team") if raum != "leiter" else "Team", "%d von %d Plätzen" % [Team.leute.size(), Team.PLAETZE] if raum not in Mitarbeiter.TEAMRAEUME else "")
 	if l.is_empty():
 		_leer("Noch niemand eingestellt.")
 	var platz := _passt(82)
@@ -217,7 +217,7 @@ func _team() -> void:
 
 func _fragen() -> void:
 	var l := Team.fragende()
-	if raum in ["team_west", "team_ost"]:
+	if raum in Mitarbeiter.TEAMRAEUME:
 		l = l.filter(func(m: Mitarbeiter) -> bool: return m.raum() == raum)
 	if not _anders(l.map(func(m: Mitarbeiter) -> Array: return [m.id, m.frage.text, m.frage.seit])):
 		return

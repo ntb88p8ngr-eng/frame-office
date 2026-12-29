@@ -11,7 +11,7 @@ extends Node3D
 
 signal licht_geschaltet(raum: String, lampen: float, linien: float)
 
-const RAEUME: PackedStringArray = ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test"]
+const RAEUME: PackedStringArray = ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie"]
 ## Welche Modelle zu einem Raum gehören: ihre Netze werden zur festen Hülle, sobald man den Raum zum ersten Mal sieht
 const HUELLE := {"chef": ["chef", "deko", "lobby"], "gang": ["lobby", "gang"], "chef2": ["chef2", "deko2"]}
 ## Im gebackenen Chefbüro stehen noch Tasse und Bücher, die es hier beweglich gibt: diese Stellen bekommen keine Hülle

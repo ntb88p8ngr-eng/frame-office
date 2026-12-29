@@ -20,6 +20,8 @@ const APPS := [
 	{"id": "finanzen", "name": "Finanzen", "icon": "finanzen", "farbe": Color(0.07, 0.38, 0.36)},
 	{"id": "insight", "name": "Insight", "icon": "insight", "farbe": Color(0.2, 0.16, 0.45)},
 	{"id": "testraum", "name": "Testraum", "icon": "testraum", "farbe": Color(0.05, 0.3, 0.34)},
+	{"id": "kino", "name": "Kino", "icon": "kino", "farbe": Color(0.42, 0.07, 0.1)},
+	{"id": "modelle", "name": "Modelle", "icon": "modelle", "farbe": Color(0.06, 0.26, 0.42)},
 	{"id": "github", "name": "GitHub", "icon": "github", "farbe": Color(0.13, 0.15, 0.2)},
 	{"id": "aufgaben", "name": "Taskmanager", "icon": "aufgaben", "farbe": Color(0.1, 0.35, 0.3)},
 	{"id": "dateien", "name": "Dateien", "icon": "dateien", "farbe": Color(0.13, 0.37, 0.8)},
@@ -135,6 +137,10 @@ func _ready() -> void:
 	if kennung == "chef":
 		Testraum.neue_fassung.connect(func(e: Dictionary, was: String) -> void:
 			hinweis("Neue Fassung zum Testen", "%s: %s" % [e.name, was], "Ansehen", func() -> void: oeffnen("testraum", e.kennung), 14.0))
+		Galerie.neues_modell.connect(func(e: Dictionary) -> void:
+			hinweis("3D-Modell fertig" if e.stand == "fertig" else "Neues 3D-Modell, noch in Arbeit", String(e.titel), "Ansehen", func() -> void: Galerie.vor_ort(e), 20.0))
+		Kino.neuer_film.connect(func(e: Dictionary) -> void:
+			hinweis("Der Film ist fertig" if e.stand == "fertig" else "Ein Zwischenstand liegt im Kino", String(e.titel), "Ins Kino", func() -> void: Kino.im_saal(e), 20.0))
 	get_viewport().gui_focus_changed.connect(_fokus)
 	_pfeil = Control.new()
 	_pfeil.mouse_filter = MOUSE_FILTER_IGNORE
@@ -161,6 +167,8 @@ static func start_app(k: String) -> Array:
 		return a if a[0] else []
 	if k in ["test1", "test2"]:                  # im Container die Auswahl, an der Werkbank das Protokoll
 		return ["testraum", "spiele" if k == "test1" else "protokoll"]
+	if k == "schnitt1":
+		return ["kino", "programm"]
 	if k.begins_with("statistik"):               # der Statistikraum zeigt von Anfang an etwas
 		var l := ziele("insight").map(func(z: Array) -> Array: return ["insight", z[0]])
 		l.append_array([["github", "commits"], ["ueberwachung", ""]])
@@ -185,7 +193,7 @@ static func monitorname(k: String) -> String:
 	var nr := k.lstrip("abcdefghijklmnopqrstuvwxyz_-")
 	if k == "chef2":
 		return "Zweites Chefbüro"
-	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "test": "Testraum, Schirm %s" % nr, "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
+	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "test": "Testraum, Schirm %s" % nr, "schnitt": "Schnittplatz im Animationsstudio", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
 
 
 func _start_app_oeffnen() -> void:

@@ -277,7 +277,7 @@ func liste() -> Array[Dictionary]:
 		l.append(w)
 	l.append_array([
 		Werk.werkzeug("agent_steuern", "Steuert eine Person im Büro: anhalten, weiterarbeiten lassen, ihre offene Frage beantworten, Aufgabe abbrechen oder entlassen.", {"name": Werk.feld("Name der Person"), "aktion": {"type": "string", "enum": ["pause", "weiter", "antworten", "abbrechen", "entlassen"]}, "text": Werk.feld("Bei antworten: die Antwort")}, ["name", "aktion"]),
-		Werk.werkzeug("agent_einstellen", "Stellt eine neue KI-Person ein, die in der Cloud arbeitet. Kostet Geld. Rollen: " + ", ".join(Team.ROLLEN.map(func(r: Dictionary) -> String: return r.name)), {"rolle": Werk.feld("Eine der Rollen"), "name": Werk.feld("Name, optional"), "aufgabe": Werk.feld("Erste Aufgabe, optional")}, ["rolle"]),
+		Werk.werkzeug("agent_einstellen", "Stellt eine neue KI-Person ein, die in der Cloud arbeitet. Kostet Geld. Rollen: " + ", ".join(Team.rollen().map(func(r: Dictionary) -> String: return r.name)), {"rolle": Werk.feld("Eine der Rollen"), "name": Werk.feld("Name, optional"), "aufgabe": Werk.feld("Erste Aufgabe, optional")}, ["rolle"]),
 		Werk.werkzeug("ziel_steuern", "Hält das ganze Büro an, lässt es weiterarbeiten oder schließt das Ziel ab.", {"aktion": {"type": "string", "enum": ["pause", "weiter", "abschliessen"]}}, ["aktion"]),
 		Werk.werkzeug("chef_bringen", "Bringt den Chef an einen Ort im Büro. Nur auf seine Bitte. Orte: " + ", ".join(Grundriss.orte.keys()), {"ort": Werk.feld("Kennung des Orts")}, ["ort"]),
 		Werk.werkzeug("fenster_schweben", "Öffnet ein schwebendes Chef-OS vor dem Chef, auf Wunsch mit einer App.", {"app": Werk.feld("Kennung der App, optional")}, []),

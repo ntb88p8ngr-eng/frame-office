@@ -3,6 +3,7 @@ uniform sampler2D licht_a : filter_linear_mipmap, repeat_disable;
 uniform sampler2D licht_b : filter_linear_mipmap, repeat_disable;
 uniform sampler2D licht_c : filter_linear_mipmap, repeat_disable, hint_default_black; // Stadt, immer an
 uniform vec2 schalter = vec2(1.0);   // Lampen, Lichtlinien
+uniform vec3 leinwand = vec3(1.0);   // färbt das dritte Licht: im Kino die Leinwand
 uniform float fugen = 0.0;           // Fliesen: Abstand der Fugen in Metern
 uniform mat4 nach_lokal = mat4(1.0); // gedrehte Räume rechnen im Maß ihres Vorbilds
 uniform vec3 kasten_min = vec3(-5.0, 0.0, -6.0);
@@ -53,7 +54,7 @@ void fragment() {
 	}
 	vec3 warm = vec3(warm_staerke * schalter.x);
 	vec3 akzent = akzent_licht * schalter.y;
-	vec3 licht = texture(licht_a, UV2, -0.5).rgb * warm + texture(licht_b, UV2, -0.5).rgb * akzent + texture(licht_c, UV2, -0.5).rgb;
+	vec3 licht = texture(licht_a, UV2, -0.5).rgb * warm + texture(licht_b, UV2, -0.5).rgb * akzent + texture(licht_c, UV2, -0.5).rgb * leinwand;
 	warm = max(warm, vec3(0.10));         // Spiegelungen der Stadt bleiben auch ohne Lampen
 
 	// Glanz ohne Spiegelbild: Die Umgebung wird stark verwischt in Richtung der Flächennormale gelesen.

@@ -4,7 +4,8 @@ extends RefCounted
 
 const ZUSTAENDE := {"kommt": "Kommt gerade", "bereit": "Bereit", "denkt": "Denkt nach", "arbeitet": "Arbeitet", "wartet": "Wartet", "frage": "Hat eine Frage", "pause": "Pause", "fehler": "Fehler"}
 const PROTOKOLL := 160
-const RAEUME := {"team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung"}
+const TEAMRAEUME: PackedStringArray = ["team_west", "team_ost", "atelier"]
+const RAEUME := {"team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung", "atelier": "Animationsstudio"}
 
 var id := ""
 var name := ""
@@ -42,7 +43,16 @@ var cloud := {}                    ## Sitzung in der Cloud: {"sitzung", "letztes
 
 
 func raum() -> String:
-	return "team_west" if platz < 4 else "team_ost" if platz < 8 else "leiter"
+	return raum_von(platz)
+
+
+## Bei Animationsprojekten arbeitet das Team im Studio auf Etage 44
+static func raum_von(nr: int) -> String:
+	return "leiter" if nr >= 8 else "atelier" if Team.im_studio() else "team_west" if nr < 4 else "team_ost"
+
+
+static func platzname(nr: int) -> String:
+	return "%s, Platz %d" % [RAEUME[raum_von(nr)], nr + 1 if raum_von(nr) == "atelier" else nr % 4 + 1]
 
 
 func ist_leiter() -> bool:

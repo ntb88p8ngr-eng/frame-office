@@ -6,6 +6,10 @@ var feld: TextEdit
 var _tun: Callable
 
 
+func beispiel(t: String) -> void:
+	feld.placeholder_text = t
+
+
 func _init(platzhalter: String, schrift: int, tun: Callable, knopf := "Abschicken", vorgabe := "", hoehe := 170) -> void:
 	_tun = tun
 	size_flags_horizontal = SIZE_EXPAND_FILL

@@ -95,6 +95,10 @@ func _oeffnen(p: String, ist_ordner: bool) -> void:
 			os.oeffnen("fotos", p)
 		"mp3", "ogg", "wav":
 			os.oeffnen("musik", p)
+		var x when x in Film.ENDUNGEN:
+			os.oeffnen("kino", p)
+		var x when x in Modell.ENDUNGEN:
+			os.oeffnen("modelle", p)
 		_:
 			var f := FileAccess.open(p, FileAccess.READ)
 			if f == null:

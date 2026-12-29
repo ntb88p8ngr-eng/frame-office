@@ -27,7 +27,7 @@ func _aufzug(h: Node3D) -> void:
 	for i in 40:
 		sp._gehen(Vector3(0.05, 0, 0))
 	p._soll("In die Kabine gelaufen", _wo(h) == "aufzug0", sp.kamera.global_position)
-	h.fahrstuhl.fahren(0)
+	h.fahrstuhl.fahren(0, 43)
 	await p._warte(4.6)
 	p._soll("Auf Etage 43 angekommen", _wo(h) == "aufzug2" and h.fahrstuhl._offen[2] and not h.fahrstuhl._offen[0], sp.kamera.global_position)
 	for i in 60:
@@ -35,6 +35,28 @@ func _aufzug(h: Node3D) -> void:
 	p._soll("Ins Foyer gelaufen", _wo(h) == "foyer", sp.kamera.global_position)
 	h.welt.sicht(Vector2(7.2, 60))
 	p._soll("Vom Foyer aus ist Etage 42 ausgeblendet", h.welt.raeume.foyer.visible and h.welt.raeume.statistik.visible and not h.welt.raeume.gang.visible and not h.welt.raeume.chef.visible, h.welt.sichtbar.keys())
+	sp.versetzen(Vector3(10.15, 0, 60.72), -PI / 2)
+	await p._warte(0.6)
+	h.fahrstuhl.fahren(2, 44)
+	await p._warte(4.6)
+	p._soll("Weiter auf Etage 44", _wo(h) == "aufzug4" and h.fahrstuhl._offen[4], sp.kamera.global_position)
+	for i in 60:
+		sp._gehen(Vector3(-0.05, 0, 0))
+	p._soll("Ins Filmfoyer gelaufen", _wo(h) == "filmfoyer", sp.kamera.global_position)
+	sp.versetzen(Vector3(6.4, 0, 121.7), PI / 2)
+	for i in 50:
+		sp._gehen(Vector3(-0.05, 0, 0))
+	p._soll("Durch den Vorhang ins Kino", _wo(h) == "kino", sp.kamera.global_position)
+	sp.versetzen(Vector3(7.2, 0, 115.4), 0.0)
+	for i in 50:
+		sp._gehen(Vector3(0, 0, -0.05))
+	p._soll("Durch die Glastür ins Animationsstudio", _wo(h) == "atelier", sp.kamera.global_position)
+	sp.versetzen(Vector3(8.6, 0, 116.3), -PI / 2)
+	for i in 60:
+		sp._gehen(Vector3(0.05, 0, 0))
+	p._soll("Durch das Lichttor in die Modellgalerie", _wo(h) == "galerie", sp.kamera.global_position)
+	h.welt.sicht(Vector2(7.2, 119))
+	p._soll("Vom Filmfoyer aus sind die anderen Etagen ausgeblendet", h.welt.raeume.filmfoyer.visible and h.welt.raeume.atelier.visible and not h.welt.raeume.foyer.visible and not h.welt.raeume.gang.visible, h.welt.sichtbar.keys())
 
 
 func _raeume(h: Node3D) -> void:

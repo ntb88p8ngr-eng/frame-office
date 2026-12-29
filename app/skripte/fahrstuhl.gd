@@ -1,16 +1,18 @@
 class_name Fahrstuhl
 extends Node3D
 ## Die Aufzüge für den Spieler: Türen öffnen, wenn man davorsteht; drinnen wählt man die Etage.
-## Etage 43 steht 60 m weiter südlich. Beim Fahren schließt die Tür, man wird im selben Abstand zur Kabine versetzt, die Tür geht auf.
+## Die Etagen stehen je 60 m weiter südlich nebeneinander. Beim Fahren schließt die Tür, man wird im selben Abstand zur Kabine
+## versetzt, die Tür geht auf. Kabine 0 und 1 gehören zu Etage 42, 2 und 3 zu 43, 4 und 5 zu 44.
 
 const WEG := 60.0
+const ETAGEN := [[44, "Animationsstudio · Kino · Modellgalerie"], [43, "Statistik · Meditation · Gaming · Testraum"], [42, "Büro"]]      ## oben zuerst, wie auf der Tafel
 const FAHRT := 2.3
 
 signal gefahren(etage: int)
 
 var schirme: Array[Schirm] = []
 var _haupt: Node3D
-var _offen: Array[bool] = [false, false, false, false]
+var _offen: Array[bool] = [false, false, false, false, false, false]
 var _faehrt := -1
 var _seit := 0.0
 
@@ -20,7 +22,7 @@ func _init(h: Node3D) -> void:
 
 
 func _ready() -> void:
-	for i in 4:
+	for i in 6:
 		var s := Schirm.new(Vector2i(300, 430), Vector2(0.15, 0.215))
 		s.nimmt_tasten = false
 		# an der Seitenwand der Kabine, auf Handhöhe
@@ -34,8 +36,9 @@ func _ready() -> void:
 		schirme.append(s)
 
 
+@warning_ignore("integer_division")
 static func _kabine(i: int) -> Vector3:
-	return Vector3(10.15, 0, (0.72 if i % 2 == 0 else -0.72) + (WEG if i > 1 else 0.0))
+	return Vector3(10.15, 0, (0.72 if i % 2 == 0 else -0.72) + WEG * (i / 2))
 
 
 func _tafel(s: Schirm, i: int) -> void:
@@ -46,31 +49,31 @@ func _tafel(s: Schirm, i: int) -> void:
 	s.ansicht.add_child(p)
 	var v := UI.spalte(14)
 	p.add_child(v)
-	var hier := 42 if i < 2 else 43
-	for e: Array in [[43, "Statistik\nMeditation\nGaming"], [42, "Büro"]]:
-		var b := UI.knopf("%d  %s" % [e[0], (e[1] as String).replace("\n", " · ")], func() -> void:
+	@warning_ignore("integer_division")
+	var hier := 42 + i / 2
+	for e: Array in ETAGEN:
+		var b := UI.knopf("%d  %s" % e, func() -> void:
 			if e[0] != hier:
-				fahren(i), e[0] == hier, 26)
+				fahren(i, e[0]), e[0] == hier, 24)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size = Vector2(0, 176)
+		b.custom_minimum_size = Vector2(0, 116)
 		v.add_child(b)
 	s.zeichnen()
 
 
-func fahren(i: int) -> void:
+func fahren(i: int, etage: int) -> void:
 	if _faehrt >= 0:
 		return
 	_faehrt = i
-	var ziel := (i + 2) % 4
+	var ziel := (etage - 42) * 2 + i % 2
 	_tuer(i, false)
 	await get_tree().create_timer(1.0).timeout
 	Klang.spiele("fahrstuhl", _kabine(i) + Vector3(0, 2.0, 0), 0.8)
 	await get_tree().create_timer(FAHRT).timeout
 	var sp: Spieler = _haupt.spieler
-	var d := WEG if ziel > i else -WEG
-	sp.verschieben(Vector3(0, 0, d))
+	sp.verschieben(Vector3(0, 0, _kabine(ziel).z - _kabine(i).z))
 	_haupt.lebendig.versetzt()
-	gefahren.emit(43 if ziel > 1 else 42)
+	gefahren.emit(etage)
 	await get_tree().create_timer(0.5).timeout
 	_faehrt = -1
 	_tuer(ziel, true)
@@ -90,7 +93,7 @@ func _process(dt: float) -> void:
 		return
 	_seit = 0
 	var k: Vector3 = _haupt.spieler.kamera.global_position
-	for i in 4:
+	for i in 6:
 		var m := _kabine(i)
 		schirme[i].visible = k.distance_to(m) < 4.0
 		_tuer(i, Vector2(k.x - 9.7, k.z - m.z).length() < (1.55 if _offen[i] else 1.25))

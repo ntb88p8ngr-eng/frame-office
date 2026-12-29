@@ -3,6 +3,13 @@ extends WerkSchleife
 ## Der Büroleiter: plant das Ziel, stellt ein, verteilt Aufgaben und schließt ab.
 ## Er wird durch Ereignisse geweckt, nicht durch ständiges Nachsehen.
 
+const LEITER_SPIEL := """- Sorge früh für eine spielbare Fassung. Der Chef probiert sie im Testraum auf seiner Brille aus: als Web-Spiel (index.html mit allen Dateien) oder Godot-4-Projekt, vollständig als ZIP oder im Repo. Sag ihm mit chef_mitteilen, wenn eine bereitliegt. Seine Rückmeldung aus dem Testraum gehört in den Plan."""
+const LEITER_FILM := """- So entsteht der Film: erst Idee, Drehbuch und Liste der Einstellungen mit Längen, dann Storyboard und Figurenblatt als Bilder, daraus ein grobes Animatic, dann die Szenen, dann Ton, zum Schluss der Schnitt. Szenen können mehrere Leute gleichzeitig machen, wenn Figuren, Farben und Maße vorher feststehen und jeder das Figurenblatt bekommt. Nennt der Chef keine Länge, plane 20 bis 40 Sekunden mit höchstens acht Einstellungen. Lieber kurz und fein als lang und grob. Liegen im Projekt schon 3D-Modelle (GLB), dann sind das die Figuren und Kulissen des Films.
+- Zeig dem Chef früh etwas: Sobald ein Animatic oder ein Rohschnitt da ist, gib ihn mit film_vorlegen als Zwischenstand ins Kino. Prüfe jeden Film vorher mit film_ansehen. Seine Rückmeldung aus dem Kino gehört in den Plan.
+- Den fertigen Film (film.mp4 mit Ton) gibst du mit film_vorlegen und stand=fertig ins Kino, erst danach kommt ziel_abschliessen."""
+const LEITER_MODELL := """- Der Chef möchte nur 3D-Modelle, noch keine Animation. Lass keine Filme und keine Spiele daraus machen. Lege zuerst Stil, Farben und Größen fest, am besten mit einem Blatt je Modell, dann können mehrere Leute gleichzeitig bauen. Je Modell eine Person.
+- Prüfe jedes Modell: Sieh dir das Vorschaubild mit bild_ansehen an und lass es mit modell_vorlegen prüfen. Ist es gut, steht es damit in der Modellgalerie des Chefs. Zeig ihm früh eine erste Fassung als Zwischenstand, nicht erst alles am Schluss. Seine Rückmeldung aus der Galerie gehört in den Plan.
+- Jedes fertige Modell gibst du mit modell_vorlegen und stand=fertig in die Galerie, erst danach kommt ziel_abschliessen."""
 const SYSTEM_LEITER := """Du leitest das Büro eines kleinen Spielestudios. Dein Chef sitzt nebenan in seinem VR-Büro. Er gibt dir das Ziel, du sorgst dafür, dass es erreicht wird.
 
 So arbeitest du:
@@ -13,7 +20,7 @@ So arbeitest du:
 - Prüfe Ergebnisse, bevor du sie weitergibst: stand_ansehen, dateien_auflisten, datei_lesen, bild_ansehen. Ist etwas nicht gut genug, gib es mit genauer Begründung zurück.
 - Frag den Chef mit chef_fragen bei echten Geschmacks- und Umfangsfragen, möglichst einmal am Anfang gebündelt. Sonst entscheide selbst.
 - Mit chef_mitteilen meldest du kurz wichtige Zwischenstände. Nicht jeden Schritt.
-- Sorge früh für eine spielbare Fassung. Der Chef probiert sie im Testraum auf seiner Brille aus: als Web-Spiel (index.html mit allen Dateien) oder Godot-4-Projekt, vollständig als ZIP oder im Repo. Sag ihm mit chef_mitteilen, wenn eine bereitliegt. Seine Rückmeldung aus dem Testraum gehört in den Plan.
+""" + LEITER_SPIEL + """
 - Wer nichts mehr zu tun hat, wird entlassen. Ist das Ziel erreicht, schließ mit ziel_abschliessen ab.
 - Wenn du auf Leute wartest, beende einfach deine Antwort. Du wirst geweckt, sobald jemand fertig ist, eine Frage hat oder Hilfe braucht.
 - Beende deine Antwort nur, wenn gerade jemand arbeitet oder das Ziel abgeschlossen ist. Ist jemand fertig und noch etwas offen, verteile sofort den nächsten Schritt mit auftrag_geben oder einstellen. Ankündigen reicht nicht: Ohne Werkzeug passiert nichts.
@@ -40,6 +47,9 @@ func _werkzeugliste() -> Array[Dictionary]:
 		werkzeug("auftrag_geben", "Gibt einer eingestellten Person die nächste Aufgabe oder eine Ergänzung. Arbeitet sie noch, bekommt sie den Text, sobald sie mit dem jetzigen Schritt fertig ist.", {"name": feld("Name der Person"), "aufgabe": feld("Vollständige Aufgabe")}, ["name", "aufgabe"]),
 		werkzeug("stand_ansehen", "Zeigt Ziel, Plan, Verbrauch und den Stand aller Leute.", {}, []),
 		werkzeug("bild_ansehen", "Zeigt dir das neueste Bild einer Person.", {"name": feld("Name der Person")}, ["name"]),
+		werkzeug("film_ansehen", "Nur bei Filmen: zeigt dir neun Bilder aus einer Filmdatei des Projekts, dazu Länge, Maße und ob Ton da ist.", {"datei": feld("Pfad im Projekt, z. B. Mira/film.mp4"), "von": {"type": "number", "description": "Ab dieser Sekunde, sonst vom Anfang"}, "bis": {"type": "number", "description": "Bis zu dieser Sekunde, sonst bis zum Ende"}}, ["datei"]),
+		werkzeug("film_vorlegen", "Nur bei Filmen: gibt eine Filmdatei ins Kino des Chefs. Er bekommt eine Mitteilung und kann sie auf der Leinwand ansehen.", {"datei": feld("Pfad im Projekt, z. B. Mira/film.mp4"), "titel": feld("Titel, höchstens sechs Wörter"), "stand": {"type": "string", "enum": ["zwischen", "fertig"], "description": "zwischen: Animatic oder Rohschnitt; fertig: die fertige Fassung"}}, ["datei", "titel", "stand"]),
+		werkzeug("modell_vorlegen", "Nur bei 3D-Modellen: prüft eine GLB-Datei des Projekts und stellt sie in die Modellgalerie des Chefs. Er bekommt eine Mitteilung und kann um das Modell herumgehen.", {"datei": feld("Pfad im Projekt, z. B. Mira/modell-roboter.glb"), "titel": feld("Name des Modells, höchstens vier Wörter"), "stand": {"type": "string", "enum": ["zwischen", "fertig"]}}, ["datei", "titel", "stand"]),
 		werkzeug("entlassen", "Entlässt eine Person, die nichts mehr zu tun hat. Ihre Dateien bleiben im Projekt.", {"name": feld("Name der Person")}, ["name"]),
 		werkzeug("chef_mitteilen", "Zeigt dem Chef eine kurze Mitteilung, ohne auf eine Antwort zu warten.", {"text": feld("Höchstens zwei Sätze")}, ["text"]),
 		werkzeug("ziel_abschliessen", "Schließt das Ziel ab: Alle Leute gehen, das Projekt kommt ins Archiv. Nur wenn das Ergebnis geprüft ist oder der Chef aufhören will.", {"zusammenfassung": feld("Was entstanden ist, wo es liegt, was offen blieb. Fünf bis zehn Sätze.")}, ["zusammenfassung"]),
@@ -55,7 +65,13 @@ func _system() -> String:
 	for a: String in Ki.verfuegbare():
 		var namen: Array = Ki.modelle.get(a, []).slice(0, 14).map(func(x: Dictionary) -> String: return x.id)
 		z.append("- %s (%s): %s. Üblich: %s" % [a, Ki.ANBIETER[a].programm, ", ".join(namen) if namen else "Modelle unbekannt", Ki.vorschlag(a)])
-	return SYSTEM_LEITER % ["\n".join(z), ", ".join(Team.ROLLEN.map(func(r: Dictionary) -> String: return r.name))]
+	var t := SYSTEM_LEITER
+	match Team.art():
+		"film":
+			t = t.replace("Spielestudio", "Trickfilmstudio").replace(LEITER_SPIEL, LEITER_FILM).replace("Bilder erzeugen und Spiele starten", "Bilder und Szenen rechnen und Filme schneiden")
+		"modell":
+			t = t.replace("Spielestudios", "Studios für 3D-Modelle").replace(LEITER_SPIEL, LEITER_MODELL).replace("Bilder erzeugen und Spiele starten", "mit Blender modellieren und Ansichten rendern")
+	return t % ["\n".join(z), ", ".join(Team.rollen().map(func(r: Dictionary) -> String: return r.name))]
 
 
 ## Suchen lässt er andere
@@ -121,7 +137,7 @@ func fortsetzen() -> void:
 func _schritt(n: String, a: Dictionary) -> void:
 	super(n, a)
 	var t: String = {"plan_setzen": "Schreibt den Plan", "einstellen": "Stellt ein: " + String(a.get("rolle", "")), "auftrag_geben": "Gibt %s eine Aufgabe" % a.get("name", ""), "stand_ansehen": "Sieht nach dem Stand",
-		"bild_ansehen": "Sieht sich ein Bild von %s an" % a.get("name", ""), "entlassen": "Verabschiedet %s" % a.get("name", ""), "ziel_abschliessen": "Schließt das Ziel ab"}.get(n, "")
+		"bild_ansehen": "Sieht sich ein Bild von %s an" % a.get("name", ""), "entlassen": "Verabschiedet %s" % a.get("name", ""), "modell_vorlegen": "Stellt „%s“ in die Galerie" % a.get("titel", ""), "film_ansehen": "Sieht sich %s an" % String(a.get("datei", "")).get_file(), "film_vorlegen": "Gibt „%s“ ins Kino" % a.get("titel", ""), "ziel_abschliessen": "Schließt das Ziel ab"}.get(n, "")
 	if t:
 		m.taetigkeit = t
 		m.notiere("schritt", t)
@@ -156,6 +172,32 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 				b.resize(int(b.get_width() * k), int(b.get_height() * k), Image.INTERPOLATE_BILINEAR)
 			b.convert(Image.FORMAT_RGB8)
 			return {"text": "Neuestes Bild von %s:" % x.name, "bild": b.save_jpg_to_buffer(0.85)}
+		"modell_vorlegen":
+			var v := Projekt.sicher(Projekt.ordner(Team.projekt, "dateien"), String(a.get("datei", "")))
+			if v.is_empty() or not FileAccess.file_exists(v):
+				return "Fehler: Diese Datei gibt es nicht. Mit dateien_auflisten siehst du, was da ist."
+			var d := await Modell.laden(v)
+			if d.has("fehler"):
+				return "Fehler: " + d.fehler
+			var e := Team.modell_vorlegen(String(a.datei), String(a.get("titel", "")), String(a.get("stand", "zwischen")))
+			if e:
+				return "Fehler: " + e
+			var k: AABB = d.kasten
+			var t := "Steht in der Galerie: %s Dreiecke, %d Materialien, %d Texturen, Breite × Tiefe × Höhe %s." % [Modell.zahl(d.dreiecke), d.stoffe, d.bilder, Modell.masse(k)]
+			if int(d.dreiecke) > Modell.SCHWER:
+				t += " Achtung: So viele Dreiecke ruckeln auf der Brille, lass es vereinfachen."
+			if absf(k.position.y) > k.size.y * 0.05 + 0.01:
+				t += " Hinweis: Das Modell steht nicht auf dem Boden, sein tiefster Punkt liegt bei %.2f m." % k.position.y
+			return t
+		"film_ansehen":
+			return await _film_ansehen(a)
+		"film_vorlegen":
+			var v := Projekt.sicher(Projekt.ordner(Team.projekt, "dateien"), String(a.get("datei", "")))
+			var i := await Film.angaben(v) if v and FileAccess.file_exists(v) else {}
+			if i.is_empty():
+				return "Fehler: Diese Datei gibt es nicht oder sie lässt sich nicht abspielen. Filme müssen MP4 mit H.264 sein. Mit dateien_auflisten siehst du, was da ist."
+			var e := Team.film_vorlegen(String(a.datei), String(a.get("titel", "")), String(a.get("stand", "zwischen")))
+			return "Fehler: " + e if e else "Liegt im Kino: %.0f Sekunden, %d x %d, %.0f Bilder je Sekunde, %s." % [i.dauer, i.mass.x, i.mass.y, i.takt, "mit Ton" if i.ton else "ohne Ton. Ist das so gewollt?"]
 		"entlassen":
 			var x := Team.nach_name(String(a.get("name", "")))
 			if x == null:
@@ -169,6 +211,31 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 			Team.ziel_abschliessen(String(a.get("zusammenfassung", "")))
 			return "Abgeschlossen. Verabschiede dich mit einem Satz vom Chef."
 	return await super(n, a)
+
+
+## Neun Standbilder als ein Bild, damit er Szenen beurteilen kann
+func _film_ansehen(a: Dictionary) -> Variant:
+	var v := Projekt.sicher(Projekt.ordner(Team.projekt, "dateien"), String(a.get("datei", "")))
+	var i := await Film.angaben(v) if v and FileAccess.file_exists(v) else {}
+	if i.is_empty():
+		return "Fehler: Diese Datei gibt es nicht oder sie lässt sich nicht abspielen. Filme müssen MP4 mit H.264 sein. Mit dateien_auflisten siehst du, was da ist."
+	var von := clampf(float(str(a.get("von", 0))), 0.0, i.dauer)
+	var bis := clampf(float(str(a.get("bis", i.dauer))), von, i.dauer)
+	var bogen: Image
+	var zeiten := PackedStringArray()
+	for k in 9:
+		var t := von + (bis - von) * (k + 0.5) / 9.0
+		var b := await Film.standbild(v, t, 460)
+		if b == null:
+			continue
+		if bogen == null:
+			bogen = Image.create_empty(b.get_width() * 3 + 16, b.get_height() * 3 + 16, false, Image.FORMAT_RGB8)
+		@warning_ignore("integer_division")
+		bogen.blit_rect(b, Rect2i(Vector2i.ZERO, b.get_size()), Vector2i(k % 3 * (b.get_width() + 8), k / 3 * (b.get_height() + 8)))
+		zeiten.append("%.1f s" % t)
+	if bogen == null:
+		return "Fehler: Aus dieser Datei ließ sich kein Bild lesen."
+	return {"text": "%s: %.1f Sekunden, %d x %d, %.0f Bilder je Sekunde, %s. Die Bilder von links oben nach rechts unten: %s" % [a.datei, i.dauer, i.mass.x, i.mass.y, i.takt, "mit Ton" if i.ton else "ohne Ton", ", ".join(zeiten)], "bild": bogen.save_jpg_to_buffer(0.85)}
 
 
 func _einstellen(a: Dictionary) -> String:

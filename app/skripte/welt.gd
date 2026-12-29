@@ -41,10 +41,14 @@ const MODELLE := {
 	"medi": ["raum_medi", "medi", Vector3(2, 0, 64.2), Vector3(12, 3.4, 74.2), Vector3(6.6, 1.5, 69.6), "medi", ["medi"]],
 	"kammer": ["raum_kammer", "kammer", Vector3(9.6, 0, 56.05), Vector3(12.5, 2.55, 58.45), Vector3(11.0, 1.3, 57.25), "kammer", ["kammer"]],
 	"test": ["raum_test", "test", Vector3(5, 0, 47), Vector3(12.5, 3.4, 55.94), Vector3(8.6, 1.5, 52.7), "test", ["test"]],
+	"filmfoyer": ["raum_filmfoyer", "filmfoyer", Vector3(5, 0, 114), Vector3(9.4, 3.4, 124), Vector3(7.2, 1.5, 119.2), "filmfoyer", ["filmfoyer", "aufzug4", "aufzug5", "kino", "atelier", "galerie", "galerietor"]],
+	"galerie": ["raum_galerie", "galerie", Vector3(11.1, 0, 114.1), Vector3(17.1, 4.3, 124), Vector3(13.0, 1.6, 121.6), "galerie", ["galerie"]],
+	"kino": ["raum_kino", "kino", Vector3(-8, 0, 115), Vector3(4.9, 5.2, 124), Vector3(-1.6, 2.0, 119.5), "kino", ["kino"]],
+	"atelier": ["raum_atelier", "atelier", Vector3(-3.5, 0, 103.7), Vector3(11.5, 3.4, 113.94), Vector3(5.0, 1.6, 111.0), "atelier", ["atelier"]],
 	"deko2": ["raum_deko", "", Vector3(-5, 0, -6), Vector3(9.4, 3.4, 6), Vector3(0.2, 1.45, 0), "chef2", ["chef2", "gang_sued"]],
 }
 ## Raumname für Dinge und Figuren zu den Zimmern des Grundrisses
-const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang", "aufzug2": "foyer", "aufzug3": "foyer"}
+const RAUM_VON := {"lobby": "gang", "gang_sued": "gang", "gang_nord": "gang", "aufzug0": "gang", "aufzug1": "gang", "aufzug2": "foyer", "aufzug3": "foyer", "aufzug4": "filmfoyer", "aufzug5": "filmfoyer", "galerietor": "filmfoyer"}
 
 const VOR_DER_WAND := 0.12
 const HAUS_UNTEN := -156.0
@@ -58,6 +62,7 @@ var sichtbar := {}
 static var _karten := {}
 var _stoffe := {}                   ## Schaltername -> Materialien
 var _schalter := {}
+var _schein := {}
 var _lichtwerte := {}
 var _spiegel: Node3D
 var _spiegel_stufe := 1
@@ -74,6 +79,7 @@ func _ready() -> void:
 	anker = JSON.parse_string(FileAccess.get_file_as_string("res://assets/anker.json"))
 	lagen = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fluegel.json"))
 	lagen.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/anbau.json")))
+	lagen.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/filmetage.json")))
 	_lichtwerte = JSON.parse_string(FileAccess.get_file_as_string("res://assets/raumlicht.json"))
 	Grundriss.laden()
 	stadt = load("res://assets/stadt.jpg")
@@ -97,7 +103,7 @@ func _ready() -> void:
 	add_child(_spiegel)
 	_fassade()
 	_aufzugtueren()
-	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test"]:
+	for s in ["chef", "gang", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "foyer", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie"]:
 		var w: Array = (Einst.hole("licht_raeume") as Dictionary).get(s, [1.0, 1.0])
 		licht(s, w[0], w[1], false)
 
@@ -165,6 +171,15 @@ func licht(raum: String, lampen: float, linien: float, merken := true) -> void:
 	licht_geaendert.emit(raum)
 
 
+## Das dritte Licht eines Raums färben. Im Kino ist das der Schein der Leinwand, überall sonst die Stadt (bleibt weiß).
+func schein(raum: String, farbe: Vector3) -> void:
+	if (_schein.get(raum, Vector3.ONE) as Vector3).distance_squared_to(farbe) < 1e-6:
+		return
+	_schein[raum] = farbe
+	for m: ShaderMaterial in _stoffe.get(raum, []):
+		m.set_shader_parameter("leinwand", farbe)
+
+
 func schalter(raum: String) -> Vector2:
 	return _schalter.get(raum, Vector2.ONE)
 
@@ -174,7 +189,7 @@ func raumlicht(raum: String, geschaltet := true) -> Array:
 	var k: Dictionary = _lichtwerte.get({"team_west": "team", "team_ost": "team", "chef2": "chef"}.get(raum, raum), _lichtwerte.chef)
 	var s := schalter(raum) if geschaltet else Vector2.ONE
 	var v := func(n: String) -> Vector3: return Vector3(k[n][0], k[n][1], k[n][2])
-	return [v.call("a") * s.x, v.call("b") * s.y, v.call("c")]
+	return [v.call("a") * s.x, v.call("b") * s.y, v.call("c") * (_schein.get(raum, Vector3.ONE) as Vector3)]
 
 
 # ------------------------------------------------------------------ Sicht
@@ -317,8 +332,10 @@ func _fassade() -> void:
 
 # ------------------------------------------------------------------ Aufzüge
 func _aufzugtueren() -> void:
-	for i in 4:
+	for i in 6:
 		var paar := []
+		@warning_ignore("integer_division")
+		var flur: String = ["gang", "foyer", "filmfoyer"][i / 2]
 		for s in 2:
 			var m := MeshInstance3D.new()
 			var q := BoxMesh.new()
@@ -328,9 +345,9 @@ func _aufzugtueren() -> void:
 			var stoff := ShaderMaterial.new()
 			stoff.shader = load("res://shader/aufzugtuer.gdshader")
 			m.material_override = stoff
-			(_stoffe.get_or_add("gang" if i < 2 else "foyer", []) as Array).append(stoff)
-			raeume["gang" if i < 2 else "foyer"].add_child(m)
-			var t := lage("aufzugtuer%d" % i if i < 2 else "aufzugtuer43_%d" % (i - 2))
+			(_stoffe.get_or_add(flur, []) as Array).append(stoff)
+			raeume[flur].add_child(m)
+			var t := lage(["aufzugtuer%d", "aufzugtuer43_%d", "aufzugtuer44_%d"][i / 2] % (i % 2))
 			m.set_meta("zu", t.origin + Vector3(0, 0, -0.29 + s * 0.58))
 			m.set_meta("auf", t.origin + Vector3(0, 0, -0.29 + s * 0.58 + (s * 2 - 1) * 0.55))
 			m.position = m.get_meta("zu")

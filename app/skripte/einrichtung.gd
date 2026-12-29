@@ -45,7 +45,7 @@ func schirme() -> Array[Schirm]:
 
 
 func _sicht() -> void:
-	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer", "test"]:
+	for r in ["chef", "team_west", "team_ost", "leiter", "gym", "archiv", "treff", "kantine", "wc", "chef2", "statistik", "medi", "kammer", "test", "filmfoyer", "kino", "atelier", "galerie"]:
 		var an := _welt.zeigt(r)
 		if an and not _gebaut.has(r):
 			_gebaut[r] = true
@@ -62,7 +62,7 @@ func _bauen(r: String) -> void:
 	match r:
 		"team_west", "team_ost":
 			for i in 4:
-				_setze(r, "team_pc%d" % i, KLEIN, ArbeiterSchirm.new(i + (4 if r == "team_ost" else 0)))
+				_setze(r, "team_pc%d" % i, KLEIN, ArbeiterSchirm.new(i + (4 if r == "team_ost" else 0), r))
 			_setze(r, "tv_team", BREIT, Dashboard.new(r))
 		"leiter":
 			for i in 3:
@@ -119,6 +119,33 @@ func _bauen(r: String) -> void:
 			var s := _chefos(r, "test1", "test1", 1.0)
 			_chefos(r, "test2", "test2", 0.0)
 			_knoten[r].add_child(Testpult.new(s.ansicht.get_child(0) as ChefOS, _welt))
+		"atelier":
+			for i in Team.PLAETZE:
+				_setze(r, "atelier_pc%d" % i, KLEIN, ArbeiterSchirm.new(i, r))
+			_setze(r, "tv_atelier", BREIT, Dashboard.new(r))
+			_setze(r, "storyboard", BREIT, Storyboard.new())
+			_chefos(r, "schnitt1", "schnitt1", 1.0)
+			_knoten[r].add_child(Wundertrommel.new(_welt))
+		"filmfoyer":
+			for i in 3:
+				var b: float = _welt.lagen["filmplakat%d" % i][4]
+				var s := Schirm.new(Vector2i(520, 780), Vector2(b, b * 1.5))
+				s.nimmt_tasten = false
+				s.transform = _welt.lage("filmplakat%d" % i)
+				_fuellen(s, Filmplakat.new(i))
+				_knoten[r].add_child(s)
+				_schirme[r].append(s)
+		"galerie":
+			_setze(r, "modell_tafel", BREIT, Modelltafel.new())
+			var pult := _setze(r, "modell_pult", KLEIN, Modellpult.new())
+			pult.transform = pult.transform * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-52.0)), Vector3.ZERO)      # liegt schräg im Pult
+			pult.nimmt_tasten = false
+			_knoten[r].add_child(Modellbuehne.new(_haupt))
+		"kino":
+			var s := _setze(r, "kino1", BREIT, Leinwand.new())
+			s.eigener_faktor = 1.0
+			s.schaerfen()
+			_knoten[r].add_child(Kinosaal.new(_haupt, s))
 		_:
 			_setze(r, "tv_" + r, BREIT, Dashboard.new(r))
 

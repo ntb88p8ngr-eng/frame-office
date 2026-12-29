@@ -3,6 +3,7 @@ extends MitTastatur
 ## PC eines Agents, 1280x720: Aufgabe, laufender Prompt, was gerade passiert, letztes Bild, Frage an den Chef.
 
 var platz: int
+var raum := ""                     ## hier steht der Bildschirm; arbeitet das Team woanders, bleibt der Platz leer
 var m: Mitarbeiter
 var _seite: Control
 var _kopf: HBoxContainer
@@ -21,15 +22,18 @@ var _frage: PanelContainer
 var _links: VBoxContainer
 var _fragenr := ""
 var _stand := ""
+var _war_hier := true
 
 
-func _init(platz_ := 0) -> void:
+func _init(platz_ := 0, raum_ := "") -> void:
 	platz = platz_
+	raum = raum_
 
 
 func aufbauen() -> void:
 	Team.eingestellt.connect(_wechsel)
 	Team.entlassen.connect(_wechsel)
+	Team.projekt_geaendert.connect(func() -> void: _wechsel(null))
 	Team.geaendert.connect(func(x: Mitarbeiter) -> void:
 		if x == m:
 			_auffrischen())
@@ -50,9 +54,11 @@ func aufbauen() -> void:
 func _wechsel(x: Mitarbeiter) -> void:
 	if x and x.platz != platz:
 		return
-	var neu := Team.auf_platz(platz)
-	if neu == m and _seite:
+	var hier := _hier()
+	var neu := Team.auf_platz(platz) if hier else null
+	if neu == m and _seite and hier == _war_hier:
 		return
+	_war_hier = hier
 	m = neu
 	if _seite:
 		_seite.queue_free()
@@ -70,18 +76,25 @@ func _wechsel(x: Mitarbeiter) -> void:
 	bewegt()
 
 
+func _hier() -> bool:
+	return raum.is_empty() or Mitarbeiter.raum_von(platz) == raum
+
+
 func _leer() -> void:
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_seite.add_child(c)
 	var v := UI.spalte(16)
 	c.add_child(v)
-	var a := UI.text("Platz frei", 64, 640)
+	var hier := _hier()
+	var a := UI.text("Platz frei" if hier else "Gerade nicht besetzt", 64 if hier else 52, 640)
 	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(a)
-	var b := UI.text("%s, Platz %d" % [Mitarbeiter.RAEUME["team_west" if platz < 4 else "team_ost"], platz % 4 + 1], 28, 440, UI.LEISE)
+	var b := UI.text(Mitarbeiter.platzname(platz) if hier else "Das Team arbeitet am Spiel in den Teamräumen auf Etage 42." if raum == "atelier" else "Das Team arbeitet im Animationsstudio auf Etage 44.", 28, 440, UI.LEISE)
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(b)
+	if not hier:
+		return
 	var k := UI.knopf("Einstellen", _einstellen, true, 32)
 	k.size_flags_horizontal = SIZE_SHRINK_CENTER
 	v.add_child(k)

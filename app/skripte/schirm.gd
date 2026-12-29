@@ -138,6 +138,18 @@ func als_ebene(an: bool) -> void:
 	neu_gezeichnet = true
 
 
+## Ist diese Fläche gerade wirklich zu sehen, samt dem Raum, in dem ihr Bildschirm hängt? Beim Start entstehen alle Räume auf einmal,
+## da soll noch niemand Filme oder Modelle lesen.
+static func zeigt(k: Control) -> bool:
+	if not k.is_visible_in_tree():
+		return false
+	var s := k.get_viewport().get_parent() as Schirm
+	var h := Kino.haupt
+	if s == null or h == null:
+		return true
+	return not (h.welt.sichtbar as Dictionary).is_empty() and (s.is_visible_in_tree() or s.geschwister.any(func(g: Schirm) -> bool: return g.is_visible_in_tree()))
+
+
 func wecken(ms := 1200) -> void:
 	_aktiv_bis = maxi(_aktiv_bis, Time.get_ticks_msec() + ms)
 

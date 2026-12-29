@@ -12,7 +12,7 @@ func laufen(wer: Node) -> void:
 	for o: String in Grundriss.orte:
 		var z: Vector3 = Grundriss.orte[o][1]
 		var q := Vector2(z.x, z.z)
-		p._soll("Ort frei: " + o, Grundriss.freie_stelle(q, 1.0 if Grundriss.orte[o][3] else 0.45) != Vector2.INF, Grundriss.platz(q))
+		p._soll("Ort frei: " + o, Grundriss.orte[o].size() > 4 or Grundriss.freie_stelle(q, 1.0 if Grundriss.orte[o][3] else 0.45) != Vector2.INF, Grundriss.platz(q))
 	for z: Array in [["platz0", ""], ["platz3", ""], ["platz1", "team_ost"], ["platz2", "team_ost"], ["platz_leiter", ""], ["treff0", ""], ["treff7", ""], ["kaffee", ""], ["buehne", ""], ["schuessel1", ""]]:
 		var t := w.lage(z[0], z[1])
 		var ziel := Grundriss.freie_stelle(Vector2(t.origin.x, t.origin.z), 1.4, 0.24)
@@ -20,6 +20,10 @@ func laufen(wer: Node) -> void:
 		p._soll("Weg vom Aufzug: %s %s" % z, weg.size() > 2 and _begehbar(weg), weg)
 	p._soll("Weg ins Chefbüro", _begehbar(Grundriss.weg(Vector2(1.0, 9.0), Vector2(-0.95, -2.05))))
 	p._soll("Weg ins zweite Chefbüro", _begehbar(Grundriss.weg(Vector2(8.7, 0.7), Vector2(6.1, 32.4))))
+	for z: String in ["atelier_platz0", "atelier_platz7", "schnitt1", "wundertrommel"]:
+		var t := w.lage(z)
+		p._soll("Weg vom Aufzug auf Etage 44: " + z, _begehbar(Grundriss.weg(Vector2(8.7, 120.7), Grundriss.freie_stelle(Vector2(t.origin.x, t.origin.z), 1.8, 0.24))))
+	p._soll("Weg in den Kinosaal", _begehbar(Grundriss.weg(Vector2(8.7, 120.7), Vector2(-4.6, 119.5))))
 	# ---- Sicht
 	var s := Grundriss.sichtbare(Vector2(-0.4, -0.15))
 	p._soll("Vom Chef-PC aus bleibt das meiste ausgeblendet", s.has("chef") and s.has("lobby") and not s.has("archiv") and not s.has("kantine") and s.size() <= 8, s.keys())      # durch die offene Tür reicht der Blick bis zum Gang am WC

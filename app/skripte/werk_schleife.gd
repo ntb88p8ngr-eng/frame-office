@@ -46,7 +46,7 @@ func _werkzeugliste() -> Array[Dictionary]:
 
 
 func _system() -> String:
-	return SYSTEM % [m.rolle, Team.rollentext(m.rolle), "GitHub-Repo, eigener Arbeitszweig" if Projekt.mit_github(Team.projekt_von(m)) else "Projektordner"]
+	return fuer_art(SYSTEM, Projekt.art(Team.projekt_von(m))) % [m.rolle, Team.rollentext(m.rolle), "GitHub-Repo, eigener Arbeitszweig" if Projekt.mit_github(Team.projekt_von(m)) else "Projektordner"]
 
 
 func _datei() -> String:

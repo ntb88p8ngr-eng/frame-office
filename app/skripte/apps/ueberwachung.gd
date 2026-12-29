@@ -361,7 +361,7 @@ func _einstellen() -> void:
 	var f := EinstellForm.new(29)
 	v.add_child(f)
 	f.fertig.connect(func(m: Mitarbeiter) -> void:
-		os.hinweis("%s ist eingestellt" % m.name, "Sitzt gleich in %s an Platz %d." % [Mitarbeiter.RAEUME[m.raum()], m.platz % 4 + 1])
+		os.hinweis("%s ist eingestellt" % m.name, "Der Arbeitsplatz: %s." % Mitarbeiter.platzname(m.platz))
 		_wechseln("uebersicht"))
 
 

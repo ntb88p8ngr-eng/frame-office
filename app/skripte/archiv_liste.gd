@@ -146,6 +146,13 @@ func _gross(pfad: String) -> void:
 
 
 func _datei(p: Dictionary, rel: String) -> void:
+	var pfad := Projekt.sicher(Projekt.ordner(p, "dateien"), rel)
+	if Film.ist_film(rel):
+		Kino.im_saal(Kino.eintrag(pfad))
+		return
+	if Modell.ist_modell(rel):
+		Galerie.vor_ort(Galerie.eintrag(pfad))
+		return
 	var v := TeamUI.fenster(_wo, _wo.size.x * 0.86)
 	v.add_child(TeamUI.einzeiler(rel, _s + 2, 680))
 	var t := RichTextLabel.new()

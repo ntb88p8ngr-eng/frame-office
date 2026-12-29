@@ -9,19 +9,19 @@ func lauf(wer: Node) -> void:
 	var h: Node3D = p._haupt
 	var s: Sitze = h.sitze
 	var sp: Spieler = h.spieler
-	p._soll("Sitze: jeder Stuhl und jedes Sofa hat Plätze", s.plaetze.size() == 99, s.plaetze.size())
+	p._soll("Sitze: jeder Stuhl und jedes Sofa hat Plätze", s.plaetze.size() == 127, s.plaetze.size())
 	var raeume := {}
 	var schlecht := []
 	for i in s.plaetze.size():
 		var q := s.plaetze[i]
 		raeume[q.raum] = true
-		if Welt.raum_bei(q.ziel) != q.raum or q.ort.y < 0.1 or q.ort.y > 0.9:
+		if Welt.raum_bei(q.ziel) != q.raum or q.ort.y < 0.1 or q.ort.y > (1.1 if q.raum == "kino" else 0.9):         # im Kino stehen die hinteren Reihen auf Stufen
 			schlecht.append([i, q.raum, q.ort])
 		for j in i:
 			if s.plaetze[j].ort.distance_to(q.ort) < 0.3:
 				schlecht.append([i, j, q.raum])
 	p._soll("Sitze: alle liegen in ihrem Raum und nicht aufeinander", schlecht.is_empty(), schlecht)
-	p._soll("Sitze: in allen Räumen", raeume.size() == 16, raeume.keys())
+	p._soll("Sitze: in allen Räumen", raeume.size() == 19, raeume.keys())
 	# Besprechungsraum: ohne Zielen ist nichts zu sehen, beim Zeigen erscheinen die Punkte in der Nähe, dann hinsetzen
 	sp.setzen("treff")
 	await p._warte(0.6)

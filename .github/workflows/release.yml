@@ -31,7 +31,7 @@ jobs:
         run: |
           # Die Paketserver hängen manchmal minutenlang: dann abbrechen und neu versuchen
           for i in 1 2 3 4; do
-            timeout -k 5 100 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update -qq && timeout -k 5 240 sudo apt-get -o Acquire::http::Timeout=20 install -y -qq gcc-aarch64-linux-gnu libx11-dev libxext-dev libxcomposite-dev libxdamage-dev libxrender-dev libpulse-dev x11-apps x11-utils xvfb mesa-vulkan-drivers && exit 0
+            timeout -k 5 100 sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update -qq && timeout -k 5 240 sudo apt-get -o Acquire::http::Timeout=20 install -y -qq gcc-aarch64-linux-gnu libx11-dev libxext-dev libxcomposite-dev libxdamage-dev libxrender-dev libpulse-dev x11-apps x11-utils xvfb mesa-vulkan-drivers nasm qemu-user-static && exit 0
             sudo pkill -9 apt-get || true; sleep 5
           done
           exit 1
@@ -66,6 +66,14 @@ jobs:
           path: app/.godot/imported
           key: import-${{ env.GODOT }}-${{ hashFiles('app/assets/**', 'app/icons/*.svg') }}
 
+      - name: Filmbibliothek merken
+        uses: actions/cache@v4
+        with:
+          path: |
+            helfer/build/ffmpeg-x86_64
+            helfer/build/ffmpeg-aarch64
+          key: ffmpeg-${{ hashFiles('helfer/film-bib.sh') }}
+
       - name: Importieren
         run: ~/godot/godot --headless --path app --import
 
@@ -95,6 +103,8 @@ jobs:
           mv aus/app/app.svg aus/app/frame-office.svg
           echo "$version" > aus/app/version.txt
           file aus/app/frame-office.arm64 | grep -q "ARM aarch64"
+          # Der Filmhelfer für die Brille läuft hier nachgestellt: liest er den Vorfilm?
+          qemu-aarch64-static -L /usr/aarch64-linux-gnu aus/app/frame-office-film info app/assets/vorfilm.webm | grep -q "^1280 720 24"
           test -s aus/app/frame-office.pck
           tar -czf aus/frame-office-linux-arm64.tar.gz -C aus/app .
           cd aus && sha256sum frame-office-linux-arm64.tar.gz > frame-office-linux-arm64.tar.gz.sha256

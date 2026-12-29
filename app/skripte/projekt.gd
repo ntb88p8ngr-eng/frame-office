@@ -1,17 +1,19 @@
 class_name Projekt
 extends RefCounted
-## Spielprojekte unter ~/FrameOffice/Projekte/<id>: projekt.json, dateien/, bilder/. Auf Wunsch mit GitHub-Repo.
+## Projekte (Spiele und Animationsfilme) unter ~/FrameOffice/Projekte/<id>: projekt.json, dateien/, bilder/. Auf Wunsch mit GitHub-Repo.
 ## Alles, was Agents liefern, ist nur Material: Es wird gespeichert und gezeigt, von hier aus nie ausgeführt. Nur der Testraum startet eine Kopie davon, abgeschottet.
 
 const BILDARTEN := ["png", "jpg", "jpeg", "webp"]
 const MAX_DATEI := 25000000
+const MAX_FILM := 160000000
 const MAX_TEXT := 1000000
 const MAX_LESEN := 60000
 
 static var github := "https://api.github.com"
 
 
-static func neu(name_: String, ziel := "") -> Dictionary:
+## art_: "spiel", "film" oder "modell"
+static func neu(name_: String, ziel := "", art_ := "spiel") -> Dictionary:
 	var basis := _kennung(name_)
 	var id := basis
 	var i := 2
@@ -19,9 +21,19 @@ static func neu(name_: String, ziel := "") -> Dictionary:
 		id = "%s-%d" % [basis, i]
 		i += 1
 	var p := {"id": id, "name": name_.strip_edges().left(60), "ziel": ziel, "beginn": int(Time.get_unix_time_from_system()), "ende": 0,
-		"stand": "laufend", "repo": "", "zusammenfassung": "", "leute": [], "plan": [], "kosten": 0.0, "tokens": 0}
+		"stand": "laufend", "repo": "", "zusammenfassung": "", "art": art_, "leute": [], "plan": [], "kosten": 0.0, "tokens": 0}
 	sichern(p)
 	return p
+
+
+static func art(p: Dictionary) -> String:
+	var a := String(p.get("art", "spiel"))
+	return a if a in ["film", "modell"] else "spiel"
+
+
+## So groß darf eine Lieferung sein
+static func grenze(name_: String) -> int:
+	return MAX_FILM if Film.ist_film(name_) or Modell.ist_modell(name_) else MAX_DATEI
 
 
 static func _kennung(name_: String) -> String:
@@ -145,7 +157,7 @@ static func schreiben(p: Dictionary, rel: String, inhalt: PackedByteArray) -> St
 	var v := sicher(ordner(p, "dateien"), rel)
 	if v.is_empty():
 		return "Fehler: Dieser Pfad ist nicht erlaubt. Gib einen Pfad innerhalb des Projekts an."
-	if inhalt.size() > MAX_DATEI:
+	if inhalt.size() > grenze(rel):
 		return "Fehler: Die Datei ist zu groß."
 	DirAccess.make_dir_recursive_absolute(v.get_base_dir())
 	var f := FileAccess.open(v, FileAccess.WRITE)

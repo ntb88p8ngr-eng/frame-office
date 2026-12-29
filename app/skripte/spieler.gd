@@ -210,13 +210,13 @@ func zum_schreibtisch() -> void:
 ## Setzt den Kopf an einen Platz aus dem Grundriss
 func setzen(platz: String) -> void:
 	var o: Array = Grundriss.orte[platz]
-	versetzen(o[1], o[2], o[3])
+	versetzen(o[1], o[2], o[3], o[4] if o.size() > 4 else 0.0)
 
 
 ## Wie setzen, mit kurzem Abdunkeln
 func reisen(platz: String) -> void:
 	var o: Array = Grundriss.orte[platz]
-	springen(o[1], o[2], o[3])
+	springen(o[1], o[2], o[3], o[4] if o.size() > 4 else 0.0)
 
 
 ## Kurz abdunkeln, dann etwas tun

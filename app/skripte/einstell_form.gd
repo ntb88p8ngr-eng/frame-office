@@ -29,9 +29,10 @@ func _ready() -> void:
 	_wo = self
 	while _wo.get_parent() is Control and not _wo is MitTastatur and not _wo is AppBasis:
 		_wo = _wo.get_parent()
-	_rolle = Team.ROLLEN[0].name
+	var rollen := Team.rollen()
+	_rolle = rollen[0].name
 	add_child(TeamUI.ueberschrift("Rolle", _s - 4))
-	add_child(TeamUI.wahl(Team.ROLLEN.map(func(r: Dictionary) -> String: return r.name) + ["Andere"], Team.ROLLEN.map(func(r: Dictionary) -> String: return r.name) + [""], _rolle, func(w: String) -> void:
+	add_child(TeamUI.wahl(rollen.map(func(r: Dictionary) -> String: return r.name) + ["Andere"], rollen.map(func(r: Dictionary) -> String: return r.name) + [""], _rolle, func(w: String) -> void:
 		_rolle = w
 		_eigene.visible = w.is_empty(), _s - 3))
 	_eigene = LineEdit.new()

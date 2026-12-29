@@ -11,15 +11,20 @@ const ZIMMER := {
 	# Etage 43, 60 m weiter südlich; dorthin fährt der Aufzug
 	"foyer": Rect2(5, 56, 4.4, 8), "statistik": Rect2(-8, 55, 13, 8.95), "medi": Rect2(2, 64.2, 10, 10), "kammer": Rect2(9.6, 56.05, 2.9, 2.4), "test": Rect2(5, 47, 7.5, 8.95),
 	"aufzug2": Rect2(9.4, 60.14, 1.5, 1.16), "aufzug3": Rect2(9.4, 58.70, 1.5, 1.16),
+	# Etage 44, 120 m weiter südlich: Film
+	"filmfoyer": Rect2(5, 114, 4.4, 10), "kino": Rect2(-8, 115, 12.9, 9), "atelier": Rect2(-3.5, 103.7, 15, 10.24), "galerie": Rect2(11.1, 114.1, 6, 9.9), "galerietor": Rect2(9.4, 115.6, 1.7, 1.4),
+	"aufzug4": Rect2(9.4, 120.14, 1.5, 1.16), "aufzug5": Rect2(9.4, 118.70, 1.5, 1.16),
 }
 ## Außenkante des Hauses je Etage, von oben gesehen gegen den Uhrzeigersinn
 const UMRISS := {
 	"42": [Vector2(5, -4), Vector2(-5, -4), Vector2(-5, 4), Vector2(-2, 4), Vector2(-2, 30.62), Vector2(-0.8, 30.62), Vector2(-0.8, 41), Vector2(7.2, 41), Vector2(7.2, 31),
 		Vector2(16.4, 31), Vector2(16.4, -18.5), Vector2(5, -18.5)],
 	"43": [Vector2(-8, 55), Vector2(-8, 64), Vector2(2, 64), Vector2(2, 74.2), Vector2(12, 74.2), Vector2(12, 64.1), Vector2(12.5, 64.1), Vector2(12.5, 47), Vector2(5, 47), Vector2(5, 55)],
+	"44": [Vector2(-3.5, 103.7), Vector2(-3.5, 115), Vector2(-8, 115), Vector2(-8, 124), Vector2(17.1, 124), Vector2(17.1, 114), Vector2(11.5, 114), Vector2(11.5, 103.7)],
 }
 const NAMEN := {"chef": "Chefbüro", "lobby": "Lobby", "gang_sued": "Flur", "gang_nord": "Galerie", "team_west": "Team West", "team_ost": "Team Ost", "leiter": "Büroleitung",
-	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro", "foyer": "Etage 43", "statistik": "Statistik", "medi": "Meditation", "kammer": "Gaming-Kammer", "test": "Testraum"}
+	"gym": "Fitness", "archiv": "Archiv", "treff": "Besprechung", "kantine": "Cafeteria", "wc": "Toiletten", "chef2": "Zweites Chefbüro", "foyer": "Etage 43", "statistik": "Statistik", "medi": "Meditation", "kammer": "Gaming-Kammer", "test": "Testraum",
+	"filmfoyer": "Etage 44", "kino": "Kino", "atelier": "Animationsstudio", "galerie": "Modellgalerie", "galerietor": "Etage 44"}
 ## Wo man durchsehen kann (auch durch Glas): Zimmer A, Zimmer B, von, bis
 const SICHT := [
 	["chef", "lobby", Vector2(5, -4), Vector2(5, 4)], ["lobby", "gang_sued", Vector2(5, 6), Vector2(9.4, 6)], ["lobby", "gang_nord", Vector2(5, -6), Vector2(9.4, -6)],
@@ -30,14 +35,18 @@ const SICHT := [
 	["gang_nord", "wc", Vector2(9.5, -8.5), Vector2(9.5, -7.4)], ["lobby", "aufzug0", Vector2(9.3, 0.14), Vector2(9.3, 1.30)], ["lobby", "aufzug1", Vector2(9.3, -1.30), Vector2(9.3, -0.14)],
 	["foyer", "statistik", Vector2(5, 56), Vector2(5, 63.95)], ["foyer", "medi", Vector2(6.6, 64.1), Vector2(7.8, 64.1)], ["foyer", "kammer", Vector2(9.5, 56.85), Vector2(9.5, 57.65)], ["foyer", "test", Vector2(5, 56), Vector2(9.4, 56)],
 	["foyer", "aufzug2", Vector2(9.3, 60.14), Vector2(9.3, 61.30)], ["foyer", "aufzug3", Vector2(9.3, 58.70), Vector2(9.3, 59.86)],
+	["filmfoyer", "kino", Vector2(4.95, 121.0), Vector2(4.95, 122.4)], ["filmfoyer", "atelier", Vector2(5, 114), Vector2(9.4, 114)],
+	["filmfoyer", "galerietor", Vector2(9.4, 115.6), Vector2(9.4, 117.0)], ["galerietor", "galerie", Vector2(11.1, 115.6), Vector2(11.1, 117.0)],
+	["filmfoyer", "aufzug4", Vector2(9.3, 120.14), Vector2(9.3, 121.30)], ["filmfoyer", "aufzug5", Vector2(9.3, 118.70), Vector2(9.3, 119.86)],
 ]
 ## Wo man durchgehen kann
 const TUEREN: Array[Rect2] = [
 	Rect2(4.6, 2.45, 0.9, 1.1), Rect2(5, 5.6, 4.4, 0.8), Rect2(5, -6.4, 4.4, 0.8), Rect2(4.6, 10.45, 0.9, 1.1), Rect2(8.9, 10.45, 0.9, 1.1), Rect2(4.6, 17.1, 0.9, 1.1), Rect2(8.9, 17.1, 0.9, 1.1),
 	Rect2(4.6, 25.3, 0.9, 1.1), Rect2(8.9, 25.3, 0.9, 1.1), Rect2(5.65, 30.6, 1.1, 0.9), Rect2(5, -10.4, 4.4, 0.8), Rect2(9.0, -8.5, 1.1, 1.1), Rect2(8.9, 0.14, 0.9, 1.16), Rect2(8.9, -1.30, 0.9, 1.16),
 	Rect2(4.6, 61.2, 0.9, 1.2), Rect2(6.6, 63.6, 1.2, 1.0), Rect2(9.0, 56.85, 1.0, 0.8), Rect2(5.3, 55.5, 1.1, 1.0), Rect2(8.9, 60.14, 0.9, 1.16), Rect2(8.9, 58.70, 0.9, 1.16),
+	Rect2(4.6, 121.0, 0.9, 1.4), Rect2(6.6, 113.6, 1.2, 1.0), Rect2(8.9, 115.6, 1.0, 1.4), Rect2(10.8, 115.6, 0.7, 1.4), Rect2(8.9, 120.14, 0.9, 1.16), Rect2(8.9, 118.70, 0.9, 1.16),
 ]
-## Ziele im Reisemenü: Name, Standort, Blickrichtung (Gier), im Sitzen
+## Ziele im Reisemenü: Name, Standort, Blickrichtung (Gier), im Sitzen, Augenhöhe (nur auf Podesten nötig)
 static var orte := {
 	"chef": ["Chef-PC", Vector3(-0.42, 0, -0.15), PI / 2, true], "studio": ["Studio-Tisch", Vector3(2.25, 0, 1.70), 0.0, true],
 	"flipper": ["Flipper", Vector3(-2.95, 0, -0.55), PI / 2, false], "team_west": ["Team West", Vector3(3.9, 0, 11.0), PI / 2, false],
@@ -47,6 +56,8 @@ static var orte := {
 	"wc": ["Toiletten", Vector3(10.4, 0, -7.9), -PI / 2, false], "lobby": ["Aufzüge", Vector3(7.6, 0, 0.0), -PI / 2, false],
 	"chef2": ["Zweites Chefbüro", Vector3(6.1, 0, 32.4), 2.6, false],
 	"statistik": ["Statistik", Vector3(-1.2, 0, 60.0), PI / 2, false], "medi": ["Meditation", Vector3(7.2, 0, 65.4), PI, false], "kammer": ["Gaming-Kammer", Vector3(10.62, 0, 57.25), -PI / 2, true], "test": ["Testraum", Vector3(8.72, 0, 51.57), 0.0, true],
+	"atelier": ["Animationsstudio", Vector3(7.2, 0, 112.6), 0.35, false], "kino": ["Kino", Vector3(0.24, 0, 119.5), PI / 2, true, 1.42],
+	"galerie": ["Modellgalerie", Vector3(11.75, 0, 117.72), -2.06, false],
 }
 const RAND := 0.18
 const DECKE := 3.3
@@ -54,7 +65,7 @@ const DECKE := 3.3
 static var _abstand: Image          ## Entfernung zum nächsten Möbel in Zentimetern, 0 = unerreichbar
 static var _ursprung := Vector2.ZERO
 static var _je_meter := 20.0
-static var _netz: AStarGrid2D
+static var _netze := {}               ## Etage -> AStarGrid2D
 
 
 static func laden() -> void:
@@ -78,7 +89,11 @@ static func platz(p: Vector2) -> float:
 
 
 static func etage(raum: String) -> String:
-	return "43" if raum in ["foyer", "statistik", "medi", "kammer", "test", "aufzug2", "aufzug3"] else "42"
+	return "43" if raum in ["foyer", "statistik", "medi", "kammer", "test", "aufzug2", "aufzug3"] else "44" if raum in ["filmfoyer", "kino", "atelier", "galerie", "galerietor", "aufzug4", "aufzug5"] else "42"
+
+
+static func etage_bei(z: float) -> String:
+	return "42" if z < 44.0 else "43" if z < 90.0 else "44"
 
 
 ## Zimmer an dieser Stelle, "" außerhalb
@@ -138,41 +153,48 @@ static func bahn(von: Vector3, richtung: Vector3) -> Dictionary:
 
 
 # ------------------------------------------------------------------ Wege für Figuren und den Putzroboter
-static func _netz_bauen() -> void:
+## Je Etage ein eigenes Netz: dazwischen geht es nur mit dem Aufzug
+static func _netz_von(z: float) -> AStarGrid2D:
+	var e := etage_bei(z)
+	if _netze.has(e):
+		return _netze[e]
 	laden()
-	_netz = AStarGrid2D.new()
-	_netz.region = Rect2i(0, 0, int(_abstand.get_width() / 4.0), int(minf(_abstand.get_height(), (42.0 - _ursprung.y) * _je_meter) / 4.0))     # Figuren bleiben auf Etage 42
+	var _netz := AStarGrid2D.new()
+	var hoehe := {"42": [-20.0, 42.0], "43": [46.0, 76.0], "44": [102.0, 126.0]}[e] as Array
+	var oben := int((hoehe[0] - _ursprung.y) * _je_meter / 4.0)
+	_netz.region = Rect2i(0, oben, int(_abstand.get_width() / 4.0), int(minf(_abstand.get_height(), (hoehe[1] - _ursprung.y) * _je_meter) / 4.0) - oben)
 	_netz.cell_size = Vector2.ONE * 4.0 / _je_meter
 	_netz.offset = _ursprung + _netz.cell_size / 2
 	_netz.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_netz.update()
-	for y in _netz.region.size.y:
+	for y in range(_netz.region.position.y, _netz.region.end.y):
 		for x in _netz.region.size.x:
 			var d := platz(_netz.get_point_position(Vector2i(x, y)))
 			if d < 0.22:
 				_netz.set_point_solid(Vector2i(x, y))
 			else:
 				_netz.set_point_weight_scale(Vector2i(x, y), 1.0 + 2.5 * clampf(0.55 - d, 0.0, 0.4))   # lieber mit Abstand
+	_netze[e] = _netz
+	return _netz
 
 
-static func _zelle(p: Vector2) -> Vector2i:
-	var c := Vector2i(((p - _ursprung) / _netz.cell_size).floor()).clamp(Vector2i.ZERO, _netz.region.size - Vector2i.ONE)
+static func _zelle(_netz: AStarGrid2D, p: Vector2) -> Vector2i:
+	var c := Vector2i(((p - _ursprung) / _netz.cell_size).floor()).clamp(_netz.region.position, _netz.region.end - Vector2i.ONE)
 	if not _netz.is_point_solid(c):
 		return c
 	for r in range(1, 9):
 		for y in range(-r, r + 1):
 			for x in range(-r, r + 1):
-				var q := (c + Vector2i(x, y)).clamp(Vector2i.ZERO, _netz.region.size - Vector2i.ONE)
+				var q := (c + Vector2i(x, y)).clamp(_netz.region.position, _netz.region.end - Vector2i.ONE)
 				if maxi(absi(x), absi(y)) == r and not _netz.is_point_solid(q):
 					return q
 	return c
 
 
-## Weg um alle Möbel herum, geglättet. Anfang und Ende dürfen selbst eng stehen (Stuhl).
+## Weg um alle Möbel herum auf der Etage von „von“, geglättet. Anfang und Ende dürfen selbst eng stehen (Stuhl).
 static func weg(von: Vector2, nach: Vector2) -> PackedVector2Array:
-	if _netz == null:
-		_netz_bauen()
-	var roh := _netz.get_point_path(_zelle(von), _zelle(nach))
+	var netz := _netz_von(von.y)
+	var roh := netz.get_point_path(_zelle(netz, von), _zelle(netz, nach))
 	var aus := PackedVector2Array([von])
 	var i := 0
 	while i < roh.size():

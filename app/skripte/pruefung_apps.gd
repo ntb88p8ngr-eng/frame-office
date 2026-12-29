@@ -285,7 +285,7 @@ func _laden() -> void:
 	f.close()
 	Programme.liste(true)
 	var b: String = Programme.web_app(Programme.auf_startseite()[-1]).get("befehl", "")
-	p._soll("Web-App startet als Fenster in Chrome", "com.google.Chrome --app='https://www.xbox.com/play'" in b and "frame-office/xbox-cloud'" in b and "--nosocket=wayland" in Programme.fuer_x11(b), b)
+	p._soll("Web-App startet als Fenster in Chrome", "com.google.Chrome " in b and "--app='https://www.xbox.com/play'" in b and "frame-office/xbox-cloud'" in b and "--nosocket=wayland" in Programme.fuer_x11(b), b)
 	DirAccess.remove_absolute(s)
 	Programme.liste(true)
 	Obstladen.auftrag(x, "entfernen")

@@ -17,6 +17,8 @@ signal verbucht(m: Mitarbeiter, tokens: int, usd: float)
 signal datei_neu(m: Mitarbeiter, name_: String)
 signal ziel_geaendert
 signal projekt_geaendert
+signal film_vorgelegt(projekt_id: String, rel: String)            ## die Büroleitung hat einen Film ins Kino gegeben
+signal modell_vorgelegt(projekt_id: String, rel: String)          ## ein 3D-Modell steht für den Chef in der Galerie bereit
 signal vorfuehrung_gewuenscht(projekt_id: String, erklaeren: bool)   ## der Schirm im Präsentationsraum hört darauf
 
 const DATEI := "user://team.json"
@@ -31,6 +33,25 @@ const ROLLEN := [
 	{"name": "Story und Texte", "text": "Du schreibst Handlung, Figuren, Dialoge und Texte im Spiel. Kurz, bildhaft und ohne Klischees. Liefere Dialoge in einem Format, das der Code direkt einlesen kann."},
 	{"name": "Tests und Qualität", "text": "Du spielst und prüfst, was die anderen bauen. Schreib automatische Tests, wo es geht, und melde jeden Fehler mit genauen Schritten, Erwartung und Ergebnis."},
 	{"name": "Recherche", "text": "Du findest heraus, was das Team wissen muss: Vergleichsspiele, Technik, freie Materialien und Lizenzen. Nenne immer die Quelle und trenne Fakten von Vermutungen."},
+]
+const ROLLEN_FILM := [
+	{"name": "Regie und Drehbuch", "text": "Du entwickelst Idee, Handlung und Rhythmus. Schreib ein kurzes Drehbuch und eine Liste aller Einstellungen mit Nummer, Dauer in Sekunden, Bildinhalt, Bewegung, Kamera und Ton. Erzähle in Bildern, wenig Text, eine klare Pointe."},
+	{"name": "Storyboard und Layout", "text": "Du zeichnest zu jeder Einstellung ein Bild (1280 x 720, PNG, storyboard-01.png und so weiter) und schneidest daraus mit den geplanten Längen ein Animatic als MP4. Achte auf klare Umrisse, Blickführung und Anschlüsse."},
+	{"name": "Figuren und Hintergründe", "text": "Du entwirfst eigene Figuren und Welten. Lege Farbpalette, Linienstil und Größen fest und liefere je Figur ein Blatt mit Ansichten, Mundformen und Posen, dazu Hintergründe in Ebenen, damit sich die Kamera bewegen kann."},
+	{"name": "2D-Animation", "text": "Du animierst mit eigenem Code, zum Beispiel Python mit pillow, numpy und cairosvg. Arbeite mit Schlüsselposen, Vorbereitung, Nachschwingen, Stauchen und Strecken und weichem Beginn und Ende. Bewegungen sollen Gewicht haben, nichts gleitet einfach."},
+	{"name": "3D-Animation mit Blender", "text": "Du baust Szenen und Figuren mit Blender im Hintergrundmodus (blender -b -P skript.py), animierst sie und renderst mit Cycles auf der CPU mit Entrauscher. Halte die Szenen klein, damit ein Bild wenige Sekunden braucht."},
+	{"name": "Licht, Kamera und Rendern", "text": "Du gibst dem Film seinen Look: Licht, Farbstimmung, Tiefenschärfe, Kamerafahrten. Du planst die Rechenzeit, renderst erst klein zur Kontrolle und dann in voller Größe und prüfst jedes Ergebnis auf Rauschen und Flackern."},
+	{"name": "Ton und Musik", "text": "Du machst Musik, Geräusche und Atmosphäre selbst, zum Beispiel mit Python, numpy und sox, passend auf die Sekunde. Liefere eine fertige Mischung als WAV mit 48 kHz in Stereo, ohne Übersteuern, dazu die einzelnen Spuren."},
+	{"name": "Schnitt und Endkontrolle", "text": "Du setzt Szenen und Ton zusammen, gleichst Farben und Lautstärke an und lieferst film.mp4. Sieh dir den ganzen Film als Kontaktbogen an und prüfe Maße, Bildrate, Länge, Ton und Anschlüsse mit ffprobe."},
+]
+const ROLLEN_MODELL := [
+	{"name": "Entwurf und Vorlagen", "text": "Du legst fest, wie die Modelle aussehen: Form, Stil, Farben, Größen. Zeichne je Modell ein Blatt mit Vorder-, Seiten- und Rückansicht als PNG, dazu eine Farbpalette, damit alles zusammenpasst."},
+	{"name": "3D-Figuren", "text": "Du modellierst Figuren und Wesen mit Blender: klare Umrisse, saubere Topologie, Arme leicht abgespreizt, damit sie sich später animieren lassen. Trenne Körper, Augen und Kleidung in benannte Objekte."},
+	{"name": "3D-Gegenstände", "text": "Du modellierst Requisiten, Möbel und Werkzeuge mit Blender, mit abgerundeten Kanten und glaubwürdigen Maßen in Metern."},
+	{"name": "3D-Fahrzeuge und Technik", "text": "Du modellierst Fahrzeuge, Maschinen und Roboter mit Blender. Bewegliche Teile wie Räder, Türen und Gelenke sind eigene, benannte Objekte mit dem Drehpunkt an der richtigen Stelle."},
+	{"name": "3D-Gebäude und Umgebung", "text": "Du modellierst Häuser, Landschaftsteile und Pflanzen mit Blender, am liebsten als Bausatz aus Teilen, die im Raster zusammenpassen."},
+	{"name": "Materialien und Texturen", "text": "Du gibst den Modellen Farbe und Oberfläche: UV-Abwicklung, gemalte oder errechnete Texturen, Rauheit, Metall und Leuchten nach dem glTF-PBR-Modell. Backe Blender-Knoten in Bilder, sonst fehlen sie in der GLB."},
+	{"name": "Prüfung und Optimierung", "text": "Du prüfst jede GLB: lädt sie fehlerfrei, stimmen Maße, Normalen, Drehpunkte, Namen und Dreieckszahl, sind Löcher oder doppelte Flächen drin? Du verkleinerst zu schwere Modelle, ohne dass man es sieht."},
 ]
 const NAMEN := ["Mira", "Jonas", "Lea", "Emil", "Nora", "Theo", "Ida", "Finn", "Zoe", "Oskar", "Lina", "Paul", "Ada", "Milo", "Carla", "Anton", "Romy", "Karl", "Juna", "Levi"]
 const LEITERNAME := "Vera"
@@ -125,14 +146,43 @@ func fragende() -> Array[Mitarbeiter]:
 
 
 func rollentext(rolle: String) -> String:
-	for r: Dictionary in ROLLEN:
+	for r: Dictionary in ROLLEN + ROLLEN_FILM + ROLLEN_MODELL:
 		if r.name == rolle:
 			return r.text
 	return ""
 
 
+## Was im jetzigen Projekt entsteht: "spiel", "film" oder "modell" (nur 3D-Modelle, keine Animation)
+func art() -> String:
+	return Projekt.art(projekt)
+
+
+## Bei Filmen und 3D-Modellen sitzt das Team im Animationsstudio auf Etage 44
+func im_studio() -> bool:
+	return art() != "spiel"
+
+
+func rollen() -> Array:
+	return {"film": ROLLEN_FILM, "modell": ROLLEN_MODELL}.get(art(), ROLLEN)
+
+
+## Ziele kommen auch gesprochen oder über ChefAI: Klingt das nach einem Film oder nach 3D-Modellen?
+static func art_raten(text: String) -> String:
+	var t := text.to_lower()
+	var stelle := func(muster: String) -> int:
+		var m := RegEx.create_from_string(muster).search(t)
+		return m.get_start() if m else 1 << 30
+	var f: int = stelle.call("animationsfilm|trickfilm|kurzfilm|zeichentrick|stop[- ]?motion|musikvideo|erklärvideo|animatic|\\bcartoon|\\bfilm\\b|\\bvideoclip|\\banimation\\b")
+	var s: int = stelle.call("spiel|\\bgame|jump|\\blevel|shooter|puzzle|\\bapp\\b")
+	var m: int = stelle.call("3d[- ]?mode|3d[- ]?objekt|3d[- ]?figur|\\bmodelle?\\b.*(blender|glb|3d)|\\bglb\\b")
+	if t.contains("ohne animation") or t.contains("keine animation"):
+		f = 1 << 30
+	var erste := mini(f, mini(s, m))
+	return "spiel" if erste == 1 << 30 or erste == s else "film" if erste == f else "modell"
+
+
 func stand_text() -> String:
-	var t := "Projekt: %s\nZiel: %s\n" % [projekt.get("name", "keins"), ziel if ziel else "noch keins"]
+	var t := "Projekt: %s%s\nZiel: %s\n" % [projekt.get("name", "keins"), {"film": " (Animationsfilm)", "modell": " (nur 3D-Modelle, keine Animation)"}.get(art(), ""), ziel if ziel else "noch keins"]
 	if ziel:
 		t += "Stand: %s, bezahlt %s von %s (nur Kosten, die der Anbieter meldet)\n" % [{"laeuft": "läuft", "pause": "angehalten", "fertig": "abgeschlossen"}.get(ziel_stand, "offen"), TeamUI.geld(ziel_kosten), TeamUI.geld(budget_ziel())]
 	if plan:
@@ -675,7 +725,8 @@ func assistent(id: String) -> Assistent:
 
 
 # ------------------------------------------------------------------ Ziel und Projekt
-func ziel_setzen(text: String) -> bool:
+## art_: "spiel", "film" oder "modell"; leer: Ein laufendes Projekt bleibt, was es ist, bei einem neuen entscheidet der Text
+func ziel_setzen(text: String, art_ := "") -> bool:
 	text = text.strip_edges()
 	if text.is_empty():
 		return false
@@ -683,7 +734,14 @@ func ziel_setzen(text: String) -> bool:
 		return false
 	var neu := ziel_stand in ["", "fertig"] or ziel.is_empty()
 	if projekt.is_empty() or projekt.get("stand") == "fertig":
-		projekt_neu(text.get_slice("\n", 0).left(44))
+		projekt_neu(text.get_slice("\n", 0).left(44), art_ if art_ else art_raten(text))
+	elif art_ and art_ != art():
+		if projekt.get("ziel", ""):                 # etwas ganz anderes: Das alte Projekt bleibt, wie es ist
+			projekt_neu(text.get_slice("\n", 0).left(44), art_)
+			neu = true
+		else:
+			projekt["art"] = art_
+			projekt_geaendert.emit()
 	if neu:
 		ziel_kosten = 0.0
 		ziel_zusatz = 0.0
@@ -765,10 +823,10 @@ func plan_setzen(schritte: Array, projektname := "") -> String:
 	return "Der Plan mit %d Schritten hängt an der Wand." % plan.size()
 
 
-func projekt_neu(name_: String) -> void:
+func projekt_neu(name_: String, art_ := "spiel") -> void:
 	for m in leute:
 		_ins_projekt(m)
-	projekt = Projekt.neu(name_ if name_.strip_edges() else "Neues Projekt")
+	projekt = Projekt.neu(name_ if name_.strip_edges() else "Neues Projekt", "", art_)
 	_schmutzig = true
 	projekt_geaendert.emit()
 
@@ -776,7 +834,13 @@ func projekt_neu(name_: String) -> void:
 ## Altes Projekt wieder aufnehmen
 func projekt_waehlen(id: String) -> void:
 	var p := Projekt.finden(id)
-	if p.is_empty() or p.id == projekt.get("id", ""):
+	if p.is_empty():
+		return
+	if p.id == projekt.get("id", ""):
+		if projekt.get("stand") == "fertig":            # weiter am selben Projekt, sonst würde aus dem nächsten Ziel ein neues
+			projekt["stand"] = "laufend"
+			Projekt.sichern(projekt)
+			projekt_geaendert.emit()
 		return
 	for m in leute:
 		_ins_projekt(m)
@@ -801,6 +865,41 @@ func projekt_repo(repo: String) -> bool:
 	Projekt.sichern(projekt)
 	projekt_geaendert.emit()
 	return true
+
+
+## Ein Film des Projekts kommt ins Kino. stand: "zwischen" oder "fertig". Rückgabe: Fehler oder "".
+func film_vorlegen(rel: String, titel: String, stand: String) -> String:
+	var v := Projekt.sicher(Projekt.ordner(projekt, "dateien"), rel) if projekt else ""
+	if v.is_empty() or not FileAccess.file_exists(v) or not Film.ist_film(v):
+		return "Diese Filmdatei gibt es im Projekt nicht."
+	var l: Dictionary = projekt.get("filme", {})
+	l[rel] = {"titel": titel.strip_edges().left(60) if titel.strip_edges() else String(projekt.name), "stand": "fertig" if stand == "fertig" else "zwischen", "zeit": int(Time.get_unix_time_from_system())}
+	projekt["filme"] = l
+	Projekt.sichern(projekt)
+	film_vorgelegt.emit(String(projekt.id), rel)
+	return ""
+
+
+## Ein 3D-Modell des Projekts ist zum Ansehen bereit. Rückgabe: Fehler oder "".
+func modell_vorlegen(rel: String, titel: String, stand: String) -> String:
+	var v := Projekt.sicher(Projekt.ordner(projekt, "dateien"), rel) if projekt else ""
+	if v.is_empty() or not FileAccess.file_exists(v) or not Modell.ist_modell(v):
+		return "Diese GLB-Datei gibt es im Projekt nicht."
+	var l: Dictionary = projekt.get("modelle", {})
+	l[rel] = {"titel": titel.strip_edges().left(60) if titel.strip_edges() else rel.get_file().get_basename().capitalize(), "stand": "fertig" if stand == "fertig" else "zwischen", "zeit": int(Time.get_unix_time_from_system())}
+	projekt["modelle"] = l
+	Projekt.sichern(projekt)
+	modell_vorgelegt.emit(String(projekt.id), rel)
+	return ""
+
+
+## Dasselbe Projekt geht anders weiter: Aus den Modellen wird zum Beispiel ein Film. Alle Dateien bleiben.
+func projekt_art(art_: String) -> void:
+	if projekt and art_ in ["spiel", "film", "modell"] and art() != art_:
+		projekt["art"] = art_
+		Projekt.sichern(projekt)
+		_schmutzig = true
+		projekt_geaendert.emit()
 
 
 ## Wer noch an einem älteren Projekt sitzt, legt seine Ergebnisse auch dort ab
@@ -1005,7 +1104,7 @@ func _exit_tree() -> void:
 func chef_werkzeuge() -> Array[Dictionary]:
 	return [
 		Werk.werkzeug("team_stand", "Zeigt, woran die KI-Leute im Büro arbeiten: Ziel, Plan, Personen, offene Fragen, Kosten.", {}, []),
-		Werk.werkzeug("ziel_an_buero", "Gibt dem Büroleiter ein Ziel. Er plant, stellt Leute ein und verteilt die Arbeit. Kostet Geld, der Nutzer muss es erlauben.", {"ziel": Werk.feld("Das Ziel, vollständig und verständlich")}, ["ziel"]),
+		Werk.werkzeug("ziel_an_buero", "Gibt dem Büroleiter ein Ziel. Er plant, stellt Leute ein und verteilt die Arbeit. Kostet Geld, der Nutzer muss es erlauben.", {"ziel": Werk.feld("Das Ziel, vollständig und verständlich"), "art": {"type": "string", "enum": ["spiel", "film", "modell"], "description": "film: Es soll eine Animation, ein Trickfilm oder Video entstehen. modell: nur 3D-Modelle zum Ansehen, noch keine Animation. Sonst spiel."}}, ["ziel"]),
 		Werk.werkzeug("auftrag_an_agent", "Gibt einer eingestellten Person eine Aufgabe. Arbeitet sie noch, kommt der Text in ihre Warteschlange. Kostet Geld, der Nutzer muss es erlauben.", {"name": Werk.feld("Name der Person"), "aufgabe": Werk.feld("Vollständige Aufgabe")}, ["name", "aufgabe"]),
 	]
 
@@ -1019,7 +1118,7 @@ func chef_werkzeug(n: String, a: Dictionary, erlaubt: Callable) -> String:
 			var z := String(a.get("ziel", ""))
 			if not await erlaubt.call("Dem Büro ein Ziel geben (Budget %s)" % TeamUI.geld(budget_ziel()), z):
 				return "Der Nutzer hat das abgelehnt."
-			return "Der Büroleiter hat das Ziel und fängt an." if ziel_setzen(z) else "Fehler: " + letzter_fehler
+			return "Der Büroleiter hat das Ziel und fängt an." if ziel_setzen(z, String(a.get("art", "")) if a.get("art") in ["spiel", "film", "modell"] else "") else "Fehler: " + letzter_fehler
 		"auftrag_an_agent":
 			var m := nach_name(String(a.get("name", "")))
 			if m == null:

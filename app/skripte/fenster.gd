@@ -103,7 +103,7 @@ func _process(dt: float) -> void:
 		for s in _aktive:
 			s.takt_setzen()
 		var v := video()
-		Schirm.vorrang = _schirm_von(v) if v else null
+		Schirm.vorrang = _schirm_von(v) if v else Kino.schirm()
 
 
 func _schirm_von(q: Fensterspiegel) -> Schirm:

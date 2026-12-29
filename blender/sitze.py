@@ -83,6 +83,18 @@ platz("medi", 4.0, O - 1.7, -.6, "sofa")
 platz("kammer", 10.62, -57.25, 0, "kissen")
 for x in (8.0, 8.72, 9.44):
     platz("test", x, Y0 + 8.39 + .03, pi / 2, "sofa")
+# Etage 44
+Y0 = -120.0
+for i in range(8):
+    platz("atelier", 2.1 + (i % 4) * 2.4, Y0 + (10.3 if i < 4 else 13.7) - 1.18, pi / 2, "stuhl")
+platz("atelier", 10.42, Y0 + 6.06 + .52 + 1.02, -pi / 2, "stuhl")
+for y in (-.40, .40):
+    platz("atelier", -2.92, Y0 + 14.9 + y, 0, "sofa")
+for x in (7.85, 8.75):
+    platz("filmfoyer", x, Y0 - 3.45, pi / 2, "bank")
+for x in (-1.70, .30, 2.30):                                # Kino: drei Reihen, die hinteren auf Stufen
+    for k in range(5):
+        platz("kino", x - .06, Y0 + .5 + (k - 2) * 1.06, pi, "sofa")
 
 fehler = 0
 gelesen = {}
@@ -103,7 +115,7 @@ for p in plaetze:
         s = wa + wb + wc
         drin = (np.abs(s) > 1e-10) & (((wa >= 0) & (wb >= 0) & (wc >= 0)) | ((wa <= 0) & (wb <= 0) & (wc <= 0)))
         y = (wa * T[:, 0, 1] + wb * T[:, 1, 1] + wc * T[:, 2, 1])[drin] / s[drin]
-        y = y[(y > .10) & (y < .95)]
+        y = y[(y > .10) & (y < (1.06 if p[0] == "kino" else .95))]
         if len(y):
             h.append(y.max())
     if len(h) < 4:
