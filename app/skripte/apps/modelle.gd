@@ -8,7 +8,7 @@ var _wahl: Modellwahl
 
 func bauen() -> void:
 	rate = 2.0
-	var v := rahmen("Modelle", [UI.knopf("Neue Modelle", func() -> void: ZielEingabe.oeffnen(self, 1200, 31, Callable(), "modell"), true, 27)])
+	var v := rahmen("Modelle", [handyknopf(), UI.knopf("Neue Modelle", func() -> void: ZielEingabe.oeffnen(self, 1200, 31, Callable(), "modell"), true, 27)])
 	_wahl = Modellwahl.new(false, self)
 	v.add_child(_wahl)
 

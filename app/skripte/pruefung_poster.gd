@@ -1,5 +1,5 @@
 extends RefCounted
-## Selbsttest für Poster, Hochladen und die Fensterverwaltung im Handmenü.
+## Selbsttest für Poster, Bilder aus dem Netz und die Fensterverwaltung im Handmenü.
 
 var p: Node
 
@@ -8,7 +8,6 @@ func lauf(wer: Node) -> void:
 	p = wer
 	var h: Node3D = p._haupt
 	await _poster(h)
-	await _hochladen(h)
 	await _fenster(h)
 
 
@@ -71,30 +70,6 @@ func _poster(h: Node3D) -> void:
 		w.abnehmen(s)
 	p._soll("Poster: abgenommen", w.stuecke.size() == vorher and (Einst.hole("poster") as Array).size() == vorher)
 	DirAccess.remove_absolute(pfad)
-
-
-func _hochladen(h: Node3D) -> void:
-	var u := Hochladen.new()
-	h.add_child(u)
-	var da := []
-	u.angekommen.connect(func(x: String) -> void: da.append(x))
-	p._soll("Hochladen: startet", u.starten() and u.port >= 8420 and u.zahl.length() == 4, u.port)
-	var i := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
-	var b := i.save_png_to_buffer()
-	for a: Array in [["GET", "/", PackedStringArray(), PackedByteArray(), 200], ["POST", "/bild?name=a.png", PackedStringArray(["X-Zahl: 99999"]), b, 403], ["POST", "/bild?name=Urlaub%202026.png", PackedStringArray(["X-Zahl: " + u.zahl]), b, 200], ["POST", "/bild?name=a.png", PackedStringArray(["X-Zahl: " + u.zahl]), "kein Bild, nur Text, aber lang genug".to_utf8_buffer(), 415], ["GET", "/etc/passwd", PackedStringArray(), PackedByteArray(), 404]]:
-		var r := HTTPRequest.new()
-		h.add_child(r)
-		r.timeout = 10
-		r.request_raw("http://127.0.0.1:%d%s" % [u.port, a[1]], a[2], HTTPClient.METHOD_GET if a[0] == "GET" else HTTPClient.METHOD_POST, a[3])
-		var e: Array = await r.request_completed
-		p._soll("Hochladen: %s %s gibt %d" % [a[0], a[1], a[4]], e[1] == a[4], e[1])
-		r.queue_free()
-	p._soll("Hochladen: Bild liegt im Ordner", da.size() == 1 and FileAccess.file_exists(da[0]) and "Urlaub 2026" in da[0], da)
-	for x: String in da:
-		DirAccess.remove_absolute(x)
-	u.stoppen()
-	p._soll("Hochladen: danach zu", u.port == 0)
-	u.queue_free()
 
 
 func _fenster(h: Node3D) -> void:

@@ -589,7 +589,9 @@ func hinweis(titel: String, inhalt: String, aktion := "", tun := Callable(), dau
 	var z := UI.zeile(20)
 	var v := UI.spalte(2)
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
-	v.add_child(UI.text(titel, 28, 680))
+	var ti := UI.text(titel, 28, 680)
+	ti.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(ti)
 	var t := UI.text(inhalt, 24, 420, UI.LEISE)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)

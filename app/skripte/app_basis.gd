@@ -42,6 +42,17 @@ func rahmen(titel: String, aktionen: Array = []) -> VBoxContainer:
 	return v
 
 
+## Knopf, der Dateien vom Handy holt. neu wird gerufen, wenn etwas angekommen und die App zu sehen ist.
+func handyknopf(neu := Callable(), dateien_ := Callable()) -> Button:
+	if SchwebeTastatur.jetzt and neu.is_valid():
+		SchwebeTastatur.jetzt.empfang.dateien_da.connect(func(_l: Array) -> void:
+			if is_visible_in_tree():
+				neu.call())
+	return UI.knopf("Vom Handy", func() -> void:
+		if SchwebeTastatur.jetzt:
+			SchwebeTastatur.jetzt.empfangen(Callable(), dateien_), false, 27)
+
+
 func leerhinweis(titel: String, zeile: String) -> CenterContainer:
 	var c := CenterContainer.new()
 	c.size_flags_vertical = SIZE_EXPAND_FILL

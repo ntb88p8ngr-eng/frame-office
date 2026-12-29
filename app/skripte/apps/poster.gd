@@ -13,7 +13,6 @@ var _rolle: ScrollContainer
 var _reiter := "bild"
 var _koepfe: HBoxContainer
 var _tun: HBoxContainer
-var _hoch: Hochladen
 var _status: Label
 var _netz: HTTPRequest
 var _lauf := 0
@@ -50,12 +49,6 @@ func bauen() -> void:
 	_rechts = UI.spalte(18)
 	_rolle = UI.rolle(_rechts)
 	r.add_child(_rolle)
-	_hoch = Hochladen.new()
-	add_child(_hoch)
-	_hoch.angekommen.connect(func(p: String) -> void:
-		_setze({"pfad": p, "format": "original" if _d.pfad == "" else _d.format})
-		if _reiter == "bild":
-			_zeigen("bild"))
 	_netz = HTTPRequest.new()
 	_netz.use_threads = true
 	_netz.body_size_limit = Hochladen.GROESSTES
@@ -74,10 +67,6 @@ func gezeigt(ziel: Variant = null) -> void:
 		_d = PosterBlatt.normal({"pfad": ziel, "format": "original"})
 		_zeigen("format")
 	_setze({})
-
-
-func verborgen() -> void:
-	_hoch.stoppen()
 
 
 func _setze(e: Dictionary) -> void:
@@ -133,8 +122,6 @@ func _vorschau() -> void:
 func _zeigen(r: String) -> void:
 	_reiter = r
 	_lauf += 1
-	if r != "bild":
-		_hoch.stoppen()
 	UI.leeren(_koepfe)
 	for a: Array in [["bild", "Bild"], ["text", "Text"], ["format", "Format und Rahmen"], ["liste", "Meine Poster"]]:
 		_koepfe.add_child(UI.knopf(a[1], func() -> void: _zeigen(a[0]), a[0] == r, 27))
@@ -212,34 +199,32 @@ func _regler(name_: String, schluessel: String, von: float, bis: float, einheit:
 	_rechts.add_child(z)
 
 
+## Das erste Bild kommt gleich aufs Poster, die anderen liegen unter „Bilder auf der Brille“
+func _vom_handy(l: Array) -> void:
+	var b := l.filter(func(e: Dictionary) -> bool: return e.art == "bild")
+	if b:
+		_setze({"pfad": b[0].pfad, "format": "original" if _d.pfad == "" else _d.format})
+	if b.size() < l.size():
+		Ankunft.melden(os, l)
+	if _reiter == "bild":
+		_zeigen("bild")
+
+
 func _bild() -> void:
-	_ueberschrift("Hochladen vom Handy oder PC")
+	_ueberschrift("Vom Handy, PC oder aus dem Netz")
 	var k := UI.karte(22, UI.KARTE, 26)
 	_rechts.add_child(k)
 	var v := UI.spalte(12)
 	k.add_child(v)
-	if _hoch.port:
-		var a := _hoch.adressen()
-		v.add_child(UI.text("Öffne im selben WLAN:" if a else "Kein WLAN gefunden. Verbinde die Brille und versuch es nochmal.", 26, 480))
-		for x in a.slice(0, 2):
-			v.add_child(UI.text(x, 40, 720, UI.AKZENT))
-		v.add_child(UI.text("Zahl: " + _hoch.zahl, 40, 720))
-		v.add_child(UI.knopf("Fertig", func() -> void:
-			_hoch.stoppen()
-			_behalten(), false, 25))
-	else:
-		var z := UI.zeile(12)
-		v.add_child(z)
-		z.add_child(UI.knopf("Bilder senden lassen", func() -> void:
-			if not _hoch.starten():
-				os.hinweis("Hochladen geht gerade nicht", "Kein freier Anschluss gefunden.")
-			_behalten(), true, 26))
-		var e := LineEdit.new()
-		e.placeholder_text = "oder Bildadresse (https://…)"
-		e.size_flags_horizontal = SIZE_EXPAND_FILL
-		e.text_submitted.connect(_laden)
-		z.add_child(e)
-		z.add_child(UI.knopf("Holen", func() -> void: _laden(e.text), false, 26))
+	var z := UI.zeile(12)
+	v.add_child(z)
+	z.add_child(handyknopf(Callable(), _vom_handy))
+	var e := LineEdit.new()
+	e.placeholder_text = "oder Bildadresse (https://…)"
+	e.size_flags_horizontal = SIZE_EXPAND_FILL
+	e.text_submitted.connect(_laden)
+	z.add_child(e)
+	z.add_child(UI.knopf("Holen", func() -> void: _laden(e.text), false, 26))
 	_status = UI.text("", 24, 450, UI.LEISE)
 	v.add_child(_status)
 	_ueberschrift("Vorlagen")

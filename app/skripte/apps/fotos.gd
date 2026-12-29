@@ -11,7 +11,7 @@ var _lauf := 0
 
 
 func bauen() -> void:
-	var v := rahmen("Fotos", [UI.symbol("neu", _laden)])
+	var v := rahmen("Fotos", [handyknopf(_laden), UI.symbol("neu", _laden)])
 	_raster = GridContainer.new()
 	_raster.columns = 6
 	_raster.add_theme_constant_override("h_separation", 14)
@@ -51,7 +51,7 @@ func gezeigt(ziel: Variant = null) -> void:
 func _laden() -> void:
 	var heim := OS.get_environment("HOME")
 	_liste.clear()
-	for p in dateien([OS.get_system_dir(OS.SYSTEM_DIR_PICTURES), heim.path_join("Bilder"), Einst.ordner("Zeichnungen")], ["png", "jpg", "jpeg", "webp"]):
+	for p in dateien([OS.get_system_dir(OS.SYSTEM_DIR_PICTURES), heim.path_join("Bilder"), Einst.ordner("Bilder"), Einst.ordner("Zeichnungen")], ["png", "jpg", "jpeg", "webp"]):
 		if p not in _liste:
 			_liste.append(p)
 	for p in dateien([heim.path_join(".local/share/Steam/userdata")], ["jpg", "png"], 6, 300):
@@ -62,7 +62,7 @@ func _laden() -> void:
 	var lauf := _lauf
 	if _liste.is_empty():
 		_raster.columns = 1
-		_raster.add_child(leerhinweis("Noch keine Bilder", "Screenshots aus Steam, der Ordner „Bilder“ und deine Zeichnungen erscheinen hier."))
+		_raster.add_child(leerhinweis("Noch keine Bilder", "Tippe oben auf „Vom Handy“. Auch Screenshots aus Steam und deine Zeichnungen erscheinen hier."))
 		return
 	_raster.columns = 6
 	for i in mini(_liste.size(), 240):

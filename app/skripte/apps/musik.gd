@@ -19,7 +19,7 @@ func bauen() -> void:
 	_ton = AudioStreamPlayer.new()
 	_ton.finished.connect(func() -> void: _starten(_nr + 1))
 	add_child(_ton)
-	var v := rahmen("Musik", [UI.symbol("neu", _laden)])
+	var v := rahmen("Musik", [handyknopf(_laden), UI.symbol("neu", _laden)])
 	var h := UI.zeile(36)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(h)
@@ -90,7 +90,7 @@ func _laden() -> void:
 func _auflisten() -> void:
 	UI.leeren(_liste)
 	if _titel.is_empty():
-		_liste.add_child(leerhinweis("Noch keine Musik", "Leg MP3-, OGG- oder WAV-Dateien in den Ordner „Musik“."))
+		_liste.add_child(leerhinweis("Noch keine Musik", "Schick MP3-, OGG- oder WAV-Dateien vom Handy oder leg sie in den Ordner „Musik“."))
 		return
 	for i in _titel.size():
 		var b := Button.new()

@@ -40,7 +40,19 @@ Wer im Sitzen spielt, wird beim Gehen auf Stehhöhe gehoben. Augenhöhe, Sticks 
 
 **Tastatur und Maus auf dem Tisch:** Sie funktionieren wirklich. Mit den Fingerkuppen tippen, die Maus greifen und schieben. Eingaben gehen an den Bildschirm des Tisches, auch in Linux-Programme. Die Belegung stellst du unter Einstellungen → Tastatur und Sprache ein.
 
-**Einfügen:** Jede Tastatur hat eine Taste zum Einfügen, ein Rechtsklick auf ein Textfeld auch. Es zählt, was zuletzt kopiert wurde, egal in welchem Programm. Das Symbol mit dem Handy holt Text aus dem eigenen WLAN: Die Tastatur zeigt eine Adresse und einen Code, im Browser am Handy oder PC öffnest du die Adresse, gibst den Code ein, fügst den Text ein und sendest. So kommen auch API-Keys ohne Tippen in die Brille. Der Text wird mit dem Code verschlüsselt, die Seite gibt es nur, solange du wartest (höchstens fünf Minuten), und nach fünf falschen Codes ist sie zu.
+**Einfügen:** Jede Tastatur hat eine Taste zum Einfügen, ein Rechtsklick auf ein Textfeld auch. Es zählt, was zuletzt kopiert wurde, egal in welchem Programm. Das Symbol mit dem Handy holt Text aus dem eigenen WLAN: Die Tastatur zeigt eine Adresse und einen Code, im Browser am Handy oder PC öffnest du die Adresse, gibst den Code ein, fügst den Text ein und sendest. So kommen auch Passwörter und API-Keys ohne Tippen in die Brille.
+
+**Dateien vom Handy:** Dieselbe Seite nimmt auch Bilder, 3D-Modelle, Videos und alles andere, mehrere auf einmal. Es gibt sie über das Handy-Symbol, über „Vom Handy“ in Fotos, Poster, Modelle, Kino, Musik und Dateien und im Handmenü. Die Brille sortiert ein, was kommt:
+
+| Datei | landet in |
+|---|---|
+| JPG, PNG, WebP, HEIC vom iPhone (das Handy wandelt es um) | Fotos (`FrameOffice/Bilder`), aufrecht gedreht |
+| GLB, dazu STL, OBJ, FBX, glTF, auch als ZIP mit Texturen | Modelle (`FrameOffice/Modelle`), umgewandelt in GLB |
+| MP4, MOV, WebM, MKV, OGV | Kino (`FrameOffice/Filme`), hochkant Gefilmtes steht aufrecht. HEVC geht nicht |
+| MP3, OGG, WAV | Musik (`FrameOffice/Musik`) |
+| alles andere | `FrameOffice/Empfangen` |
+
+Die Größe begrenzt nur der freie Platz (1,5 GB bleiben immer frei). Reißt die Verbindung kurz ab, geht es danach weiter. Nichts wird überschrieben, ausführbar gemacht oder von selbst gestartet. Text und Dateien verschlüsselt das Handy mit dem Code, die Seite gibt es nur, solange du wartest (fünf Minuten nach der letzten Sendung ist Schluss), und nach fünf falschen Codes ist sie zu.
 
 **Sprechen statt tippen:** Das Mikrofon auf der Tastatur schreibt, was du sagst, in das Textfeld oder Linux-Programm, in dem du gerade bist. Beim ersten Mal lädt Frame Office auf Wunsch einen Spracherkenner (rund 520 MB von GitHub, mit fester Prüfsumme). Er läuft danach ganz auf der Brille und erkennt 25 Sprachen von selbst. Ohne ihn geht es über einen OpenAI-Key. In Felder für Keys und Passwörter wird nicht diktiert. Programm: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), Modell: NVIDIA Parakeet TDT 0.6B v3 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
@@ -122,7 +134,7 @@ Notizen und Zeichnungen liegen in `~/FrameOffice`.
 
 ### Poster
 
-Bild oder Vorlage wählen, Text, Farben, Format und Rahmen einstellen, „Im Raum aufhängen“, auf eine Wand zeigen, Abzug. Geht in jedem Raum. Ein hängendes Poster anklicken zum Ändern, Umhängen oder Abnehmen. Bilder kommen aus den Ordnern der Brille, von einer Adresse oder vom Handy: „Bilder senden lassen“ zeigt eine Adresse und eine Zahl, die du im selben WLAN im Browser öffnest. Der Empfang läuft nur, solange die Seite offen ist.
+Bild oder Vorlage wählen, Text, Farben, Format und Rahmen einstellen, „Im Raum aufhängen“, auf eine Wand zeigen, Abzug. Geht in jedem Raum. Ein hängendes Poster anklicken zum Ändern, Umhängen oder Abnehmen. Bilder kommen aus den Ordnern der Brille, von einer Adresse oder über „Vom Handy“.
 
 ### Widgets
 

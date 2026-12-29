@@ -31,6 +31,8 @@ var _ort := Vector3.ZERO
 var _fn := false
 var empfang: Empfang
 var _wohin := Callable()            ## bekommt den Text vom Handy; ohne Angabe das Feld, in das man gerade tippt
+var _wohin_dateien := Callable()
+var _da := []                       ## was in dieser Runde schon angekommen ist, das Neueste zuerst
 var _hinweis := ""
 var _hinweis_bis := 0
 var _sekunde := 0.0
@@ -60,6 +62,7 @@ func _ready() -> void:
 	empfang = Empfang.new()
 	add_child(empfang)
 	empfang.angekommen.connect(_angekommen)
+	empfang.dateien_da.connect(_dateien_da)
 	empfang.geaendert.connect(func() -> void:
 		if seite == "handy":
 			_bauen())
@@ -104,6 +107,8 @@ func _bauen() -> void:
 		_tasten.append({"r": Rect2(RAND + 20, FLAECHE.y - 108, 300, 84), "t": {}, "tun": func() -> void: _zu_seite("tasten"), "text": "Fertig", "an": true})
 		if not empfang.warten():
 			_tasten.append({"r": Rect2(RAND + 340, FLAECHE.y - 108, 300, 84), "t": {}, "tun": func() -> void: empfang.an(), "text": "Nochmal", "an": false})
+		elif _da:
+			_tasten.append({"r": Rect2(RAND + 340, FLAECHE.y - 108, 300, 84), "t": {}, "tun": func() -> void: Ankunft.zeigen(_os(), _da), "text": "Ansehen", "an": false})
 	elif seite == "sprache":
 		_tasten.append({"r": Rect2(RAND + 20, FLAECHE.y - 108, 300, 84), "t": {}, "tun": func() -> void: _zu_seite("tasten"), "text": "Zurück", "an": false})
 		if not Sprache.laedt:
@@ -204,15 +209,31 @@ func _text(t: String, wo: Vector2, g: int, farbe := Color.WHITE, breit := 1400.0
 
 
 func _handy_zeichnen() -> void:
-	var y := OBEN + 56
-	if empfang.warten():
-		_text("1   Handy oder PC im selben WLAN: im Browser öffnen", Vector2(40, y), 30, UI.LEISE)
-		_text("http://" + empfang.adresse, Vector2(94, y + 74), 62, UI.AKZENT.lightened(0.2), 1400, 680)
-		_text("2   Dort diesen Code eingeben, Text oder Key einfügen, senden", Vector2(40, y + 150), 30, UI.LEISE)
-		_text(empfang.code.left(4) + "  " + empfang.code.right(4), Vector2(94, y + 232), 72, Color.WHITE, 1400, 720)
-		_text(("Er wird direkt eingetragen." if _wohin.is_valid() else "Der Text kommt in das Feld, das du zuletzt angetippt hast.") + " Offen noch %d:%02d Minuten." % [int(empfang.rest) / 60, int(empfang.rest) % 60], Vector2(40, y + 306), 26, UI.LEISE)
+	var y := OBEN + 46
+	if not empfang.warten():
+		_text(empfang.fehler if empfang.fehler else "Der Empfang ist zu. Mit „Nochmal“ gibt es einen neuen Code.", Vector2(40, y + 30), 34)
+		return
+	_text("1   Handy oder PC im selben WLAN: im Browser öffnen", Vector2(40, y), 28, UI.LEISE)
+	_text("http://" + empfang.adresse, Vector2(94, y + 66), 58, UI.AKZENT.lightened(0.2), 1400, 680)
+	_text("2   Dort diesen Code eingeben und Text, Bilder, 3D-Modelle oder andere Dateien senden", Vector2(40, y + 130), 28, UI.LEISE)
+	_text(empfang.code.left(4) + "  " + empfang.code.right(4), Vector2(94, y + 204), 66, Color.WHITE, 1400, 720)
+	var s := empfang.stand()
+	var unten := y + 262
+	if s:                                  # es kommt gerade etwas an
+		var f := UI.schrift(620)
+		var t: String = s.name if s.von == 1 else "%d von %d: %s" % [s.nr, s.von, s.name]
+		_malen.draw_string(f, Vector2(40, unten), t, HORIZONTAL_ALIGNMENT_LEFT, 1240, 28, Color.WHITE)
+		_malen.draw_string(f, Vector2(1300, unten), "%d %%" % int(100.0 * s.anteil), HORIZONTAL_ALIGNMENT_RIGHT, 160, 28, Color.WHITE)
+		var r := Rect2(40, unten + 18, 1420, 14)
+		_malen.draw_style_box(UI.box(Color(1, 1, 1, 0.12), 7), r)
+		_malen.draw_style_box(UI.box(UI.AKZENT, 7), Rect2(r.position, Vector2(maxf(14.0, r.size.x * s.anteil), r.size.y)))
 	else:
-		_text(empfang.fehler if empfang.fehler else "Der Empfang ist zu. Mit „Nochmal“ gibt es einen neuen Code.", Vector2(40, y + 20), 34)
+		var satz := "Text wird direkt eingetragen." if _wohin.is_valid() else "Text kommt in das Feld, das du zuletzt angetippt hast."
+		if _da:
+			satz = "Angekommen: %s." % Ankunft.zusammen(_da)
+		elif empfang.beschaeftigt():
+			satz = "Wird einsortiert …"
+		_text(satz + " Offen noch %d:%02d Minuten." % [int(empfang.rest) / 60, int(empfang.rest) % 60], Vector2(40, unten), 26, UI.LEISE)
 
 
 func _sprache_zeichnen() -> void:
@@ -427,11 +448,27 @@ func _einfuegen() -> void:
 		sagen("Tippe zuerst ein Textfeld an.")
 
 
-## Wartet auf einen Text vom Handy oder PC
-func empfangen(wohin := Callable()) -> void:
+## Wartet auf Text oder Dateien vom Handy oder PC. wohin bekommt den Text, wohin_dateien statt der üblichen Meldung die Liste der Dateien.
+func empfangen(wohin := Callable(), wohin_dateien := Callable()) -> void:
 	_wohin = wohin
+	_wohin_dateien = wohin_dateien
+	_da = []
 	_zu_seite("handy")
 	auf()
+
+
+func _os() -> ChefOS:
+	return spieler.get_parent().os_
+
+
+func _dateien_da(l: Array) -> void:
+	_da = l + _da
+	if _wohin_dateien.is_valid():
+		_wohin_dateien.call(l)
+	else:
+		Ankunft.melden(_os(), l)
+	if visible:
+		_bauen()
 
 
 func _angekommen(t: String) -> void:
@@ -463,7 +500,7 @@ func _zu_seite(neu: String) -> void:
 		if not empfang.warten():
 			empfang.an()
 	else:
-		empfang.aus()
+		empfang.loslassen()               # was gerade lädt, wird noch fertig
 		_wohin = Callable()
 	_bauen()
 

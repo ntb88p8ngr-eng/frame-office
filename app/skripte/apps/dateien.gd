@@ -11,7 +11,7 @@ var _leser_titel: Label
 
 func bauen() -> void:
 	_pfad = OS.get_environment("HOME")
-	var v := rahmen("Dateien", [UI.symbol("zurueck", func() -> void: _gehe(_pfad.get_base_dir()))])
+	var v := rahmen("Dateien", [handyknopf(func() -> void: _gehe(_pfad)), UI.symbol("zurueck", func() -> void: _gehe(_pfad.get_base_dir()))])
 	_weg = UI.text("", 26, 480, UI.LEISE)
 	_weg.clip_text = true
 	v.add_child(_weg)
@@ -39,7 +39,10 @@ func bauen() -> void:
 	r.add_child(_text)
 
 
-func gezeigt(_ziel: Variant = null) -> void:
+func gezeigt(ziel: Variant = null) -> void:
+	if ziel is String and DirAccess.dir_exists_absolute(ziel):
+		_leser.visible = false
+		_pfad = ziel
 	_gehe(_pfad)
 
 

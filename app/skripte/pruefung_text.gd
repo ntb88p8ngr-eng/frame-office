@@ -1,5 +1,5 @@
 extends RefCounted
-## Selbsttest für Einfügen, Text vom Handy, Diktat und Rechtsklick: im Chef-OS und in einem echten Programmfenster (helfer/probe.c).
+## Selbsttest für Einfügen, Text und Dateien vom Handy, Diktat und Rechtsklick: im Chef-OS und in einem echten Programmfenster (helfer/probe.c).
 
 var p: Node
 var h: Node3D
@@ -51,6 +51,7 @@ func lauf(wer: Node) -> void:
 		x.queue_free()
 
 	await _handy(ta, l)
+	await _dateien(ta)
 	if FileAccess.file_exists(_probe()) and Fenster.verfuegbar():
 		await _programm(ta, os)
 	else:
@@ -94,6 +95,86 @@ func _handy(ta: SchwebeTastatur, l: LineEdit) -> void:
 	await p._warte(0.8)
 	p._soll("Text: nach fünf falschen Codes ist Schluss", not ta.empfang.warten() and ta.empfang.fehler != "")
 	ta._zu_seite("tasten")
+
+
+## Dateien über dieselbe Seite: sortiert, umgewandelt, aufrecht, und eine halbe Übertragung hinterlässt nichts
+func _dateien(ta: SchwebeTastatur) -> void:
+	var o := Ankunft.eingang()
+	p._soll("Dateien: Namen ohne Pfad und versteckten Punkt", Ankunft.sauber("../../.bashrc") == "bashrc" and Ankunft.sauber("C:\\x\\Büro 2<b>.png") == "Büro 2_b_.png" and Ankunft.sauber("\u0000..") == "Datei", [Ankunft.sauber("../../.bashrc"), Ankunft.sauber("C:\\x\\Büro 2<b>.png"), Ankunft.sauber("\u0000..")])
+	p._soll("Dateien: was angekommen ist, steht in einem Satz", Ankunft.zusammen([{"art": "bild"}, {"art": "film"}, {"art": "bild"}]) == "2 Bilder und ein Film")
+	var skript := ProjectSettings.globalize_path("res://werkzeuge/senden_probe.mjs")
+	if OS.execute("which", ["node"]) != 0 or not FileAccess.file_exists(skript):
+		print("  –       Dateien vom Handy übersprungen (node fehlt)")
+		return
+	# Testdateien: ein querliegendes Foto, ein Würfel als STL, eine größere Datei aus mehreren Teilen
+	var u := OS.get_user_data_dir().path_join("handy-probe")
+	DirAccess.make_dir_recursive_absolute(u)
+	var bild := Image.create_empty(80, 60, false, Image.FORMAT_RGB8)
+	bild.fill(Color.RED)
+	bild.fill_rect(Rect2i(0, 0, 40, 60), Color.BLUE)
+	var j := bild.save_jpg_to_buffer(0.95)
+	var exif := PackedByteArray([0xff, 0xe1, 0, 34]) + "Exif".to_ascii_buffer() + PackedByteArray([0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0])
+	exif[3] = exif.size() - 2
+	_schreiben(u.path_join("Foto.jpg"), j.slice(0, 2) + exif + j.slice(2))
+	var stl := "solid w\n"
+	for d: Array in [[0, 0, 0, 10, 0, 0, 0, 10, 0], [0, 0, 0, 0, 10, 0, 0, 0, 20], [0, 0, 0, 0, 0, 20, 10, 0, 0], [10, 0, 0, 0, 0, 20, 0, 10, 0]]:
+		stl += "facet normal 0 0 0\nouter loop\nvertex %d %d %d\nvertex %d %d %d\nvertex %d %d %d\nendloop\nendfacet\n" % d
+	_schreiben(u.path_join("Ecke.stl"), stl.to_ascii_buffer())
+	var viel := Crypto.new().generate_random_bytes(1 << 20)
+	viel = viel + viel + viel + viel + viel.slice(5)
+	_schreiben(u.path_join("viel.bin"), viel)
+	var da := []
+	ta.empfangen(Callable(), func(l: Array) -> void: da.append_array(l))
+	ta.empfang.aus()
+	ta.empfang.an("127.0.0.1")
+	var l := await Shell.warte(["env", "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1", "node", skript, ta.empfang.adresse, ta.empfang.code, "--dateien", u.path_join("Foto.jpg"), u.path_join("Ecke.stl"), u.path_join("viel.bin")], true)
+	for i in 100:
+		if da.size() == 3:
+			break
+		await p._warte(0.1)
+	p._soll("Dateien: das Handy bekommt für jede eine Bestätigung", String(l.text).begins_with("ok ok ok"), l.text)
+	p._soll("Dateien: Foto, 3D-Modell und Rest kommen an ihren Platz", da.map(func(e: Dictionary) -> String: return e.art) == ["bild", "modell", "datei"] and da.map(func(e: Dictionary) -> String: return (e.pfad as String).get_base_dir().get_file()) == ["Bilder", "Modelle", "Empfangen"], da)
+	if da.size() == 3:
+		var b := Image.load_from_file(da[0].pfad)
+		p._soll("Dateien: ein quer gespeichertes Foto steht aufrecht", b.get_size() == Vector2i(60, 80) and b.get_pixel(30, 10).b > 0.8 and b.get_pixel(30, 70).r > 0.8, b.get_size())
+		var m := await Modell.laden(da[1].pfad)
+		p._soll("Dateien: STL wird zur GLB, Millimeter und oben stimmen", not m.has("fehler") and (m.kasten as AABB).size.is_equal_approx(Vector3(0.01, 0.02, 0.01)) and Galerie.eintrag(da[1].pfad).get("stand") == "eigen", m.get("fehler", m.get("kasten")))
+		p._soll("Dateien: mehrere Teile ergeben wieder dieselbe Datei", FileAccess.get_md5(da[2].pfad) == FileAccess.get_md5(u.path_join("viel.bin")) and FileAccess.get_unix_permissions(da[2].pfad) & 0b001001001 == 0)
+	p._soll("Dateien: die Seite bleibt für weitere offen und zeigt, was da ist", ta.empfang.warten() and ta.seite == "handy" and ta._da.size() == 3 and ta._tasten.any(func(k: Dictionary) -> bool: return k.get("text", "") == "Ansehen"))
+	# Mitten in einer Datei ist Schluss: Die Seite geht zu, halbe Dateien verschwinden
+	var pid := OS.create_process("env", ["NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1", "node", skript, ta.empfang.adresse, ta.empfang.code, "--dateien", _gross(u.path_join("riesig.bin"))])
+	for i in 100:
+		if ta.empfang.stand().get("anteil", 0.0) > 0.0:
+			break
+		await p._warte(0.05)
+	var lief: Dictionary = ta.empfang.stand()
+	ta._zu_seite("tasten")
+	p._soll("Dateien: beim Schließen läuft Angefangenes noch weiter, Neues geht nicht mehr", lief.get("name") == "riesig.bin" and not ta.empfang.warten() and ta.empfang.adresse != "", lief)
+	ta.empfang.aus()
+	OS.kill(pid)
+	await p._warte(0.3)
+	var rest := DirAccess.open(o)
+	rest.include_hidden = true
+	p._soll("Dateien: ein Abbruch hinterlässt nichts", not Array(rest.get_files()).any(func(f: String) -> bool: return f.ends_with(".teil") or "riesig" in f) and ta.empfang.adresse == "", rest.get_files())
+	for e: Dictionary in da:
+		DirAccess.remove_absolute(e.pfad)
+	DirAccess.remove_absolute(o.path_join("Ecke.stl"))
+	for f in DirAccess.get_files_at(u):
+		DirAccess.remove_absolute(u.path_join(f))
+	DirAccess.remove_absolute(u)
+
+
+func _gross(pfad: String) -> String:
+	var b := PackedByteArray()
+	b.resize(80000000)
+	_schreiben(pfad, b)
+	return pfad
+
+
+func _schreiben(pfad: String, b: PackedByteArray) -> void:
+	var f := FileAccess.open(pfad, FileAccess.WRITE)
+	f.store_buffer(b)
+	f.close()
 
 
 func _probe() -> String:

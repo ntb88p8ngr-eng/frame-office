@@ -15,10 +15,12 @@
 #include <linux/seccomp.h>
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/display.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
+#include <math.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stddef.h>
@@ -55,7 +57,8 @@ struct film {
 	AVFormatContext *f;
 	AVCodecContext *c;
 	AVStream *s;
-	int nr;
+	int nr, dreh;                                /* dreh: so viel Grad im Uhrzeigersinn gehört das Bild gedreht (hochkant gefilmt) */
+	int breite, hoehe;                           /* wie es danach aussieht */
 };
 
 /* Filme kommen auch von Agents. Falls einer den Dekoder austrickst, kann er von hier aus trotzdem nichts starten und nicht ins Netz,
@@ -100,7 +103,27 @@ static int oeffnen(struct film *x, const char *datei, enum AVMediaType art)
 	x->c->thread_count = art == AVMEDIA_TYPE_VIDEO ? 3 : 1;
 	if (avcodec_open2(x->c, codec, NULL) < 0) return -1;
 	if (art == AVMEDIA_TYPE_VIDEO && (x->c->width < 16 || x->c->height < 16 || x->c->width > 8192 || x->c->height > 8192)) return -1;
+	const AVPacketSideData *m = av_packet_side_data_get(x->s->codecpar->coded_side_data, x->s->codecpar->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
+	if (m && m->size >= 9 * sizeof(int32_t)) {
+		double g = av_display_rotation_get((const int32_t *)m->data);
+		if (g == g) x->dreh = ((int)lrint(-g / 90) * 90 + 720) % 360;
+	}
+	x->breite = x->dreh % 180 ? x->c->height : x->c->width;
+	x->hoehe = x->dreh % 180 ? x->c->width : x->c->height;
 	return 0;
+}
+
+/* Dreht eine Fläche von w x h Punkten zu je n Bytes */
+static void drehen(const uint8_t *von, int zv, int w, int h, uint8_t *nach, int zn, int dreh, int n)
+{
+	int aw = dreh % 180 ? h : w, ah = dreh % 180 ? w : h;
+	for (int y = 0; y < ah; y++) {
+		uint8_t *d = nach + (ptrdiff_t)y * zn;
+		const uint8_t *q = dreh == 90 ? von + (ptrdiff_t)(h - 1) * zv + y * n : dreh == 270 ? von + (ptrdiff_t)(w - 1 - y) * n : von + (ptrdiff_t)(h - 1 - y) * zv + (ptrdiff_t)(w - 1) * n;
+		ptrdiff_t schritt = dreh == 90 ? -(ptrdiff_t)zv : dreh == 270 ? zv : -n;
+		for (int x = 0; x < aw; x++, d += n, q += schritt)
+			for (int i = 0; i < n; i++) d[i] = q[i];
+	}
 }
 
 static double dauer(struct film *x)
@@ -174,7 +197,7 @@ static int info(const char *datei)
 	struct film x;
 	if (oeffnen(&x, datei, AVMEDIA_TYPE_VIDEO)) return 1;
 	int ton = av_find_best_stream(x.f, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0) >= 0;
-	printf("%d %d %.3f %.3f %d\n", x.c->width, x.c->height, takt(&x), dauer(&x), ton);
+	printf("%d %d %.3f %.3f %d\n", x.breite, x.hoehe, takt(&x), dauer(&x), ton);
 	return 0;
 }
 
@@ -192,7 +215,7 @@ static int bild(const char *datei, double t, int breite, const char *aus)
 		if (zeit_von(&x, b) >= t - .5 / takt(&x)) break;
 	}
 	if (!da) return 1;
-	groesse(b->width, b->height, breite, breite, &w, &h);
+	groesse(b->width, b->height, breite, breite, &w, &h);           /* noch ungedreht */
 	struct SwsContext *s = sws_getContext(b->width, b->height, b->format, w, h, AV_PIX_FMT_RGB24, SWS_AREA, NULL, NULL, NULL);
 	uint8_t *d = av_malloc((size_t)w * h * 3 + 64);
 	if (!s || !d) return 1;
@@ -201,6 +224,17 @@ static int bild(const char *datei, double t, int breite, const char *aus)
 	uint8_t *z[4] = {d};
 	int l[4] = {w * 3};
 	sws_scale(s, (const uint8_t *const *)b->data, b->linesize, 0, b->height, z, l);
+	if (x.dreh) {
+		uint8_t *g = av_malloc((size_t)w * h * 3 + 64);
+		if (!g) return 1;
+		drehen(d, w * 3, w, h, g, (x.dreh % 180 ? h : w) * 3, x.dreh, 3);
+		d = g;
+		if (x.dreh % 180) {
+			int t2 = w;
+			w = h;
+			h = t2;
+		}
+	}
 	FILE *f = fopen(aus, "wb");
 	if (!f || fwrite(d, (size_t)w * h * 3, 1, f) != 1 || fclose(f)) return 1;
 	printf("%d %d\n", w, h);
@@ -268,7 +302,10 @@ static int spielen(const char *datei, const char *pfad)
 	struct film x;
 	int w, h;
 	if (oeffnen(&x, datei, AVMEDIA_TYPE_VIDEO)) return 1;
-	groesse(x.c->width, x.c->height, 1920, 1080, &w, &h);
+	groesse(x.breite, x.hoehe, 1920, 1080, &w, &h);
+	const int qw = x.dreh % 180 ? h : w, qh = x.dreh % 180 ? w : h;            /* Größe vor dem Drehen */
+	uint8_t *lage = x.dreh ? av_malloc((size_t)w * h * 3 / 2 + 64) : NULL;
+	if (x.dreh && !lage) return 1;
 	size_t gross = (size_t)w * h * 3 / 2, alles = DATEN + gross * PLAETZE;
 	int fd = open(pfad, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
 	if (fd < 0 || ftruncate(fd, alles)) return 1;
@@ -323,13 +360,20 @@ static int spielen(const char *datei, const char *pfad)
 		uint8_t *d = m + DATEN + gross * z;
 		uint8_t *ziel[4] = {d, d + (size_t)w * h, d + (size_t)w * h + w / 2};
 		int lz[4] = {w, w, w};
-		if (b->width == w && b->height == h && (b->format == AV_PIX_FMT_YUV420P || b->format == AV_PIX_FMT_YUVJ420P)) {
+		if (x.dreh) {
+			ziel[0] = lage;
+			ziel[1] = lage + (size_t)qw * qh;
+			ziel[2] = ziel[1] + (size_t)(qw / 2) * (qh / 2);
+			lz[0] = qw;
+			lz[1] = lz[2] = qw / 2;
+		}
+		if (!x.dreh && b->width == w && b->height == h && (b->format == AV_PIX_FMT_YUV420P || b->format == AV_PIX_FMT_YUVJ420P)) {
 			for (int e = 0; e < 3; e++)
 				for (int y = 0; y < (e ? h / 2 : h); y++) memcpy(ziel[e] + (size_t)y * w, b->data[e] + (ptrdiff_t)y * b->linesize[e], e ? w / 2 : w);
 		} else {
 			if (!s || sf != b->format || sw != b->width || sh != b->height) {
 				sws_freeContext(s);
-				s = sws_getContext(b->width, b->height, b->format, w, h, AV_PIX_FMT_YUV420P, SWS_AREA, NULL, NULL, NULL);
+				s = sws_getContext(b->width, b->height, b->format, qw, qh, AV_PIX_FMT_YUV420P, SWS_AREA, NULL, NULL, NULL);
 				if (!s) return 1;
 				sf = b->format;
 				sw = b->width;
@@ -339,6 +383,8 @@ static int spielen(const char *datei, const char *pfad)
 			}
 			sws_scale(s, (const uint8_t *const *)b->data, b->linesize, 0, b->height, ziel, lz);
 		}
+		if (x.dreh)
+			for (int e = 0; e < 3; e++) drehen(ziel[e], lz[e], e ? qw / 2 : qw, e ? qh / 2 : qh, e ? d + (size_t)w * h + (e == 2 ? w / 2 : 0) : d, w, x.dreh, 1);
 		q[z].zeit = t;
 		q[z].sprung = sprung;
 		atomic_store(&q[z].nummer, ++nummer);

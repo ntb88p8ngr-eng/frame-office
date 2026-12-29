@@ -33,7 +33,7 @@ func takt(s: int) -> void:
 
 
 func _suchen() -> void:
-	_durchsuchen([OS.get_system_dir(OS.SYSTEM_DIR_PICTURES), OS.get_environment("HOME").path_join("Bilder"), Einst.ordner("Zeichnungen")], func(l: PackedStringArray) -> void:
+	_durchsuchen([OS.get_system_dir(OS.SYSTEM_DIR_PICTURES), OS.get_environment("HOME").path_join("Bilder"), Einst.ordner("Bilder"), Einst.ordner("Zeichnungen")], func(l: PackedStringArray) -> void:
 		if is_instance_valid(self):
 			_liste = l
 			if l:

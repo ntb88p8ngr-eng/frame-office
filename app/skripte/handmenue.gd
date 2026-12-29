@@ -143,7 +143,7 @@ func _dann(tun: Callable) -> Callable:
 
 
 ## Alle Schnellzugriffe. Welche erscheinen und in welcher Reihenfolge, steht in den Einstellungen; Apps sind auch möglich.
-const SCHNELL := {"os": "Chef-OS schwebend", "durchsicht": "Durchsicht", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "sparen": "Stromsparen", "flug": "Flugmodus", "bild": "Bild schwebend", "poster": "Poster aufhängen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
+const SCHNELL := {"os": "Chef-OS schwebend", "durchsicht": "Durchsicht", "tastatur": "Tastatur", "desktop": "Linux-Desktop", "platz": "Zurück an den Platz", "licht": "Licht an / aus", "foto": "Foto machen", "sparen": "Stromsparen", "flug": "Flugmodus", "bild": "Bild schwebend", "poster": "Poster aufhängen", "handy": "Vom Handy holen", "helfer": "ChefAI rufen", "fern": "Fernbedienung", "app:aufgaben": "Taskmanager",
 	"app:claude": "Claude", "app:spotify": "Spotify", "app:ueberwachung": "Überwachung", "app:insight": "Insight", "app:fenster": "Fenster", "app:einstellungen": "Einstellungen", "ort:statistik": "Zum Statistikraum", "ort:medi": "Zum Meditationsraum", "ort:kammer": "Zur Gaming-Kammer", "ort:test": "Zum Testraum", "app:testraum": "Spiele testen", "ort:atelier": "Ins Animationsstudio", "ort:kino": "Ins Kino", "app:kino": "Kino-App", "ort:galerie": "In die Modellgalerie", "app:modelle": "3D-Modelle"}
 
 
@@ -166,7 +166,7 @@ func _schnelltaste(id: String) -> Callable:
 		return _dann(func() -> void: reisen.emit(id.trim_prefix("ort:")))
 	return {"os": _dann(func() -> void: haupt.os_fenster()), "tastatur": func() -> void: SchwebeTastatur.jetzt.umschalten(), "desktop": _dann(func() -> void: haupt.desktop()),
 		"platz": _dann(func() -> void: _spieler.setzen("chef")), "licht": func() -> void: haupt.licht_umschalten(), "foto": _dann(func() -> void: haupt.foto()), "sparen": func() -> void: Strom.sparen_umschalten(), "flug": func() -> void: Strom.flug_setzen(not Strom.flug),
-		"durchsicht": _dann(func() -> void: haupt.durchsicht.umschalten()), "bild": func() -> void: _zeigen("bilder"), "poster": _dann(func() -> void: haupt.poster_app()), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
+		"durchsicht": _dann(func() -> void: haupt.durchsicht.umschalten()), "bild": func() -> void: _zeigen("bilder"), "poster": _dann(func() -> void: haupt.poster_app()), "handy": _dann(func() -> void: SchwebeTastatur.jetzt.empfangen()), "helfer": _dann(func() -> void: haupt.helfer.rufen()), "fern": func() -> void: SchwebeTastatur.jetzt.fern()}[id]
 
 
 func _schnell() -> void:
