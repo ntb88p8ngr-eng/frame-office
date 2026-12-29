@@ -276,7 +276,7 @@ func _masse() -> void:
 	var quer: bool = plan.leiste_ort in ["unten", "oben"]
 	_dock_symbol = 128.0 * plan.leiste_symbol
 	var name_h := 34.0 if plan.leiste_namen else 0.0
-	var platz := 1760.0 if quer else 860.0
+	var platz := os.breit - 160.0 if quer else 860.0
 	var luecke := 30.0 if quer else 22.0
 	if l:
 		_dock_symbol = minf(_dock_symbol, (platz - 40.0 + luecke) / l - luecke - (0.0 if quer else name_h))
@@ -286,11 +286,11 @@ func _masse() -> void:
 		_dock = Rect2()
 	elif quer:
 		lang = maxf(lang, 300.0)
-		_dock = Rect2(960 - lang / 2, 1030 - dick if plan.leiste_ort == "unten" else 84.0, lang, dick)
+		_dock = Rect2(os.breit / 2 - lang / 2, 1030 - dick if plan.leiste_ort == "unten" else 84.0, lang, dick)
 	else:
 		lang = maxf(lang, 300.0)
-		_dock = Rect2(34.0 if plan.leiste_ort == "links" else 1886.0 - dick, 558 - lang / 2, dick, lang)
-	var frei := Rect2(96, 96, 1728, 934)
+		_dock = Rect2(34.0 if plan.leiste_ort == "links" else os.breit - 34.0 - dick, 558 - lang / 2, dick, lang)
+	var frei := Rect2(96, 96, os.breit - 192.0, 934)
 	if _dock.has_area():
 		match plan.leiste_ort:
 			"unten":
@@ -300,7 +300,7 @@ func _masse() -> void:
 				frei.size.y = 1030 - frei.position.y
 			"links":
 				frei.position.x = _dock.end.x + 40
-				frei.size.x = 1824 - frei.position.x
+				frei.size.x = os.breit - 96.0 - frei.position.x
 			"rechts":
 				frei.size.x = _dock.position.x - 40 - frei.position.x
 	var w := Rect2()

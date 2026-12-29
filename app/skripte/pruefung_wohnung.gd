@@ -91,7 +91,7 @@ func _schreibtisch(schirme: Array) -> void:
 		var ziel := pc._quad.global_transform * pc._punkt(u * pc.mass.x, 0.1)
 		var von := sp.kamera.global_position
 		var t := pc.treffer(von, (ziel - von).normalized())
-		p._soll("Laser trifft die Wölbung bei %.2f" % u, not t.is_empty() and absf(t.pixel.x / 1920.0 - (u + 0.5)) < 0.002 and (t.punkt as Vector3).distance_to(ziel) < 0.002, t)
+		p._soll("Laser trifft die Wölbung bei %.2f" % u, not t.is_empty() and absf(t.pixel.x / pc.spanne() - (u + 0.5)) < 0.002 and (t.punkt as Vector3).distance_to(ziel) < 0.002, t)
 		p._soll("Finger trifft die Wölbung bei %.2f" % u, absf(pc.finger(ziel).get("tiefe", 9.0)) < 0.002)
 	# Tippen auf der Original-Tastatur
 	var feld := LineEdit.new()

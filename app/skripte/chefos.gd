@@ -65,6 +65,7 @@ var _uhr: Label
 var _netz := {}                 ## Name -> Symbol in der Statusleiste
 var _hinweise: VBoxContainer
 var widgets: WidgetLeiste
+var breit := 1920.0                ## Breite der Oberfläche; der gebogene Monitor im Apartment ist breiter als 16:9
 var kennung := ""               ## welcher Monitor das ist, z. B. "chef", "studio2", "statistik3"; vor add_child setzen
 var schlicht := false           ## für viele Monitore: ruhiger Hintergrund, Startseite erst beim Heimgehen, keine Mitteilungen des Teams
 var _pfeil: Control
@@ -75,6 +76,7 @@ var _hoch := {}                 ## Wischen am unteren Balken: {"von", "zeit", "s
 
 
 func _ready() -> void:
+	breit = maxf(1920.0, get_viewport_rect().size.x)
 	UI.farbe(Einst.hole("os_farbe"))
 	theme = UI.thema()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -90,6 +92,7 @@ func _ready() -> void:
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		t.set_anchors_preset(PRESET_FULL_RECT)
 		t.mouse_filter = MOUSE_FILTER_IGNORE
+		t.modulate = Color(0.68, 0.68, 0.72)       # damit die Namen unter den Symbolen lesbar bleiben
 		h.add_child(t)
 	elif not schlicht:
 		m.shader = load("res://shader/hintergrund.gdshader")
@@ -116,7 +119,7 @@ func _ready() -> void:
 	add_child(_ebene)
 	_statusleiste()
 	_tastatur = Tastatur.new()
-	_tastatur.position = Vector2(150, 1090)
+	_tastatur.position = Vector2(breit / 2 - 810, 1090)
 	_tastatur.size = Vector2(1620, Tastatur.HOEHE)
 	_tastatur.custom_minimum_size = _tastatur.size
 	_tastatur.visible = false
@@ -127,7 +130,7 @@ func _ready() -> void:
 	_balken = Button.new()
 	_balken.focus_mode = FOCUS_NONE
 	_balken.size = Vector2(520, 44)
-	_balken.position = Vector2(700, 1036)
+	_balken.position = Vector2(breit / 2 - 260, 1036)
 	for z in ["normal", "hover", "pressed"]:
 		_balken.add_theme_stylebox_override(z, StyleBoxEmpty.new())
 	_balken.draw.connect(func() -> void:
@@ -138,7 +141,7 @@ func _ready() -> void:
 	_balken.visible = false
 	add_child(_balken)
 	_hinweise = UI.spalte(12)
-	_hinweise.position = Vector2(1300, 70)
+	_hinweise.position = Vector2(breit - 620, 70)
 	_hinweise.custom_minimum_size = Vector2(580, 0)
 	_hinweise.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_hinweise)
@@ -203,7 +206,7 @@ static func monitorname(k: String) -> String:
 	var nr := k.lstrip("abcdefghijklmnopqrstuvwxyz_-")
 	if k == "chef2":
 		return "Zweites Chefbüro"
-	return {"chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "test": "Testraum, Schirm %s" % nr, "schnitt": "Schnittplatz im Animationsstudio", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
+	return {"wohnen": "Fernseher im Atelier 07", "atelier": "PC im Atelier %s" % nr, "chef": "Chef-PC", "studio": "Studio-Monitor %s" % nr, "schwebend": "Schwebendes Chef-OS", "wald": "Platz im Wald", "medi": "Projektor im Meditationsraum", "kammer": "Gaming-Kammer", "test": "Testraum, Schirm %s" % nr, "schnitt": "Schnittplatz im Animationsstudio", "statistik": "Statistikraum, Monitor %s" % nr}.get(k.trim_suffix(nr), k.capitalize() if k else "Dieser Monitor")
 
 
 func _start_app_oeffnen() -> void:
@@ -375,7 +378,7 @@ func _statusleiste() -> void:
 	_uhr.position = Vector2(56, 18)
 	_leiste.add_child(_uhr)
 	var r := UI.zeile(16)
-	r.position = Vector2(1470, 10)
+	r.position = Vector2(breit - 450, 10)
 	r.custom_minimum_size = Vector2(394, 48)
 	r.alignment = BoxContainer.ALIGNMENT_END
 	for n in ["flug", "wlan"]:

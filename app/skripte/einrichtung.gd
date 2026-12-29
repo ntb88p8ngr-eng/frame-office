@@ -144,7 +144,7 @@ func _bauen(r: String) -> void:
 		"wohnen":
 			_chefos(r, "tv_wohnen", "wohnen", 1.0)
 			var l: Array = _welt.lagen["pc_wohnen"]                  # der gebogene Monitor am Schreibtisch
-			var s := Bogenschirm.new(Vector2i(1920, 812), Vector2(l[4], l[6]), l[5])
+			var s := Bogenschirm.new(Vector2i(2552, 1080), Vector2(l[4], l[6]), l[5])
 			s.transform = _welt.lage("pc_wohnen")
 			_os_drauf(r, s, "atelier07")
 		"kino":
