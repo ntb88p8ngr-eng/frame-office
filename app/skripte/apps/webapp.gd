@@ -15,7 +15,9 @@ var _eigen := ""
 var _dialog := {}
 var _eingaben: Button
 var _gestartet := 0
-var _voll := false
+var _voll := false                 ## Bild füllt den ganzen Monitor, die Leiste kommt nur am oberen Rand
+var _gross := false                ## Vollbild über den Knopf, auch wenn die Seite selbst keines kennt
+var _seite_voll := false           ## die Seite hat sich selbst auf Vollbild geschaltet
 var _rand_bis := 0
 var _lauf := 0
 
@@ -66,8 +68,9 @@ func bauen() -> void:
 	v.add_child(_aktionen)
 	os.fenster.getrennt.connect(_getrennt)
 	_bild.gui_input.connect(func(e: InputEvent) -> void:
-		if _voll and e is InputEventMouseMotion and e.position.y < 48:
-			_rand_bis = Time.get_ticks_msec() + 3200)
+		# Im eigenen Vollbild liegt oben oft das Menü der Seite: nur der äußerste Rand holt die Leiste
+		if _voll and e is InputEventMouseMotion and e.position.y < (48 if _seite_voll else 20):
+			_rand_bis = maxi(_rand_bis, Time.get_ticks_msec() + 1800))
 
 
 func gezeigt(ziel: Variant = null) -> void:
@@ -83,7 +86,10 @@ func gezeigt(ziel: Variant = null) -> void:
 	_eigen = ""
 	_bild.hide()
 	_voll = false
+	_gross = false
+	_seite_voll = false
 	_rand_bis = 0
+	_kopf.modulate.a = 1.0
 	_leiste()
 	_symbol.texture = _icon()
 	_zustand("Öffne " + String(_p.name) + " …")
@@ -208,15 +214,27 @@ func _leiste() -> void:
 			_zeile.add_child(UI.symbol("vor", _musik.bind("vor"), 64))
 		else:
 			_zeile.add_child(UI.symbol("lautsprecher", func() -> void: Steuerung._tippen(os.fenster, KEY_M), 64))
-			_zeile.add_child(UI.symbol("voll", func() -> void:
-				Steuerung._tippen(os.fenster, KEY_ESCAPE if os.fenster.vollbild else KEY_F), 64))
 	if art == "spiel":
 		_zeile.add_child(UI.knopf("Laser / Pad", func() -> void:
 			var modus := Steuerung.jetzt.an(os.fenster)
 			Steuerung.jetzt.waehlen(os.fenster, "" if modus == "pad" else "pad"), false, 23))
+	_zeile.add_child(UI.symbol("voll", _vollbild.bind(art == "video"), 64))
 	_zeile.add_child(UI.symbol("tastatur", func() -> void: SchwebeTastatur.jetzt.umschalten(), 64))
 	_zeile.add_child(UI.knopf("Wechseln", _wechseln, false, 25))
 	_zeile.add_child(UI.symbol("zu", os.nach_hause, 64))
+
+
+## Vollbild an oder aus. Bei Videos schaltet F zusätzlich den Player der Seite um, falls gerade einer läuft.
+func _vollbild(video: bool) -> void:
+	if _voll:
+		_gross = false
+		if os.fenster.vollbild:
+			Steuerung._tippen(os.fenster, KEY_ESCAPE)
+	else:
+		_gross = true
+		if video:
+			Steuerung._tippen(os.fenster, KEY_F)
+	_bild.grab_focus()
 
 
 func _musik(was: String) -> void:
@@ -235,7 +253,7 @@ func _musik(was: String) -> void:
 	_bild.grab_focus()
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if os.offen != self:
 		return
 	var jetzt := Time.get_ticks_msec()
@@ -243,15 +261,25 @@ func _process(_dt: float) -> void:
 		_text.text = "%s · %d s" % [_auftrag.get("schritt", "Starte …"), (jetzt - _gestartet) / 1000]
 	if not _eigen or not os.fenster.bereit():
 		return
-	if _mitte.visible or _voll != os.fenster.vollbild:
+	if _seite_voll != os.fenster.vollbild:
+		_seite_voll = os.fenster.vollbild
+		if not _seite_voll:                  # der Player hat sein Vollbild beendet, dann endet auch unseres
+			_gross = false
+	var voll := _gross or _seite_voll
+	if _mitte.visible or _voll != voll:
 		_mitte.hide()
-		_voll = os.fenster.vollbild
+		_voll = voll
 		_bild.offset_top = 0 if _voll else 154
 		_bild.offset_bottom = 0 if _voll else -48
 		_kopf.offset_top = 0 if _voll else 62
 		os.leiste_zeigen(not _voll)
+		_rand_bis = jetzt + 2500             # beim Umschalten kurz zeigen, wo die Leiste liegt
 		os._bewegt()
-	if _voll and _kopf.visible and _kopf.get_global_rect().has_point(get_global_mouse_position()):
-		_rand_bis = jetzt + 2200
-	_kopf.visible = not _voll or jetzt < _rand_bis
+	if _voll and _kopf.visible and _kopf.get_global_rect().has_point(get_global_mouse_position()) and jetzt - os._letzter_zeiger < 2500:
+		_rand_bis = maxi(_rand_bis, jetzt + 1800)
+	var ziel := 1.0 if not _voll or jetzt < _rand_bis else 0.0
+	if not is_equal_approx(_kopf.modulate.a, ziel):
+		_kopf.modulate.a = move_toward(_kopf.modulate.a, ziel, dt * 5.0)
+		os._bewegt()                         # sonst bliebe die Leiste bei stehendem Bild sichtbar
+	_kopf.visible = _kopf.modulate.a > 0.01
 	_bild.ohne_rahmen = _voll and not _kopf.visible
