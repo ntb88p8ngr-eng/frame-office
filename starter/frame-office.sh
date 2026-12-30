@@ -161,7 +161,13 @@ aktualisieren() {
 
 reserve() { # Auch nach einer zu frühen Bestätigung bleibt eine andere Version verfügbar.
 	local v
-	for v in "$(lies gut)" "$(lies vorige)" "$(jetzige)"; do
+	# Ältere Starter konnten "gut" bereits überschreiben, ohne "vorige" anzulegen.
+	# Nur bei den betroffenen Versionen eine noch vorhandene v0.1.37 berücksichtigen.
+	local kandidaten=("$(lies gut)" "$(lies vorige)" "$(jetzige)")
+	case "$(jetzige)" in
+		v0.1.39|v0.1.40) kandidaten+=(v0.1.37) ;;
+	esac
+	for v in "${kandidaten[@]}"; do
 		if [ "$v" != "$1" ] && [ "$v" != "$(lies gesperrt)" ] && installiert "$v"; then
 			echo "$v"
 			return 0
@@ -174,7 +180,7 @@ einsetzen() { # Version ab dem nächsten Start benutzen
 	local tag=$1 v alt
 	alt=$(reserve "$tag")
 	# v0.1.39 konnte auch einen Fensterstart als erfolgreiche VR-Sitzung melden.
-	if [ "$alt" = v0.1.39 ] && [ "$tag" != v0.1.37 ] && [ "$(lies gesperrt)" != v0.1.37 ] && installiert v0.1.37; then
+	if [[ "$alt" = v0.1.39 || "$alt" = v0.1.40 ]] && [ "$tag" != v0.1.37 ] && [ "$(lies gesperrt)" != v0.1.37 ] && installiert v0.1.37; then
 		alt=v0.1.37
 	fi
 	if [ -n "$alt" ]; then
@@ -202,6 +208,9 @@ zurueck() { # letzte funktionierende Version wieder einsetzen
 	if [ "$v" = "$kaputt" ] || [ "$v" = "$(lies gesperrt)" ] || ! installiert "$v"; then
 		v=$(reserve "$kaputt") || return 1
 	fi
+	if [ "$kaputt" = v0.1.40 ] && [ "$v" = v0.1.39 ] && [ "$(lies gesperrt)" != v0.1.37 ] && installiert v0.1.37; then
+		v=v0.1.37
+	fi
 	wechseln "$v" || return 1
 	printf '%s\n' "$kaputt" | tee "$ORT/gesperrt" >"$ORT/abgesichert"
 	rm -f "$ORT/versuche" "$ORT/laeuft" "$ORT/stand"
@@ -213,6 +222,10 @@ bericht() { # Protokoll des Absturzes aufheben
 		echo "Frame Office $1, Ende mit Code $2, $(date '+%d.%m.%Y %H:%M')${FRAME_OFFICE_SICHER:+, sicherer Modus}"
 		uname -r
 		tail -n 200 "$ORT/protokoll.txt"
+		if [ -n "${3:-}" ]; then
+			echo "===== erster OpenXR-Start derselben Version ====="
+			printf '%s\n' "$3"
+		fi
 	} >"$ORT/absturz.txt.neu"
 	[ -n "${FRAME_OFFICE_SICHER:-}" ] && [ -s "$ORT/absturz.txt" ] && { echo; echo "===== davor ====="; sed '/^===== davor =====$/q' "$ORT/absturz.txt"; } >>"$ORT/absturz.txt.neu"
 	mv "$ORT/absturz.txt.neu" "$ORT/absturz.txt"
@@ -277,7 +290,8 @@ fi
 export FRAME_OFFICE_STARTER="$ORT/frame-office.sh"
 export FRAME_OFFICE_OK="$ORT/laeuft"
 rasch=0
-xr_versuch=0
+xr_versuch=""
+xr_protokoll=""
 while :; do
 	rm -f "$FRAME_OFFICE_OK"
 	v=$(jetzige)
@@ -308,14 +322,18 @@ while :; do
 		;;
 	75) # Der Loader war nicht bereit. Nur einmal in einem frischen Prozess versuchen.
 		rm -f "$ORT/versuche"
-		if [ $xr_versuch -eq 0 ]; then
-			xr_versuch=1
+		if [ "$xr_versuch" != "$v" ]; then
+			xr_versuch=$v
+			xr_protokoll=$(tail -n 80 "$ORT/protokoll.txt")
 			sleep 3
 			continue
 		fi
-		bericht "$v" "$code"
+		bericht "$v" "$code" "$xr_protokoll"
 		echo "OpenXR ist nicht bereit. SteamVR neu starten oder mit --flach prüfen." >&2
-		if [ "$v" = "$(lies sicher)" ] && [ "$v" = "$(jetzige)" ] && zurueck; then
+		# Bei einer ungeprüften neuen Version darf auch der normale Start
+		# zurückfallen. Eine bereits bewährte Installation bei vorübergehend
+		# fehlendem SteamVR nicht allein deshalb sperren.
+		if [ "$v" = "$(jetzige)" ] && { [ "$v" != "$(lies gut)" ] || [ "$v" = "$(lies sicher)" ]; } && zurueck; then
 			sleep 2
 			continue
 		fi

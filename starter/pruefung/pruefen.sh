@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prüft Starter und Installer mit nachgestellten Versionen und einem nachgestellten GitHub
 bash "$(dirname "$0")/retten.sh" || exit 1
+bash "$(dirname "$0")/openxr.sh" || exit 1
 S=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d); FEHLER=0; export HOME=$T/home XDG_CONFIG_HOME=$T/konf FRAME_OFFICE_ORT=$T/ort FRAME_OFFICE_API=http://127.0.0.1:8555 no_proxy=127.0.0.1 NO_PROXY=127.0.0.1 FRAME_OFFICE_TEST=1
 mkdir -p $HOME $T/srv $FRAME_OFFICE_ORT
 paket() { # tag verhalten

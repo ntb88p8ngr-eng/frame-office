@@ -5,6 +5,8 @@ Die App läuft direkt auf der Brille. Ein PC ist nicht nötig.
 
 ## Installieren
 
+**Startprobleme mit v0.1.39 oder v0.1.40?** Bei einer bestehenden Installation kannst du [gezielt zu v0.1.37 zurückkehren](#wenn-frame-office-nicht-mehr-startet). Der normale Installationsbefehl lädt das neueste Release.
+
 Auf der Brille Konsole öffnen (Linux-Desktop) und eingeben:
 
 ```sh
@@ -296,19 +298,25 @@ Den Stand siehst du unter Einstellungen → Allgemein. Die Updatesuche und der n
 
 ### Wenn Frame Office nicht mehr startet
 
-Beende die App vor der Reparatur. Führe die Befehle auf der Steam Frame ohne `sudo` aus. Der neue Starter kann ohne Internet zur gespeicherten Vorgängerversion wechseln.
+Beende Frame Office vollständig. Führe die Reparatur auf der Steam Frame im Linux-Terminal ohne `sudo` aus.
+
+**Bei Startproblemen mit v0.1.39 oder v0.1.40** setzt dieser Befehl eine bestehende Installation auf v0.1.37 zurück. Er verwendet die lokale Kopie, falls vorhanden, oder lädt rund 678 MB herunter und prüft das Paket per SHA-256. Projekte, Einstellungen und Schlüssel bleiben erhalten.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ntb88p8ngr-eng/frame-office/668b890d94c7b8a1ac6425ec2b9558b808b935ca/starter/retten.sh | bash
+```
+
+Nach „Frame Office v0.1.37 ist aktiv“ die Brille neu starten und das Spiel aus Steam öffnen. Der Reparaturstarter pausiert Updates, bis du den normalen Installationsbefehl erneut ausführst. Warte dafür auf eine Version, die du ausprobieren möchtest.
+
+Der Befehl zeigt die letzten Startmeldungen an und sichert alte Protokolle im angezeigten Unterordner von `~/.local/share/frame-office-app/`. Für die Fehlersuche sind die Versionsnummer, der letzte Startschritt und der Rückgabecode hilfreich. Prüfe Meldungen vor dem Teilen auf persönliche Daten.
+
+**Bei anderen Updates** kannst du mit dem regulären Starter ab v0.1.40 offline zu einer vorhandenen Vorgängerversion wechseln. Diese kann auch v0.1.39 sein.
 
 ```bash
 "$HOME/.local/share/frame-office-app/frame-office.sh" --zurueck
 ```
 
-Wurde v0.1.39 erzwungen und fehlt eine funktionierende Vorgängerversion, kannst du eine bestehende Installation gezielt auf v0.1.37 zurücksetzen. Das Skript nutzt die lokale Kopie oder lädt das Paket mit fester SHA-256-Prüfsumme. Projekte, Einstellungen und Schlüssel bleiben erhalten. Starte die Brille anschließend neu.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ntb88p8ngr-eng/frame-office/08bc0c35e72aba475ef4861541f4e45ee3aa1754/starter/retten.sh | bash
-```
-
-Mit dem neuen Starter öffnet `"$HOME/.local/share/frame-office-app/frame-office.sh" --flach` die App zur Diagnose im Fenster. Dieser Start ändert den VR-Update-Status nicht.
+Mit beiden Startern öffnet `"$HOME/.local/share/frame-office-app/frame-office.sh" --flach` die App zur Diagnose im Fenster. Dieser Start bestätigt kein VR-Update.
 
 ## Aufbau
 
