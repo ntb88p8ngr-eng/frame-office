@@ -53,10 +53,29 @@ func aufbauen() -> void:
 	_mikrotext = TeamUI.absatz("", 23, 500, UI.LEISE, 2)
 	_mikrotext.size_flags_vertical = SIZE_SHRINK_CENTER
 	u.add_child(UI.dehnen(_mikrotext))
-	_stimme = UI.knopf("", func() -> void: Einst.setze("helfer_stimme", not Einst.hole("helfer_stimme")), false, 21)
-	_stimme.tooltip_text = "Vorlesen sendet Antworttexte an OpenAI und kann Kosten verursachen."
+	_stimme = UI.knopf("", func() -> void:
+		var n := "direkt_ton" if Einst.hole("helfer_direkt") else "helfer_stimme"
+		Einst.setze(n, not Einst.hole(n)), false, 21)
 	u.add_child(_stimme)
-	Ki.schluessel_geaendert.connect(func(_a: String) -> void: _sprachzustand())
+	Ki.schluessel_geaendert.connect(func(_a: String) -> void:
+		_sprachzustand()
+		if not kopf.laeuft() and not kopf.zeilen:
+			_aufschlagen())
+	kopf.direkt.phase.connect(func(t: String) -> void:
+		_chat.laeuft(true, t)
+		_sprachzustand())
+	kopf.direkt.aufnahme.connect(func(z: Dictionary) -> void:
+		var blase := _chat.blase("ich", z.text)
+		var w: WeakRef = weakref(blase)
+		var aktualisieren := func(neu: Dictionary) -> void:
+			if is_same(z, neu) and w.get_ref():
+				w.get_ref().text = ChatAnsicht._bb(neu.text)
+				bewegt()
+		kopf.direkt.mitschrift.connect(aktualisieren)
+		blase.tree_exiting.connect(func() -> void:
+			if is_instance_valid(kopf) and is_instance_valid(kopf.direkt):
+				kopf.direkt.mitschrift.disconnect(aktualisieren))
+		bewegt())
 	kopf.stueck.connect(func(t: String) -> void:
 		_chat.stueck(t)
 		bewegt())
@@ -69,8 +88,13 @@ func aufbauen() -> void:
 	kopf.frage.connect(func(_t: String, _i: String) -> void: _frage_zeigen())
 	kopf.stand.connect(func(_z: String) -> void: _frage_zeigen())
 	Sprache.zustand.connect(func(_z: String) -> void: _sprachzustand())
+	Sprache.spricht.connect(func(wer: Object, _an: bool) -> void:
+		if wer == kopf:
+			_sprachzustand())
 	Einst.geaendert.connect(func(n: String) -> void:
-		if n in ["helfer", "helfer_stimme"]:
+		if n == "helfer_direkt" and not kopf.laeuft() and not kopf.zeilen:
+			_aufschlagen()
+		if n in ["helfer", "helfer_stimme", "helfer_direkt", "direkt_ton", "direkt_weiter"]:
 			_sprachzustand())
 	kopf.gewechselt.connect(_aufschlagen)
 	Abo.geaendert.connect(func() -> void:
@@ -95,6 +119,8 @@ func _aufschlagen() -> void:
 
 ## Liste der früheren Gespräche auf oder zu
 func verlauf(auf: bool) -> void:
+	if auf and kopf.g == kopf.direkt:
+		kopf.abbrechen()
 	if _liste:
 		_liste.queue_free()
 		_liste = null
@@ -110,7 +136,7 @@ func verlauf(auf: bool) -> void:
 
 
 func _begruessen() -> void:
-	_chat.blase("schritt", "Frag mich etwas oder gib mir einen Auftrag: Apps, Linux, Licht oder deine Agents." if HelferKopf.bereit() else "Mir fehlt noch dein Claude-Abo oder ein API-Key: Einstellungen, KI-Zugänge.")
+	_chat.blase("schritt", "Frag mich etwas oder gib mir einen Auftrag für Apps, Linux, Licht oder deine Agents." if HelferKopf.bereit() else "Bitte richte deinen OpenAI-Key unter Einstellungen → KI-Zugänge ein." if Einst.hole("helfer_direkt") else "Mir fehlt noch dein Claude-Abo oder ein API-Key unter Einstellungen → KI-Zugänge.")
 
 
 func sagen(t: String) -> void:
@@ -127,6 +153,7 @@ func _ende(meldung: String) -> void:
 	_chat.laeuft(false)
 	if meldung:
 		_chat.blase("fehler", meldung)
+	_sprachzustand()
 	bewegt()
 
 
@@ -149,10 +176,29 @@ func _frage_zeigen() -> void:
 
 func _sprachzustand() -> void:
 	_folgen.text = "Setz dich" if Einst.hole("helfer") == "folgt" else "Folg mir"
+	var live: bool = Einst.hole("helfer_direkt")
+	_titel.text = "ChefAI · OpenAI" if live else "ChefAI"
+	_titel.clip_text = true
+	_stimme.tooltip_text = "KI-Stimme von OpenAI. Stummschalten beendet die aktuelle Antwort." if live else "Vorlesen sendet Antworttexte an OpenAI und kann Kosten verursachen."
 	_stimme.text = ("OpenAI liest vor" if Sprache.bereit() else "OpenAI-Key fehlt") if Einst.hole("helfer_stimme") else "Nur Text"
 	_mikro.visible = Sprache.hoert()
 	_chat._mikro.visible = false
 	var meins: bool = Sprache.besitzer == kopf
 	TeamUI.mikro_an(_mikro, meins and Sprache.nimmt_auf())
+	if live:
+		_stimme.text = "KI-Stimme an" if Einst.hole("direkt_ton") else "Nur Text"
+		_mikro.visible = Sprache.bereit()
+		if not Sprache.bereit():
+			_mikrotext.text = "OpenAI-Key fehlt · Einstellungen → KI-Zugänge"
+		elif meins and Sprache.nimmt_auf():
+			_mikrotext.text = "Mikrofon an · " + Sprache.kurz()
+			_chat.zustand("Ich höre zu …" if Sprache.offen() else "Mikrofon wird geöffnet …")
+		elif kopf.direkt.ton.spielt():
+			_mikrotext.text = "Antippen zum Unterbrechen"
+			_chat.zustand("ChefAI spricht …")
+		else:
+			_mikrotext.text = "OpenAI · Folgerunden aktiv" if Einst.hole("direkt_weiter") and Einst.hole("direkt_ton") else "Direkt mit OpenAI sprechen"
+		bewegt()
+		return
 	_mikrotext.text = "Zum Sprechen erst den Spracherkenner laden: Mikrofon auf der Tastatur antippen." if not Sprache.hoert() else Sprache.kurz() if meins and Sprache.kurz() else "Klick mich an und sprich"
 	bewegt()

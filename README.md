@@ -92,9 +92,14 @@ Im Aufzug **U1** drücken. Unten stehen ein paar Autos, der weiße Sportwagen ge
 
 ### ChefAI
 
-Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir. Er bedient Chef-OS, Linux und die Agents. Unter **Einstellungen → ChefAI und Figuren** wählst du Anbieter und Modell. „Automatisch“ berücksichtigt dein Claude-Abo und die eingerichteten API-Zugänge. Eine ausdrückliche Auswahl hat Vorrang.
+Der fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir. Er bedient Chef-OS, Linux und die Agents. Unter **Einstellungen → ChefAI und Figuren → Gespräch** wählst du den Sprachmodus.
 
-Neue Installationen antworten zunächst mit **Nur Text**. Mit **Über OpenAI vorlesen** schickst du den Antworttext zur Sprachausgabe an OpenAI. Das erfordert einen OpenAI-API-Key und kann Kosten verursachen, auch wenn Claude den Text geschrieben hat. Du kannst die Ausgabe in der Sprechblase abschalten. Das stoppt auch das laufende Vorlesen. Mikrofon und Stimmen der Mitarbeiter haben eigene Einstellungen.
+- **Klassisch** ist bei der ersten Einrichtung aktiv. Wähle das Textmodell oder lass ChefAI automatisch zwischen deinen Zugängen wählen. Die Spracherkennung läuft lokal oder über OpenAI. Die Ausgabe startet mit „Nur Text“. „Über OpenAI vorlesen“ übermittelt den Antworttext zur Vertonung an OpenAI, auch wenn Claude den Text geschrieben hat.
+- **OpenAI direkt** verwendet für Mikrofon und Tastatureingaben die [Realtime-API](https://developers.openai.com/api/docs/guides/realtime-conversations). Hinterlege unter **Einstellungen → KI-Zugänge** deinen eigenen OpenAI-API-Key. Wähle Realtime 2.1 Mini für kurze Reaktionszeiten oder Realtime 2.1. Die KI-Stimmen Marin, Cedar und Shimmer sind wählbar. Auch mit „Nur Text“ bleibt ChefAI in diesem Modus bei OpenAI. Claude-Abo, bisherige Modellauswahl und die Einstellungen der Mitarbeiter bleiben erhalten.
+
+Tippe auf die Figur oder das Mikrofon und sprich, sobald es bereit ist. Eine Pause oder erneutes Antippen beendet deine Eingabe. Die Antwort kommt direkt aus der Richtung der Figur. Tippe beim Sprechen auf die Figur, um sie zu unterbrechen und selbst weiterzusprechen. Mit „Nach der Antwort weiter zuhören“ öffnet sich das Mikrofon nach einer gesprochenen Runde erneut. Diese Funktion ist anfangs aus. Stopp, Schließen und längere Stille beenden die Aufnahme.
+
+Im Direktmodus gehen während der Aufnahme Mikrofonton, eingegebener Text, Gesprächskontext und Ergebnisse ausgeführter Aktionen an OpenAI. Für ein leeres Gespräch wähle vor dem Wechsel „Neu“. Die Mitschrift dient dem Verlauf auf der Brille und ist separat kostenpflichtig. Frame Office speichert für diesen Verlauf Text und keine Audiodateien. Bei fehlendem Key oder Verbindungsfehler bleibt ChefAI beim gewählten Modus. Linux-Befehle, Dateizugriffe, Bildschirmfotos und neue bezahlte Aufträge bestätigst du im Direktmodus in der Sprechblase.
 
 **Verlauf:** Jedes Gespräch mit ChefAI bleibt auf der Brille gespeichert. „Verlauf“ in seiner Sprechblase zeigt alle, mit Suche, Weiterführen und Löschen. Auf dem großen Bildschirm stehen sie in der Claude-App unter „ChefAI“. Er kann auch selbst nachsehen: „Was haben wir gestern besprochen?“
 
@@ -102,7 +107,17 @@ Neue Installationen antworten zunächst mit **Nur Text**. Mit **Über OpenAI vor
 
 Unter Einstellungen → ChefAI und Figuren wählst du das Aussehen: ChefAI als Funke, Kugeldrohne oder Lichtgeist, die Mitarbeiter als Büroroboter, Menschen, Astronauten oder gemischt.
 
-Einfache lesende Befehle laufen sofort. Alles andere fragt vorher nach. Der Schalter „Ohne Rückfrage handeln“ hebt das auf, außer bei Löschen, Systemeingriffen, Downloads, geschützten Dateien und Entlassungen.
+Im klassischen Modus laufen einfache lesende Befehle sofort. Alles andere fragt vorher nach. Der Schalter „Ohne Rückfrage handeln“ hebt das auf, außer bei Löschen, Systemeingriffen, Downloads, geschützten Dateien und Entlassungen.
+
+### Kosten und Nutzung
+
+**Einstellungen → Kosten und Nutzung** zeigt die Werte für heute und den laufenden Monat. Mit dem Pfeil zum Aktualisieren holst du den aktuellen Stand.
+
+- Die USD-Schätzung umfasst direktes GPT-Audio, Text und Kontext, Mitschrift, Vorlesen sowie unterstützte API-Modelle in ChefAI und der Claude-App. Die App rechnet pro Antwort anhand der gemeldeten Tokens, einschließlich Cache-Treffern. GPT-Transcribe wird nach Dauer berechnet, die Kosten von Mini TTS werden über die erzeugte Audiolänge angenähert. Fehlende Tarife und unterbrochene Anfragen können offen bleiben. Die Kosten der Agents erscheinen separat.
+- Die Tageswerte stehen in einer lokalen Datei für bis zu 62 erfasste Tage. Sie enthalten keine Schlüssel, Gesprächsinhalte oder Fenstertitel. Die Erfassung der Anzeigezeit kannst du abschalten. Sichtbare Desktop- und Web-Apps zählen jeweils einmal, auch wenn du dasselbe Programm auf zwei Monitoren anzeigst.
+- Abos werden extern abgerechnet. Trage den tatsächlichen Monatspreis je Abo einmal in Euro ein. Ein leeres Feld entfernt den Preis. In der Monatsansicht berechnet die App daraus den Durchschnitt je erfasster Anzeigestunde. Er ist unabhängig von möglichen zusätzlichen API-Kosten.
+
+Preisgrundlagen vom 30.12.2026 sind die Standardtarife von [OpenAI](https://developers.openai.com/api/docs/pricing), [GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) und [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). Preise, Steuern, Rabatte und Nutzungsgrenzen können abweichen. Maßgeblich ist die Abrechnung beim Anbieter.
 
 ## Chef-PC
 
@@ -170,6 +185,8 @@ App Store mit drei Quellen. Installiert wird nur, was man antippt, alles im Benu
 - **Linux** von Flathub mit Suche, Größe und Prozessor. Apps nur für x86-64 sind gekennzeichnet und lassen sich nicht installieren.
 - **Web-Apps** wie Xbox Cloud Gaming, YouTube oder Twitch im eigenen Browserprofil. Frame Office bevorzugt Chrome, Chromium oder Brave im App-Modus. Firefox ist ein Ausweichweg mit eigener Browseroberfläche.
 - **Android** von F-Droid, jede Datei gegen SHA-256 geprüft. SteamOS 0.5 nimmt sie über „Zu Steam hinzufügen“ an und startet sie mit Lepton. Findet die App keinen Android-Unterbau, bleibt es beim Herunterladen. Auf der Steam Frame noch nicht erprobt.
+
+**Codex** findest du als optionale Web-App in FruitBasket unter „Werkzeuge“. Sie öffnet [Codex](https://chatgpt.com/codex/) in einem eigenen Profil. Melde dich mit deinem Konto an. Der Funktionsumfang hängt von deinem Zugang ab. Für ChefAI ist diese Installation optional.
 
 Der Katalog steht in `app/daten/fruitbasket.json`. Die App lädt die neueste Fassung aus `main` nach, sobald `stand` höher ist. Einträge haben eine Art (`flathub`, `web`, `android`) und eine Kennung oder https-Adresse, Befehle sind nicht möglich.
 
@@ -305,3 +322,7 @@ Nach jedem Export kommt `python3 blender/dichten.py app/assets`: Es sucht in all
 Selbsttest: `godot --path app -- --flach --test`
 
 Schrift: Inter, SIL Open Font License. Wetterdaten: Open-Meteo.
+
+### Lokaler Sprachtest
+
+Nach dem ersten Godot-Import prüft `bash app/werkzeuge/voice_pruefen.sh` den Direktmodus und die Kostenansicht unter Linux mit einem lokalen WebSocket-Server, simuliertem Mikrofon und temporärem Benutzerverzeichnis. Für den Gerätetest auf der Steam Frame brauchst du einen eigenen API-Key. Dabei können Kosten entstehen. Prüfe dort Hörbarkeit, Pausenerkennung, Unterbrechen, Weiterhören und eine abgelehnte Büroaktion.

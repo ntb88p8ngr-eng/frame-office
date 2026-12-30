@@ -17,6 +17,9 @@ var besitzer: Object
 var _z := ""
 var _mikro: Mikrofon
 var _fertig := Callable()
+var _direkt: Object                      ## teilt sich Mikrofon und Lautsprecher mit Diktat und Vorlesen
+var _block := Callable()
+var _gesendet := 0
 var _seit := 0.0
 var ort := Callable()              ## (wer) -> Node3D: von dort kommt die Stimme. Ohne Ort klingt sie direkt am Ohr.
 var pegel := 0.0
@@ -123,13 +126,15 @@ func _setze(z: String) -> void:
 
 ## Fängt gleich an zuzuhören und hört nach einer Sprechpause selbst auf
 func zuhoeren(wer: Object, fertig: Callable) -> void:
-	if _z == "" and hoert():
+	if _z == "" and not _direkt and hoert():
 		umschalten(wer, fertig)
 		_selbst = true
 
 
 ## Diktat: Der erste Aufruf nimmt auf, ein zweiter beendet. Eine längere Sprechpause beendet auch.
 func diktieren(wer: Object, fertig: Callable) -> void:
+	if _direkt:
+		return
 	var neu := _z == ""
 	umschalten(wer, fertig)
 	if neu and _z == "auf":
@@ -141,12 +146,15 @@ func diktieren(wer: Object, fertig: Callable) -> void:
 func abbrechen(wer: Object) -> void:
 	if _z == "auf" and besitzer == wer:
 		_fertig = Callable()
+		_block = Callable()
 		_mikro.stopp()
 		_mikro = null
 		_setze("")
 
 
 func umschalten(wer: Object, fertig: Callable) -> void:
+	if _direkt:
+		return
 	if _z == "auf":
 		_stoppen()
 	elif _z == "":
@@ -157,12 +165,53 @@ func umschalten(wer: Object, fertig: Callable) -> void:
 		_starten()
 
 
-func _starten() -> void:
+## Ein Audiokanal je Runde. Die normale Texterkennung wird dabei nie aufgerufen.
+func direkt_belegen(wer: Object) -> bool:
+	if _z != "" or _direkt or _redet:
+		return false
+	_direkt = wer
+	return true
+
+
+func direkt_hoeren(wer: Object, block: Callable, ende: Callable, quelle := Mikrofon.new()) -> void:
+	if _direkt != wer or _z != "":
+		return
+	besitzer = wer
+	_fertig = ende
+	_block = block
+	_gesendet = 0
+	_selbst = true
+	_geduld = clampf(float(Einst.hole("sprechpause")) * 0.4, 0.44, 1.1)
+	_starten(quelle)
+
+
+func direkt_fertig(wer: Object) -> void:
+	if _direkt == wer and nimmt_auf():
+		_stoppen()
+
+
+func direkt_frei(wer: Object) -> void:
+	if _direkt == wer:
+		abbrechen(wer)
+		_direkt = null
+		_naechster.call_deferred()
+
+
+func _weitergeben(m: Mikrofon, rest := false) -> void:
+	if not _block.is_valid():
+		return
+	var bis := m.proben.size() & ~1
+	if bis > _gesendet and (rest or bis - _gesendet >= 640):
+		_block.call(m.proben.slice(_gesendet, bis))
+		_gesendet = bis
+
+
+func _starten(quelle := Mikrofon.new()) -> void:
 	_seit = 0
 	pegel = 0.0
 	_gemeldet = false
 	_naechste_auswertung = 0
-	_mikro = Mikrofon.new()
+	_mikro = quelle
 	_mikro.start(Einst.hole("mikrofon"), self)
 	_setze("auf")
 
@@ -178,6 +227,7 @@ func _process(dt: float) -> void:
 		mikrofon_offen.emit()
 		zustand.emit(_z)
 	var st := _mikro.stufen
+	_weitergeben(_mikro)
 	if st:
 		pegel = lerpf(pegel, clampf((20.0 * log(maxf(st[-1], 0.00001)) / log(10.0) + 62.0) / 44.0, 0.0, 1.0), 0.4)
 	if not geht or _seit > MAX_AUFNAHME or not is_instance_valid(besitzer):
@@ -202,6 +252,14 @@ func _stoppen() -> void:
 	var e := Mikrofon.auswerten(m.stufen)
 	letzte = {"oben": e.oben, "boden": e.boden, "dauer": m.proben.size() / float(Mikrofon.RATE), "gesprochen": e.gesprochen, "zu_laut": m.zu_laut}
 	var fertig := _fertig
+	if _direkt:
+		_weitergeben(m, true)
+		_block = Callable()
+		_fertig = Callable()
+		_setze("")
+		if fertig.is_valid():
+			fertig.call(m.fehler, e.gesprochen >= WENIGSTENS)
+		return
 	if e.gesprochen < WENIGSTENS or not is_instance_valid(besitzer):
 		hoerfehler = m.fehler if m.fehler else "Das Mikrofon liefert nur Stille. Ist es stummgeschaltet?" if e.oben < 0.00003 else "Ich habe nichts gehört."
 		_setze("")
@@ -276,6 +334,8 @@ func hoeren(ton: PackedByteArray) -> String:
 			["Authorization: Bearer " + Ki.schluessel("openai"), "Content-Type: multipart/form-data; boundary=" + g], b)
 		if e.code == 200:
 			var d: Variant = JSON.parse_string(e.text)
+			var nutzung: Dictionary = d.usage if d is Dictionary and d.get("usage") is Dictionary else {}
+			Kosten.transkript(m, maxi(0, ton.size() - 44) / (Mikrofon.RATE * 2.0), nutzung)
 			return String(d.get("text", "")).strip_edges() if d is Dictionary else ""
 		if e.code not in [400, 403, 404]:
 			break
@@ -372,7 +432,7 @@ func redet(wer: Object) -> bool:
 
 
 func _naechster() -> void:
-	if _redet or _holt or _reihe.is_empty() or _z != "":
+	if _direkt or _redet or _holt or _reihe.is_empty() or _z != "":
 		return
 	var r: Dictionary = _reihe.pop_front()
 	_redet = r
@@ -436,6 +496,10 @@ func _ton(text: String, stimme: String) -> AudioStream:
 		if e.code == 200:
 			var s := AudioStreamMP3.new()
 			s.data = e.roh
+			var sek := s.get_length()
+			# Audio-Responses enthalten keine Tokenzahlen. Bei Mini TTS nur Näherung nach Dauer.
+			var usd := t.length() * 15.0 / 1e6 if m == "tts-1" else sek * 0.015 / 60.0 if sek > 0 else -1.0
+			Kosten.buchen("Vorlesen · " + m, usd, 0, sek)
 			return s if s.get_length() > 0 else null
 		if e.code not in [400, 403, 404]:
 			break

@@ -13,6 +13,7 @@ const MAX_AUSGABE := 24000
 
 var anbieter := "anthropic"
 var modell := ""
+var kostenstelle := ""                 ## Nur ChefAI und Desktop-Chat. Das Team zählt separat.
 var system := ""
 var werkzeuge: Array[Dictionary] = []      ## {"name", "text", "felder": JSON-Schema}
 var ausfuehren := Callable()               ## (name, angaben) -> String oder {"text", "bild": PNG/JPG-Bytes}
@@ -288,6 +289,9 @@ func _auswerten(e: Dictionary) -> Dictionary:
 			aus = int(u.get("completion_tokens", 0))
 	tokens_ein += ein
 	tokens_aus += aus
+	if kostenstelle:
+		var daten: Variant = _antwort.get("response", {}).get("usage") if _format() == "responses" else _antwort.get("usage")
+		Kosten.gespraech(kostenstelle, anbieter, modell, daten if daten is Dictionary else {}, ein, aus)
 	_auftrag_tokens += ein - gemerkt + gemerkt / 10 + aus          # was der Anbieter noch weiß, kostet ein Zehntel
 	return erg
 

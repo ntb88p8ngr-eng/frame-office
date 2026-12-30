@@ -40,6 +40,7 @@ var _platz_naechst := 0.0
 var _winken := 0.0
 var _an_schreibtisch: Vector3
 var _gesessen := 0.0
+var _folge := 0
 
 
 func _init(h: Node3D) -> void:
@@ -54,7 +55,9 @@ func _ready() -> void:
 	add_child(kopf)
 	kopf.stand.connect(_neuer_stand)
 	kopf.antwort.connect(_antwort)
-	kopf.fehler.connect(func(_t2: String) -> void: _oeffnen())
+	kopf.fehler.connect(func(t: String) -> void:
+		if t != "Abgebrochen.":
+			_oeffnen())
 	kopf.frage.connect(func(titel: String, _i: String) -> void:
 		_oeffnen()
 		Klang.spiele("taste", global_position, 0.7, 1.6)
@@ -88,6 +91,8 @@ func _ready() -> void:
 	var alt := Sprache.ort
 	Sprache.ort = func(wer: Object) -> Variant: return self if wer == kopf else alt.call(wer) if alt.is_valid() else null
 	Einst.geaendert.connect(func(n: String) -> void:
+		if n in ["helfer_direkt", "direkt_ton", "direkt_weiter", "direkt_modell", "direkt_stimme"]:
+			_folge += 1
 		if n == "helfer":
 			_modus()
 		elif n == "helfer_stimme" and not Einst.hole("helfer_stimme"):
@@ -204,6 +209,10 @@ func rufen() -> void:
 
 func klick() -> void:
 	Klang.spiele("taste", global_position, 0.6, 1.9)
+	if Einst.hole("helfer_direkt"):
+		_oeffnen()
+		hoeren()
+		return
 	if zustand == "redet":
 		Sprache.verstummen(kopf)
 		return
@@ -219,6 +228,19 @@ func klick() -> void:
 
 
 func hoeren() -> void:
+	_folge += 1
+	if Einst.hole("helfer_direkt"):
+		if kopf.offen:
+			return
+		if Sprache.nimmt_auf() and Sprache.besitzer == kopf:
+			Sprache.direkt_fertig(kopf)
+			return
+		if kopf.g == kopf.direkt and kopf.direkt.ton.spielt():
+			kopf.abbrechen()
+		if not kopf.laeuft():
+			inhalt.verlauf(false)
+			kopf.direkt_start()
+		return
 	if not Sprache.hoert() or kopf.laeuft():
 		return
 	Sprache.verstummen(kopf)
@@ -229,6 +251,8 @@ func hoeren() -> void:
 
 
 func _gehoert(t: String) -> void:
+	if Einst.hole("helfer_direkt") or not tafel.visible:
+		return
 	if t.strip_edges():
 		inhalt.sagen(t.strip_edges())
 	else:
@@ -244,8 +268,11 @@ func _oeffnen() -> void:
 
 
 func zu() -> void:
+	_folge += 1
 	_nah = false
 	if tafel and tafel.visible:
+		if kopf.g == kopf.direkt:
+			kopf.abbrechen()
 		Sprache.abbrechen(kopf)
 		tafel.visible = false
 		_haupt._schirme_sammeln()
@@ -257,11 +284,18 @@ func _neuer_stand(z: String) -> void:
 
 func _antwort(t: String) -> void:
 	_freut = 1.0
+	if kopf.g == kopf.direkt:
+		if kopf.direkt.per_mikro and Einst.hole("direkt_weiter") and Einst.hole("direkt_ton"):
+			var nr := _folge
+			await get_tree().create_timer(0.35).timeout
+			if nr == _folge and tafel.visible and not inhalt._liste and not kopf.laeuft() and kopf.direkt.in_sitzung():
+				hoeren()
+		return
 	_vorlesen(t)
 
 
 func _vorlesen(t: String) -> void:
-	if Einst.hole("helfer_stimme") and Sprache.bereit():
+	if not Einst.hole("helfer_direkt") and Einst.hole("helfer_stimme") and Sprache.bereit():
 		Sprache.vorlesen(t, "shimmer", kopf)
 
 

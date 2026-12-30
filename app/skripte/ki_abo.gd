@@ -218,6 +218,9 @@ func _zeile(d: Dictionary) -> void:
 			tokens_aus += int(u.get("output_tokens", 0))
 			if not laeuft:
 				return
+			if kostenstelle:
+				# Der Abo-Preis gehört zu den Monatspreisen, nicht zu den API-Gebühren.
+				Kosten.buchen(kostenstelle + " · Claude-Abo", 0.0, int(u.get("input_tokens", 0)) + int(u.get("output_tokens", 0)))
 			if _halt:
 				_ende("Abgebrochen.")
 			elif d.get("is_error", false) or String(d.get("subtype", "success")) != "success":

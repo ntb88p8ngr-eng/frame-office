@@ -22,8 +22,9 @@ const BEREICHE := [
 	["ton", "Töne", "Geräusche, Flipper, Schritte", "#ff5a6e"],
 	["leistung", "Bild und Leistung", "Qualität, Stromsparen, Flugmodus", "#ff9f2e"],
 	["programme", "Programme und Stream", "Linux-Programme, Weitergabe", "#20b3a8"],
-	["helfer", "ChefAI und Figuren", "Aussehen, Helfer, Rückfragen", "#4aa8e0"],
-	["zugaenge", "KI-Zugänge", "API-Keys für Claude und die Agents", "#d9774f"],
+	["helfer", "ChefAI und Figuren", "OpenAI Voice, Modell, Aussehen", "#4aa8e0"],
+	["kosten", "Kosten und Nutzung", "GPT-Sprache, APIs und Desktop-Apps", "#35c26b"],
+	["zugaenge", "KI-Zugänge", "OpenAI, Claude und weitere Anbieter", "#d9774f"],
 ]
 
 var _bereich := "allgemein"
@@ -66,6 +67,9 @@ func bauen() -> void:
 				_messung.text = l.text())
 	Aktuell.status.connect(_status)
 	Einst.geaendert.connect(_abgleichen)
+	Ki.schluessel_geaendert.connect(func(a: String) -> void:
+		if a == "openai" and _bereich == "helfer":
+			_nochmal("helfer"))
 	zeigen(_bereich)
 
 
@@ -109,7 +113,7 @@ func _eintrag(a: Array, an: bool) -> Button:
 	f.custom_minimum_size = Vector2(56, 56)
 	f.size_flags_vertical = SIZE_SHRINK_CENTER
 	f.mouse_filter = MOUSE_FILTER_IGNORE
-	var i := UI.bildflaeche(load("res://icons/z_%s.svg" % {"allgemein": "neu", "schirme": "voll", "bewegung": "hand", "controller": "griff", "tastatur": "tastatur", "ton": "lautsprecher", "leistung": "play", "programme": "plus", "zugaenge": "senden", "helfer": "mikro", "menue": "groesse", "durchsicht": "auge"}[a[0]]))
+	var i := UI.bildflaeche(load("res://icons/z_%s.svg" % {"allgemein": "neu", "schirme": "voll", "bewegung": "hand", "controller": "griff", "tastatur": "tastatur", "ton": "lautsprecher", "leistung": "play", "programme": "plus", "zugaenge": "senden", "helfer": "mikro", "kosten": "bogen", "menue": "groesse", "durchsicht": "auge"}[a[0]]))
 	i.custom_minimum_size = Vector2(38, 38)
 	i.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var m := CenterContainer.new()
@@ -652,24 +656,141 @@ func _figuren_wahl(titel: String, schluessel: String, modelle: Array, bilder: St
 
 
 func _helfer() -> void:
+	_gruppe("ChefAI", [
+		["Standort", _wahl(["Schreibtisch", "Folgt mir", "Aus"], "helfer", ["tisch", "folgt", "aus"], 150)],
+		["Gespräch", _wahl(["Klassisch", "OpenAI direkt"], "helfer_direkt", [false, true], 175)]])
+	if Einst.hole("helfer_direkt"):
+		if not Ki.bereit("openai"):
+			_inhalt.add_child(UI.knopf("OpenAI-Key einrichten", zeigen.bind("zugaenge"), true, 26))
+		_gruppe("OpenAI Voice", [
+			["Realtime 2.1", _wahl(["Mini · schnell", "Standard"], "direkt_modell", OpenAIDirekt.MODELLE, 175)],
+			["Antworten", _wahl(["Nur Text", "KI-Stimme"], "direkt_ton", [false, true], 165)],
+			["Stimme", _wahl(["Marin", "Cedar", "Shimmer"], "direkt_stimme", OpenAIDirekt.STIMMEN, 125)],
+			["Nach der Antwort weiter zuhören", _an_aus("direkt_weiter")]])
+		_inhalt.add_child(TeamUI.absatz("Für ChefAI gehen Text, der aktuelle Gesprächskontext und beim Sprechen Mikrofonton direkt an OpenAI. Die Mitschrift erscheint im Verlauf. Mit KI-Stimme und aktiviertem Weiterhören öffnet sich das Mikrofon nach einer gesprochenen Runde erneut. Stopp oder Schließen beendet das Gespräch.", 24, 450, UI.LEISE))
+		var tarif := TeamUI.absatz("", 24, 520)
+		_inhalt.add_child(tarif)
+		_waehler.append(func() -> void: tarif.text = Kosten.minutenpreis(Einst.hole("direkt_modell")))
+	else:
+		_gruppe("Klassisch", [
+			["Anbieter und Modell", TeamUI.modell_knopf(self, "helfer")],
+			["Antworten", _wahl(["Nur Text", "Über OpenAI vorlesen"], "helfer_stimme", [false, true], 170)]])
+		_inhalt.add_child(TeamUI.absatz("Beim Vorlesen sendet ChefAI Antworttexte an OpenAI. Mit OpenAI direkt versteht ChefAI Mikrofonton und antwortet selbst mit einer KI-Stimme.", 24, 440, UI.LEISE))
+	_inhalt.add_child(TeamUI.absatz("Beide Sprachoptionen brauchen einen OpenAI-API-Key und können Kosten verursachen. Die Einstellungen der Agents bleiben erhalten.", 24, 440, UI.LEISE))
+	_inhalt.add_child(UI.knopf("Kosten und Nutzung ansehen", zeigen.bind("kosten"), false, 25))
+	if Einst.hole("helfer_direkt"):
+		_inhalt.add_child(TeamUI.absatz("Bei OpenAI direkt bestätigst du Linux-Befehle, Dateizugriffe, Bildschirmfotos und neue bezahlte Aufträge in der Sprechblase.", 24, 440, UI.LEISE))
+	else:
+		_gruppe("Linux und Büro", [["Ohne Rückfrage handeln", _an_aus("helfer_ohne_nachfrage")]])
+		_inhalt.add_child(TeamUI.absatz("Einfache lesende Befehle laufen immer sofort. Mit diesem Schalter startet er auch andere Befehle, schreibt Dateien und vergibt bezahlte Aufträge, ohne zu fragen. Löschen, Systemeingriffe, Downloads, Umleitungen in Dateien, geschützte Dateien und Entlassungen fragen immer nach.", 25, 440, UI.LEISE))
 	_figuren_wahl("Aussehen von ChefAI", "figur_helfer", Helfer.MODELLE, "wahl_helfer")
 	_figuren_wahl("Aussehen der Mitarbeiter", "figur_team", Figur.MODELLE, "wahl_team")
-	_gruppe("ChefAI", [
-		["Standort", _wahl(["Schreibtisch", "Folgt mir", "Aus"], "helfer", ["tisch", "folgt", "aus"], 180)],
-		["Anbieter und Modell", TeamUI.modell_knopf(self, "helfer")],
-		["Antworten", _wahl(["Nur Text", "Über OpenAI vorlesen"], "helfer_stimme", [false, true], 190)]])
-	_inhalt.add_child(TeamUI.absatz("Beim Vorlesen sendet ChefAI Antworttexte an OpenAI. Dafür brauchst du einen OpenAI-API-Key. Es können Kosten entstehen. Mikrofon und Stimmen der Agents bleiben unabhängig.", 25, 440, UI.LEISE))
-	_gruppe("Linux und Büro", [["Ohne Rückfrage handeln", _an_aus("helfer_ohne_nachfrage")]])
-	_inhalt.add_child(TeamUI.absatz("Einfache lesende Befehle laufen immer sofort. Mit diesem Schalter startet er auch andere Befehle, schreibt Dateien und vergibt bezahlte Aufträge, ohne zu fragen. Löschen, Systemeingriffe, Downloads, Umleitungen in Dateien, geschützte Dateien und Entlassungen fragen immer nach.", 25, 440, UI.LEISE))
 
 
 func _zugaenge() -> void:
 	_inhalt.add_child(Zugaenge.new())
-	_inhalt.add_child(TeamUI.absatz("Die Spracherkennung läuft lokal oder über OpenAI. Zum Vorlesen braucht ChefAI deinen OpenAI-Key. Du kannst es unter ChefAI und Figuren einschalten.", 25, 440, UI.LEISE))
+	_inhalt.add_child(TeamUI.absatz("Unter ChefAI und Figuren kannst du direkt über OpenAI sprechen oder Antworten vorlesen lassen. Die API wird separat abgerechnet.", 25, 440, UI.LEISE))
+	_inhalt.add_child(UI.knopf("ChefAI und Figuren", zeigen.bind("helfer"), false, 25))
+
+
+var _monat := false
+
+
+func _kosten() -> void:
+	var heute := Time.get_date_string_from_system()
+	var zeitraum := heute.left(7) if _monat else heute
+	var d := Kosten.summe(zeitraum)
+	var zeile := UI.zeile(14)
+	_inhalt.add_child(zeile)
+	for name_: String in ["Heute", "Dieser Monat"]:
+		var monat := name_ == "Dieser Monat"
+		zeile.add_child(UI.knopf(name_, func() -> void:
+			_monat = monat
+			zeigen("kosten"), _monat == monat, 25))
+	zeile.add_child(UI.symbol("neu", _nochmal.bind("kosten"), 68))
+	var betrag := Kosten.betrag(d.usd) if d.api else "Noch keine Nutzung"
+	if d.api and d.api.keys().all(func(n: String) -> bool: return n.ends_with("Claude-Abo")):
+		betrag = "Nur Abo · extern"
+	if d.offen:
+		betrag = ("ab " + betrag if d.usd > 0 else "Preis offen") + " · unvollständig"
+	_inhalt.add_child(TeamUI.absatz("Sprache und Chats · " + betrag, 30, 660))
+	var reihen := []
+	for n: String in d.api:
+		var e: Dictionary = d.api[n]
+		var wert := Kosten.betrag(e.usd) if e.anzahl > e.offen else "Preis offen"
+		if e.offen and e.offen < e.anzahl:
+			wert += " + offen"
+		if n.ends_with("Claude-Abo"):
+			wert = "Abo · extern"
+		if e.tokens:
+			wert += " · %s Tokens" % TeamUI.zahl(int(e.tokens))
+		if e.sek:
+			wert += " · %s" % TeamUI.dauer(ceili(e.sek))
+		reihen.append([n, TeamUI.absatz(wert, 23, 520)])
+	if reihen:
+		_gruppe("Nach Funktion und Modell", reihen)
+	_inhalt.add_child(TeamUI.absatz("Schätzung nach Standardtarif in USD vor Steuern. Gesprächskontext zählt erneut, Cache-Treffer sind günstiger. Fehlende Preise und unvollständige Abrechnungsdaten sind als offen markiert. Maßgeblich ist die Abrechnung des Anbieters.", 24, 440, UI.LEISE))
+	_gruppe("GPT-Sprache · Richtwerte", [
+		["Realtime 2.1 Mini", TeamUI.absatz(Kosten.minutenpreis(OpenAIDirekt.MODELLE[0]), 22)],
+		["Realtime 2.1", TeamUI.absatz(Kosten.minutenpreis(OpenAIDirekt.MODELLE[1]), 22)],
+		["Klassisch", TeamUI.absatz("Lokale Erkennung ohne API-Gebühr. GPT-Transcribe ca. 0,0045 USD/Min. Mini TTS ca. 0,015 USD/Min. für Vorlesen.", 22)]])
+	var team_usd := 0.0
+	var team_tokens := 0
+	for tag: String in Team.verbrauch:
+		if tag.begins_with(zeitraum):
+			team_usd += Team.verbrauch[tag].usd
+			team_tokens += int(Team.verbrauch[tag].tokens)
+	_inhalt.add_child(TeamUI.absatz("Agents und Büroleitung · %s Tokens · %s" % [TeamUI.zahl(team_tokens), Kosten.betrag(team_usd) + " gemeldet" if team_usd > 0 else "keine Kosten gemeldet"], 26, 590))
+	_inhalt.add_child(TeamUI.absatz("Das Team wird separat gezählt. Grenzen und einzelne Aufträge findest du unter Überwachung → Kosten und Grenzen.", 23, 440, UI.LEISE))
+	_gruppe("Desktop-Apps und Web-Apps", [["Anzeigezeit lokal zählen", _an_aus("app_zeiten")]])
+	_inhalt.add_child(TeamUI.absatz("Sichtbare Fenster zählen je App einmal, auch auf mehreren Monitoren. Die Anzeigezeit verursacht in Frame Office keine API-Gebühr. Trage jeden Monatspreis nur einmal ein, auch wenn ein Abo mehrere Apps umfasst. Ein leeres Feld entfernt den Preis.", 24, 440, UI.LEISE))
+	var preise: Dictionary = Einst.hole("app_preise")
+	var apps := {"ChatGPT": true, "Claude": true, "Codex": true, "Spotify": true}
+	apps.merge(d.apps)
+	apps.merge(preise)
+	var eur := 0
+	for cent: int in preise.values():
+		eur += cent
+	if _monat and preise:
+		_inhalt.add_child(TeamUI.absatz("Für den Durchschnitt teilen wir deinen Monatspreis durch die bisher erfasste Anzeigezeit im Monat.", 23, 440, UI.LEISE))
+	_inhalt.add_child(TeamUI.absatz(("Hinterlegte Abos · %.2f €/Monat" % (eur / 100.0)).replace(".", ",") if preise else "Noch keine Abopreise hinterlegt", 26, 600))
+	for n: String in apps:
+		_app_preis(n, int(d.apps.get(n, 0)), preise)
+	_inhalt.add_child(UI.knopf("ChefAI und Figuren", zeigen.bind("helfer"), false, 25))
+
+
+func _app_preis(n: String, zeit: int, preise: Dictionary) -> void:
+	var feld := LineEdit.new()
+	feld.placeholder_text = "€/Monat"
+	feld.max_length = 9
+	feld.custom_minimum_size.x = 168
+	feld.add_theme_font_size_override("font_size", 24)
+	if preise.has(n):
+		feld.text = ("%.2f" % (int(preise[n]) / 100.0)).replace(".", ",")
+	var speichern := func() -> void:
+		var wert := feld.text.strip_edges().replace(",", ".")
+		if wert and not RegEx.create_from_string("^[0-9]{1,6}([.][0-9]{1,2})?$").search(wert):
+			os.hinweis("Ungültiger Preis", "Gib einen Monatspreis wie 12,99 ein.")
+			return
+		var aktuell: Dictionary = (Einst.hole("app_preise") as Dictionary).duplicate()
+		if wert:
+			aktuell[n] = roundi(wert.to_float() * 100.0)
+		else:
+			aktuell.erase(n)
+		Einst.setze("app_preise", aktuell)
+		_nochmal("kosten")
+	feld.text_submitted.connect(func(_t: String) -> void: speichern.call())
+	var anzeige := TeamUI.dauer(zeit)
+	if _monat and zeit > 0 and preise.has(n):
+		anzeige += ("\n%.2f €/Std. im Schnitt" % (int(preise[n]) * 36.0 / zeit)).replace(".", ",")
+	_gruppe("", [[n, TeamUI.absatz(anzeige, 22), feld, UI.knopf("Speichern", speichern, false, 22)]])
 
 
 ## Übernimmt Werte, die anderswo geändert wurden (Bedienfeld, anderer Monitor)
 func _abgleichen(_n: String) -> void:
+	if _n == "helfer_direkt" and _bereich == "helfer":
+		_nochmal("helfer")
+		return
 	if is_instance_valid(_hoehe):
 		_hoehe.text = "%s cm" % ("%+d" % roundi(float(Einst.hole("kopfhoehe")) * 100))
 	if is_instance_valid(_zoll):

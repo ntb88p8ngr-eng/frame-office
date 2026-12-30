@@ -35,6 +35,7 @@ signal _entschieden(ja: bool)
 
 
 func bauen() -> void:
+	add_to_group("claude_app")
 	DirAccess.make_dir_recursive_absolute(ORDNER)
 	_archiv = Gespraeche.von(ORDNER)
 	_api = KiGespraech.new()
@@ -45,6 +46,7 @@ func bauen() -> void:
 	_werkzeuge.fragen = _fragen
 	add_child(_werkzeuge)
 	for q: KiGespraech in [_api, _abo]:
+		q.kostenstelle = "Claude-App"
 		q.ausfuehren = _werkzeuge.ausfuehren
 		q.werkzeug.connect(_schritt)
 		add_child(q)
