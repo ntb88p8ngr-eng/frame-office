@@ -15,22 +15,30 @@ for p in curl python3 tar sha256sum flock; do
 	command -v "$p" >/dev/null || { echo "Es fehlt: $p" >&2; exit 1; }
 done
 mkdir -p "$ORT" "$KONF"
+exec 8>"$ORT/start.lock"
+flock -n 8 || { echo "Bitte Frame Office vor der Installation beenden." >&2; exit 1; }
 
-hier=$(cd "$(dirname "${BASH_SOURCE[0]:-/dev/null}")" 2>/dev/null && pwd || true)
+hier=""
+if [ -n "${BASH_SOURCE[0]:-}" ]; then hier=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); fi
+neu=$(mktemp "$ORT/.starter.XXXXXXXX")
+trap 'rm -f -- "$neu"' EXIT
 if [ -n "$hier" ] && [ -f "$hier/frame-office.sh" ]; then
-	cp "$hier/frame-office.sh" "$ORT/frame-office.sh"
+	cp "$hier/frame-office.sh" "$neu"
 else
-	curl -fsSL "$ROH/starter/frame-office.sh" -o "$ORT/frame-office.sh"
+	curl -fsSL --retry 3 "$ROH/starter/frame-office.sh" -o "$neu"
 fi
-chmod +x "$ORT/frame-office.sh"
+[ -s "$neu" ] && bash -n "$neu" || { echo "Starter unvollständig." >&2; exit 1; }
+chmod +x "$neu"
+mv -T "$neu" "$ORT/frame-office.sh"
 
-if [ -s "$ORT/gesperrt" ]; then
-	echo "Hinweis: Version $(cat "$ORT/gesperrt") war hier beim Start abgestürzt. Ich versuche es noch einmal."
-fi
 echo "Lade die neueste Version ..."
-ergebnis=$("$ORT/frame-office.sh" --aktualisieren --neu | tail -n 1 || true)
+ergebnis=$("$ORT/frame-office.sh" --aktualisieren "${1:-}" 8>&- | tail -n 1 || true)
 case "$ergebnis" in
 geladen* | aktuell*) echo "Version ${ergebnis#* }" ;;
+gesperrt*)
+	echo "Version ${ergebnis#* } bleibt nach einem Startfehler gesperrt. Die aktive Version bleibt unverändert." >&2
+	exit 1
+	;;
 kein-zugang*)
 	echo "Kein Zugriff auf $REPO." >&2
 	echo "Ist das Repo privat, leg einen GitHub-Token mit Leserecht in $KONF/github-token ab (chmod 600)." >&2
@@ -60,6 +68,7 @@ Categories=Game;Utility;
 Terminal=false
 ENDE
 chmod +x "$eintrag"
+exec 8>&-
 
 # In die Steam-Bibliothek eintragen, wenn Steam läuft
 if [ ! -e "$KONF/in-steam" ] && command -v steam >/dev/null && pgrep -x steam >/dev/null; then

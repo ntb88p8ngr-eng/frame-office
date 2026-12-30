@@ -2,6 +2,8 @@
 # Startet Frame Office und hält es über GitHub-Releases aktuell.
 #   frame-office.sh                 starten und nebenher nach Updates suchen
 #   frame-office.sh --aktualisieren nur Update suchen und laden (mit --neu auch eine, die schon einmal abgestürzt ist)
+#   frame-office.sh --zurueck       offline zur letzten funktionierenden Version wechseln
+#   frame-office.sh --flach         zur Diagnose im Fenster starten, ohne VR-Update zu bestätigen
 # Die installierte Version startet sofort. Neues lädt nebenher, abgebrochene Downloads gehen beim nächsten Mal weiter.
 # Stürzt eine Version beim Start ab, kommt sie noch einmal im sicheren Modus, erst danach läuft wieder die letzte gute.
 # Dateien im Ordner: stand (was der Updater gerade tut), gut (zuletzt stabil gelaufen), sicher (Version im sicheren Modus),
@@ -46,6 +48,17 @@ else:
 jetzige() { basename "$(readlink "$ORT/aktuell" 2>/dev/null)" 2>/dev/null; }
 lies() { cat "$ORT/$1" 2>/dev/null; }
 
+vollstaendig() {
+	[[ "$1" =~ ^v[0-9A-Za-z._-]+$ ]] && [ -x "$2/frame-office.arm64" ] &&
+		[ -s "$2/frame-office.pck" ] && [ "$(cat "$2/version.txt" 2>/dev/null)" = "$1" ]
+}
+
+installiert() { vollstaendig "$1" "$ORT/versionen/$1"; }
+
+wechseln() {
+	installiert "$1" && ln -sfn "versionen/$1" "$ORT/aktuell.neu" && mv -T "$ORT/aktuell.neu" "$ORT/aktuell"
+}
+
 stand() { printf '%s\n' "$*" >"$ORT/stand.neu" && mv "$ORT/stand.neu" "$ORT/stand"; }
 
 ende() { # Ergebnis für App und Installer
@@ -54,10 +67,16 @@ ende() { # Ergebnis für App und Installer
 	case "$1" in geladen* | aktuell*) return 0 ;; *) return 1 ;; esac
 }
 
-gut_merken() { # Die App schreibt ihre Version nach laeuft, sobald sie ein paar Sekunden stabil ist
-	[ -s "$ORT/laeuft" ] || return 1
+gut_merken() { # Nur die Bestätigung des tatsächlich gestarteten Pakets annehmen.
+	[ "$1" = "$(lies laufend)" ] && [ "$1" = "$(lies laeuft)" ] && installiert "$1" || return 1
+	# Bei einem Update durch einen älteren Starter gibt es nur „gut“.
+	local alt
+	alt=$(lies gut)
+	if [ "$alt" != "$1" ] && installiert "$alt" && ! installiert "$(lies vorige)"; then
+		printf '%s\n' "$alt" >"$ORT/vorige"
+	fi
+	printf '%s\n' "$1" >"$ORT/gut"
 	rm -f "$ORT/versuche"
-	[ -d "$ORT/versionen/$(lies laeuft)" ] && cp "$ORT/laeuft" "$ORT/gut"
 }
 
 aktualisieren() {
@@ -70,12 +89,12 @@ aktualisieren() {
 	tag=$(printf '%s' "$antwort" | feld tag)
 	[[ "$tag" =~ ^v[0-9A-Za-z._-]+$ ]] || { ende "fehler"; return; }
 	rm -rf "$ORT/laden/app" "$ORT"/laden.??????              # Reste früherer Versuche, auch vom alten Starter
-	[ "$tag" = "$(jetzige)" ] && { ende "aktuell $tag"; return; }
-	if [ "$tag" = "$(lies gesperrt)" ]; then
-		[ "$tag" = "$(lies abgesichert)" ] && { ende "gesperrt $tag"; return; }
-		rm -f "$ORT/gesperrt"                               # vom ersten Starter gesperrt, der sichere Modus fehlt noch
+	if [ "$tag" = "$(lies gesperrt)" ] && [ "${1:-}" != --neu ]; then
+		ende "gesperrt $tag"
+		return
 	fi
-	if [ -x "$ORT/versionen/$tag/frame-office.arm64" ] && [ "$(cat "$ORT/versionen/$tag/version.txt" 2>/dev/null)" = "$tag" ]; then
+	if installiert "$tag"; then
+		[ "$tag" = "$(jetzige)" ] && [ "$tag" != "$(lies gesperrt)" ] && { ende "aktuell $tag"; return; }
 		einsetzen "$tag"                                    # liegt schon fertig da
 		return
 	fi
@@ -98,7 +117,7 @@ aktualisieren() {
 	stand "laden $tag 0"
 	(while sleep 1; do
 		stand "laden $tag $(($(stat -c %s "$datei" 2>/dev/null || echo 0) * 100 / groesse))"
-	done) 9>&- >/dev/null 2>&1 &
+	done) 8>&- 9>&- >/dev/null 2>&1 &
 	uhr=$!
 	[ -t 2 ] && leise=(--progress-bar)
 	for versuch in 1 2 3 4 5; do
@@ -119,31 +138,59 @@ aktualisieren() {
 		return
 	fi
 	if ! mkdir "$ORT/laden/app" || ! sauber tar -xzf "$datei" -C "$ORT/laden/app" --no-same-owner ||
-		[ ! -x "$ORT/laden/app/frame-office.arm64" ] || [ "$(cat "$ORT/laden/app/version.txt")" != "$tag" ]; then
+		! vollstaendig "$tag" "$ORT/laden/app"; then
 		rm -rf "$ORT/laden/app" "$datei"
 		ende "fehler"
 		return
 	fi
-	rm -rf "${ORT:?}/versionen/$tag"
-	mv "$ORT/laden/app" "$ORT/versionen/$tag"
+	# Erst das vollständig geprüfte Paket eintauschen. Ein beschädigter Rest
+	# bleibt bis zum erfolgreichen Verschieben wiederherstellbar.
+	rm -rf "$ORT/laden/rest"
+	if [ -e "$ORT/versionen/$tag" ] || [ -L "$ORT/versionen/$tag" ]; then
+		mv -T "$ORT/versionen/$tag" "$ORT/laden/rest" || { ende "fehler"; return; }
+	fi
+	if ! mv -T "$ORT/laden/app" "$ORT/versionen/$tag"; then
+		[ ! -e "$ORT/laden/rest" ] || mv -T "$ORT/laden/rest" "$ORT/versionen/$tag"
+		ende "fehler"
+		return
+	fi
+	rm -rf "$ORT/laden/rest"
 	rm -f "$datei"
 	einsetzen "$tag"
 }
 
+reserve() { # Auch nach einer zu frühen Bestätigung bleibt eine andere Version verfügbar.
+	local v
+	for v in "$(lies gut)" "$(lies vorige)" "$(jetzige)"; do
+		if [ "$v" != "$1" ] && [ "$v" != "$(lies gesperrt)" ] && installiert "$v"; then
+			echo "$v"
+			return 0
+		fi
+	done
+	return 1
+}
+
 einsetzen() { # Version ab dem nächsten Start benutzen
-	local tag=$1 v
-	gut_merken
-	[ -s "$ORT/gut" ] && [ -d "$ORT/versionen/$(lies gut)" ] || jetzige >"$ORT/gut"
+	local tag=$1 v alt
+	alt=$(reserve "$tag")
+	# v0.1.39 konnte auch einen Fensterstart als erfolgreiche VR-Sitzung melden.
+	if [ "$alt" = v0.1.39 ] && [ "$tag" != v0.1.37 ] && [ "$(lies gesperrt)" != v0.1.37 ] && installiert v0.1.37; then
+		alt=v0.1.37
+	fi
+	if [ -n "$alt" ]; then
+		printf '%s\n' "$alt" >"$ORT/vorige" || { ende "fehler"; return; }
+	fi
+	wechseln "$tag" || { ende "fehler"; return; }
+	if [ "$tag" = "$(lies gesperrt)" ]; then rm -f "$ORT/gesperrt" "$ORT/abgesichert"; fi
 	rm -f "$ORT/versuche"
-	ln -sfn "versionen/$tag" "$ORT/aktuell.neu" && mv -T "$ORT/aktuell.neu" "$ORT/aktuell"
 	# Den Starter selbst mitnehmen
 	if [ -f "$ORT/versionen/$tag/frame-office.sh" ]; then
 		cp "$ORT/versionen/$tag/frame-office.sh" "$ORT/frame-office.sh.neu" && chmod +x "$ORT/frame-office.sh.neu" &&
 			mv "$ORT/frame-office.sh.neu" "$ORT/frame-office.sh"
 	fi
-	# Behalten: die neue, die gerade laufende und die letzte gute Version
+	# Die Reserve bleibt erhalten, auch wenn die neue Version später „gut“ wird.
 	for v in "$ORT"/versionen/*; do
-		case "$(basename "$v")" in "$tag" | "$(lies laufend)" | "$(lies gut)") ;; *) rm -rf "$v" ;; esac
+		case "$(basename "$v")" in "$tag" | "$(lies laufend)" | "$alt") ;; *) rm -rf "$v" ;; esac
 	done
 	ende "geladen $tag"
 }
@@ -151,16 +198,14 @@ einsetzen() { # Version ab dem nächsten Start benutzen
 zurueck() { # letzte funktionierende Version wieder einsetzen
 	local v kaputt
 	kaputt=$(jetzige)
-	for v in "$(lies gut)" "$(lies vorige)"; do
-		if [ -n "$v" ] && [ "$v" != "$kaputt" ] && [ -x "$ORT/versionen/$v/frame-office.arm64" ]; then
-			printf '%s\n' "$kaputt" | tee "$ORT/gesperrt" >"$ORT/abgesichert"
-			rm -f "$ORT/versuche"
-			ln -sfn "versionen/$v" "$ORT/aktuell.neu" && mv -T "$ORT/aktuell.neu" "$ORT/aktuell"
-			echo "Version $kaputt ist beim Start abgestürzt, es läuft wieder $v. Bericht: $ORT/absturz.txt" >&2
-			return 0
-		fi
-	done
-	return 1
+	v=$(lies vorige)
+	if [ "$v" = "$kaputt" ] || [ "$v" = "$(lies gesperrt)" ] || ! installiert "$v"; then
+		v=$(reserve "$kaputt") || return 1
+	fi
+	wechseln "$v" || return 1
+	printf '%s\n' "$kaputt" | tee "$ORT/gesperrt" >"$ORT/abgesichert"
+	rm -f "$ORT/versuche" "$ORT/laeuft" "$ORT/stand"
+	echo "Frame Office $v ist wieder aktiv. Version $kaputt bleibt gesperrt." >&2
 }
 
 bericht() { # Protokoll des Absturzes aufheben
@@ -169,7 +214,7 @@ bericht() { # Protokoll des Absturzes aufheben
 		uname -r
 		tail -n 200 "$ORT/protokoll.txt"
 	} >"$ORT/absturz.txt.neu"
-	[ -n "${FRAME_OFFICE_SICHER:-}" ] && [ -s "$ORT/absturz.txt" ] && { echo; echo "===== davor ====="; cat "$ORT/absturz.txt"; } >>"$ORT/absturz.txt.neu"
+	[ -n "${FRAME_OFFICE_SICHER:-}" ] && [ -s "$ORT/absturz.txt" ] && { echo; echo "===== davor ====="; sed '/^===== davor =====$/q' "$ORT/absturz.txt"; } >>"$ORT/absturz.txt.neu"
 	mv "$ORT/absturz.txt.neu" "$ORT/absturz.txt"
 }
 
@@ -177,7 +222,7 @@ vorbereiten() { # normaler oder sicherer Modus für diese Version
 	local v=$1 extra="$ORT/versionen/$1/override.cfg"
 	if [ "$(lies sicher)" = "$v" ]; then
 		export FRAME_OFFICE_SICHER=1
-		printf '[audio]\ndriver/enable_input=false\n\n[xr]\nopenxr/extensions/hand_tracking=false\nopenxr/extensions/hand_tracking_unobstructed_data_source=false\nopenxr/extensions/hand_tracking_controller_data_source=false\n' >"$extra"
+		printf '[rendering]\nanti_aliasing/quality/msaa_3d=0\n\n[audio]\ndriver/enable_input=false\n\n[xr]\nopenxr/extensions/hand_tracking=false\nopenxr/extensions/hand_tracking_unobstructed_data_source=false\nopenxr/extensions/hand_tracking_controller_data_source=false\n' >"$extra"
 	else
 		unset FRAME_OFFICE_SICHER
 		rm -f "$extra" "$ORT/sicher"
@@ -194,8 +239,25 @@ if [ "${1:-}" = "--aktualisieren" ]; then
 		[ -t 2 ] && echo "Ein Download läuft schon, ich warte darauf ..." >&2
 		flock -w "$([ -t 2 ] && echo 1800 || echo 1)" 9 || { echo "laeuft"; exit 0; }
 	fi
-	[ "${2:-}" = "--neu" ] && rm -f "$ORT/gesperrt" "$ORT/abgesichert"
-	aktualisieren
+	aktualisieren "${2:-}"
+	exit $?
+fi
+
+exec 8>"$ORT/start.lock"
+flock -n 8 || { echo "Frame Office läuft bereits." >&2; exit 1; }
+if [ "${1:-}" = --zurueck ]; then
+	exec 9>"$ORT/sperre"
+	flock -n 9 || { echo "Ein Update läuft noch." >&2; exit 1; }
+	zurueck || { echo "Keine vollständige Vorgängerversion gefunden." >&2; exit 1; }
+	exit 0
+fi
+
+if [ "${1:-}" = --flach ]; then
+	shift
+	installiert "$(jetzige)" || { echo "Keine vollständige Version installiert." >&2; exit 1; }
+	unset FRAME_OFFICE_OK
+	export FRAME_OFFICE_STARTER="$ORT/frame-office.sh"
+	"$ORT/aktuell/frame-office.arm64" --xr-mode off -- --flach "$@" 8>&-
 	exit $?
 fi
 
@@ -205,24 +267,25 @@ trap aufraeumen EXIT
 trap 'exit 143' TERM INT HUP
 
 rm -f "$ORT/stand"
-if [ ! -x "$ORT/aktuell/frame-office.arm64" ]; then
-	bash "$ORT/frame-office.sh" --aktualisieren
+if ! installiert "$(jetzige)"; then
+	bash "$ORT/frame-office.sh" --aktualisieren 8>&- || zurueck
 elif auto_an; then
-	setsid bash "$ORT/frame-office.sh" --aktualisieren >/dev/null 2>&1 </dev/null &
+	setsid bash "$ORT/frame-office.sh" --aktualisieren 8>&- >/dev/null 2>&1 </dev/null &
 	lader=$!
 fi
 
 export FRAME_OFFICE_STARTER="$ORT/frame-office.sh"
 export FRAME_OFFICE_OK="$ORT/laeuft"
 rasch=0
+xr_versuch=0
 while :; do
-	[ -x "$ORT/aktuell/frame-office.arm64" ] || { echo "Keine Version installiert. Bitte installieren.sh ausführen." >&2; exit 1; }
 	rm -f "$FRAME_OFFICE_OK"
 	v=$(jetzige)
+	installiert "$v" || { echo "Keine vollständige Version installiert. Bitte installieren.sh ausführen." >&2; exit 1; }
 	echo "$v" >"$ORT/laufend"
 	# Starts, die nie stabil wurden und auch den Starter mitgerissen haben (eingefroren, von Steam beendet)
 	read -r alt n _ <<<"$(lies versuche) 0"
-	[ "$alt" = "$v" ] || n=0
+	[ "$alt" = "$v" ] && [[ "$n" =~ ^[0-9]+$ ]] || n=0
 	if [ "$n" -ge 4 ] && zurueck; then
 		continue
 	elif [ "$n" -ge 2 ] && [ "$(lies sicher)" != "$v" ]; then
@@ -232,22 +295,43 @@ while :; do
 	echo "$v $((n + 1))" >"$ORT/versuche"
 	vorbereiten "$v"
 	SECONDS=0
-	"$ORT/versionen/$v/frame-office.arm64" "$@" >"$ORT/protokoll.txt" 2>&1
+	"$ORT/versionen/$v/frame-office.arm64" "$@" 8>&- >"$ORT/protokoll.txt" 2>&1
 	code=$?
-	gut_merken
-	[ $code -eq 42 ] && { rm -f "$ORT/stand"; continue; }
+	stabil=0
+	if gut_merken "$v"; then stabil=1; fi
 	case $code in
 	0) rm -f "$ORT/versuche" ;;
+	42) # SteamVR braucht Zeit, um die vorige Sitzung freizugeben.
+		rm -f "$ORT/stand" "$ORT/versuche"
+		sleep 2
+		continue
+		;;
+	75) # Der Loader war nicht bereit. Nur einmal in einem frischen Prozess versuchen.
+		rm -f "$ORT/versuche"
+		if [ $xr_versuch -eq 0 ]; then
+			xr_versuch=1
+			sleep 3
+			continue
+		fi
+		bericht "$v" "$code"
+		echo "OpenXR ist nicht bereit. SteamVR neu starten oder mit --flach prüfen." >&2
+		if [ "$v" = "$(lies sicher)" ] && [ "$v" = "$(jetzige)" ] && zurueck; then
+			sleep 2
+			continue
+		fi
+		;;
 	129 | 130 | 143) ;;                                   # von Steam aus beendet: kein Absturz
 	*)
 		bericht "$v" $code
-		if [ ! -s "$FRAME_OFFICE_OK" ] && [ "$v" = "$(jetzige)" ]; then
+		# Nach einem nativen Absturz den alten OpenXR-Client auslaufen lassen.
+		if [ $code -eq 139 ] || grep -q 'OpenXR' "$ORT/protokoll.txt"; then sleep 2; fi
+		if [ "$stabil" = 0 ] && [ "$v" = "$(jetzige)" ]; then
 			if [ "$(lies sicher)" != "$v" ]; then
 				echo "$v" >"$ORT/sicher"
 				continue
 			fi
 			zurueck && continue
-		elif [ -s "$FRAME_OFFICE_OK" ] && [ $SECONDS -lt 90 ] && [ $rasch -lt 2 ]; then
+		elif [ "$stabil" = 1 ] && [ $SECONDS -lt 90 ] && [ $rasch -lt 2 ]; then
 			rasch=$((rasch + 1))                              # kurz nach dem Start: die App lässt beim nächsten Mal weg, was es war
 			continue
 		fi

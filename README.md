@@ -290,9 +290,25 @@ Der Stromsparmodus (Einstellungen → Bild und Leistung, Handmenü oder ChefAI) 
 ## Updates
 
 Jeder Push auf `main` wird geprüft und als Release gebaut. Frame Office startet sofort mit der installierten Version und lädt Neues nebenher. Ein abgebrochener Download geht beim nächsten Mal weiter, die Prüfsumme wird immer geprüft. Ist alles da, bietet die App einen Neustart an. Danach sucht sie alle 30 Minuten.
-Stürzt eine neue Version beim Start ab, startet sie noch einmal im sicheren Modus: ohne Handverfolgung, Mikrofon und die Ebenen direkt auf den Linsen. Klappt auch das nicht, läuft wieder die letzte gute. Den Bericht findest du unter Einstellungen → Allgemein und in `~/.local/share/frame-office-app/absturz.txt`.
+Ein VR-Start gilt erst nach mehreren Sekunden mit sichtbaren, gerenderten Bildern als erfolgreich. Ist OpenXR noch nicht bereit, versucht es der Starter einmal nach einer Pause in einem neuen Prozess. Stürzt die App beim Start ab, beginnt sie im sicheren Modus am Schreibtisch mit einfacher Grafik. Start-Apps, Handverfolgung, Mikrofon und zusätzliche VR-Ebenen pausieren. Scheitert auch dieser Start, aktiviert der Starter die vorherige vollständige Version, sofern vorhanden. Den Bericht findest du unter Einstellungen → Allgemein und in `~/.local/share/frame-office-app/absturz.txt`.
 
-Den Stand siehst du unter Einstellungen → Allgemein. Hängt ein Update fest, hilft der Installationsbefehl von oben: Er lädt die neueste Version mit Fortschrittsanzeige, deine Einstellungen bleiben erhalten.
+Den Stand siehst du unter Einstellungen → Allgemein. Die Updatesuche und der normale Installationsbefehl überspringen eine gesperrte Version. Ein neueres Release wird wieder angeboten. Nur ein ausdrückliches `--neu` beim Installieren erlaubt einen weiteren Versuch mit derselben gesperrten Version.
+
+### Wenn Frame Office nicht mehr startet
+
+Beende die App vor der Reparatur. Führe die Befehle auf der Steam Frame ohne `sudo` aus. Der neue Starter kann ohne Internet zur gespeicherten Vorgängerversion wechseln.
+
+```bash
+"$HOME/.local/share/frame-office-app/frame-office.sh" --zurueck
+```
+
+Wurde v0.1.39 erzwungen und fehlt eine funktionierende Vorgängerversion, kannst du eine bestehende Installation gezielt auf v0.1.37 zurücksetzen. Das Skript nutzt die lokale Kopie oder lädt das Paket mit fester SHA-256-Prüfsumme. Projekte, Einstellungen und Schlüssel bleiben erhalten. Starte die Brille anschließend neu.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ntb88p8ngr-eng/frame-office/08bc0c35e72aba475ef4861541f4e45ee3aa1754/starter/retten.sh | bash
+```
+
+Mit dem neuen Starter öffnet `"$HOME/.local/share/frame-office-app/frame-office.sh" --flach` die App zur Diagnose im Fenster. Dieser Start ändert den VR-Update-Status nicht.
 
 ## Aufbau
 

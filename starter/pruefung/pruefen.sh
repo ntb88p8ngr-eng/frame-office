@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Prüft Starter und Installer mit nachgestellten Versionen und einem nachgestellten GitHub
+bash "$(dirname "$0")/retten.sh" || exit 1
 S=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d); FEHLER=0; export HOME=$T/home XDG_CONFIG_HOME=$T/konf FRAME_OFFICE_ORT=$T/ort FRAME_OFFICE_API=http://127.0.0.1:8555 no_proxy=127.0.0.1 NO_PROXY=127.0.0.1 FRAME_OFFICE_TEST=1
 mkdir -p $HOME $T/srv $FRAME_OFFICE_ORT
 paket() { # tag verhalten
@@ -32,6 +33,7 @@ kill $W; sleep .5; echo v0.1.9 >$T/srv/tag.txt; soll "Offline" "$(bash $F --aktu
 python3 $S/pruefung/github_attrappe.py 8555 $T/srv 50000 & W=$!; sleep 1
 bash $F --aktualisieren; : >$T/lauf; bash $F; soll "Läuft im sicheren Modus weiter" "$(tr '\n' ' ' <$T/lauf)" "laeuft v0.1.9 laeuft v0.1.9 sicher "
 : >$T/lauf; bash $F; soll "Bleibt im sicheren Modus" "$(tr '\n' ' ' <$T/lauf)" "laeuft v0.1.9 sicher "
+soll "Sicherer Start ohne Kantenglättung" "$(grep '^anti_aliasing' "$FRAME_OFFICE_ORT/aktuell/override.cfg")" "anti_aliasing/quality/msaa_3d=0"
 echo v0.1.10 >$T/srv/tag.txt; bash $F --aktualisieren; : >$T/lauf; bash $F; soll "Absturz kurz nach dem Start: gleich noch einmal, ohne Rückfall" "$(tr '\n' ' ' <$T/lauf)$(J) $(ls $FRAME_OFFICE_ORT/sicher 2>/dev/null)" "laeuft v0.1.10 laeuft v0.1.10 v0.1.10 "
 paket v0.1.11 'kill -9 $PPID; exit 1'; echo v0.1.11 >$T/srv/tag.txt; bash $F --aktualisieren; : >$T/lauf
 for i in 1 2 3 4 5; do bash $F 2>/dev/null; sleep .3; done; soll "Reißt den Starter mit: nach zwei Versuchen sicher, nach vier zurück" "$(tr '\n' ' ' <$T/lauf)$(J)" "laeuft v0.1.11 laeuft v0.1.11 laeuft v0.1.11 laeuft v0.1.11 laeuft v0.1.10 v0.1.10"
@@ -40,9 +42,37 @@ kill $W
 python3 $S/pruefung/github_attrappe.py 8555 $T/srv 50000 & W=$!; sleep 1
 rm -f $FRAME_OFFICE_ORT/{gut,laufend,stand,laeuft,sicher,abgesichert,versuche}; mkdir $FRAME_OFFICE_ORT/laden.abc123
 echo v0.1.6 >$T/srv/tag.txt; echo v0.1.6 >$FRAME_OFFICE_ORT/gesperrt; rm -rf $FRAME_OFFICE_ORT/versionen/v0.1.6; ln -sfn versionen/v0.1.10 $FRAME_OFFICE_ORT/aktuell
-soll "Vom ersten Starter gesperrt: noch ein Versuch mit sicherem Modus" "$(bash $F --aktualisieren) $(J)" "geladen v0.1.6 v0.1.6"
+soll "Auch die Sperre des ersten Starters bleibt erhalten" "$(bash $F --aktualisieren) $(J)" "gesperrt v0.1.6 v0.1.10"
 echo v0.1.6 >$FRAME_OFFICE_ORT/gesperrt; echo v0.1.6 >$FRAME_OFFICE_ORT/abgesichert; ln -sfn versionen/v0.1.10 $FRAME_OFFICE_ORT/aktuell; mkdir -p $FRAME_OFFICE_ORT/laden.abc123
-bash $S/installieren.sh 2>/dev/null | grep -E "Hinweis|Version"; soll "Installationsbefehl holt auch eine gesperrte Version" "$(J)" v0.1.6; soll "Alte Reste weg" "$(ls -d $FRAME_OFFICE_ORT/laden.?????? 2>/dev/null)" ""
+bash $S/installieren.sh >"$T/install" 2>&1
+soll "Installer respektiert die Sperre" "$? $(J) $(cat "$FRAME_OFFICE_ORT/gesperrt")" "1 v0.1.10 v0.1.6"
+soll "Alte Reste weg" "$(ls -d $FRAME_OFFICE_ORT/laden.?????? 2>/dev/null)" ""
+bash "$S/installieren.sh" --neu >"$T/install" 2>&1
+soll "Nur explizites --neu gibt die Version frei" "$? $(J)" "0 v0.1.6"
 : >$T/lauf; bash $F; soll "Läuft" "$(cat $T/lauf)" "laeuft v0.1.6"
-kill $W; rm -rf "${T:?}"
+D=$FRAME_OFFICE_ORT
+rm "$D/aktuell/frame-office.pck"
+soll "Fehlendes Datenpaket repariert" "$(bash "$F" --aktualisieren) $(stat -c %s "$D/aktuell/frame-office.pck")" "geladen v0.1.6 3000000"
+paket v0.1.12 'if [[ "$*" == "--xr-mode off -- --flach" ]]; then echo Fenster >>'$T'/lauf; exit 0; fi; echo v0.1.5 >"$FRAME_OFFICE_OK"; exit 1'
+echo v0.1.12 >$T/srv/tag.txt; bash "$F" --aktualisieren
+: >"$T/lauf"; bash "$F" --flach
+soll "Fensterdiagnose bestätigt keine VR-Version" "$(tail -1 "$T/lauf") $(cat "$D/gut")" "Fenster v0.1.6"
+: >"$T/lauf"; bash "$F" 2>/dev/null
+soll "Fremde Startbestätigung verworfen" "$(J) $(cat "$D/gut")" "v0.1.6 v0.1.6"
+paket v0.1.13 'if [ ! -f '$T'/xr ]; then touch '$T'/xr; exit 75; fi; echo "$V" >"$FRAME_OFFICE_OK"'
+echo v0.1.13 >$T/srv/tag.txt; bash "$F" --aktualisieren
+rm -f "$D/vorige"     # Update wurde noch vom älteren Starter eingesetzt
+: >"$T/lauf"; bash "$F"
+soll "OpenXR erst beim zweiten Start bereit" "$(wc -l <"$T/lauf") $(cat "$D/gut")" "2 v0.1.13"
+soll "Reserve vom alten Starter übernommen" "$(cat "$D/vorige")" v0.1.6
+kill $W
+flock "$D/start.lock" bash "$F" 2>/dev/null
+soll "Kein doppelter Start" "$?" 1
+flock "$D/sperre" bash "$F" --zurueck 2>/dev/null
+soll "Kein Wechsel bei laufendem Download" "$? $(J)" "1 v0.1.13"
+bash "$F" --zurueck 2>/dev/null
+soll "Offline zurück trotz bereits bestätigter Version" "$? $(J) $(cat "$D/gesperrt")" "0 v0.1.6 v0.1.13"
+bash "$F" --aktualisieren --neu >/dev/null 2>&1
+soll "Fehlgeschlagener Download hebt keine Sperre auf" "$(cat "$D/gesperrt")" v0.1.13
+rm -rf "${T:?}"
 exit $FEHLER
