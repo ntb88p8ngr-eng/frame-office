@@ -176,7 +176,7 @@ func _allgemein() -> void:
 	_inhalt.add_child(UI.text("Eigene Punkte merkst du dir im Handmenü unter Orte.", 24, 430, UI.LEISE))
 	_update = UI.text("", 28, 480, UI.LEISE)
 	_update.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_such = UI.knopf("Nach Updates suchen", func() -> void: Aktuell.pruefen(true))
+	_such = UI.knopf("Nach Updates suchen", func() -> void: Aktuell.pruefen())
 	_gruppe("Frame Office", [
 		["Automatisch aktualisieren", _an_aus("auto_update")],
 		["", _update, _such],
@@ -184,7 +184,7 @@ func _allgemein() -> void:
 	])
 	_status(Aktuell.text, Aktuell.bereit)
 	if Waechter.sicher:
-		var warum := UI.text("Der normale Start ist auf dieser Brille abgestürzt. Handverfolgung ohne Controller, Mikrofon und die Ebenen auf den Linsen sind aus.", 26, 440, UI.LEISE)
+		var warum := UI.text("Du startest am Schreibtisch mit einfacher Grafik. Start-Apps, Handverfolgung ohne Controller, Mikrofon und zusätzliche VR-Ebenen bleiben aus. Deine Einstellungen sind gespeichert.", 26, 440, UI.LEISE)
 		warum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_gruppe("Sicherer Modus", [
 			["", warum],

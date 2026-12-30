@@ -7,7 +7,7 @@ signal gemessen
 
 const STUFEN := [
 	# Auflösung, Spiegelung (2 alles, 1 ohne Pflanzen, 0 nur Näherung), Stream-Bilder/s, wie klein bewegte Programmbilder werden, Bilder/s der Monitore.
-	# Die Kantenglättung bleibt immer an: ohne sie flimmern feine Kanten, und auf dieser Grafik kostet sie wenig.
+	# Im sicheren Modus bleibt die Kantenglättung ganz aus.
 	{"aufl": 1.25, "spiegel": 2, "stream": 60, "grob": 0, "schirm": 60.0, "name": "Schön"},
 	{"aufl": 1.12, "spiegel": 1, "stream": 60, "grob": 0, "schirm": 60.0, "name": "Hoch"},
 	{"aufl": 1.0, "spiegel": 1, "stream": 60, "grob": 0, "schirm": 60.0, "name": "Ausgewogen"},
@@ -23,6 +23,7 @@ var grafik_ms := 0.0
 var takt := 1.0 / 72.0
 var _welt: Welt
 var _xr: XRInterface
+var _anlauf := false
 var _letzte := 0
 var _n := 0
 var _verpasst := 0
@@ -41,10 +42,12 @@ func _init(welt: Welt, vr: bool) -> void:
 	_welt = welt
 	if vr:
 		_xr = XRServer.find_interface("OpenXR")
+		_anlauf = true
 
 
 func _ready() -> void:
-	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	if not _anlauf and not Waechter.sicher:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	if _xr:
 		_xr.connect("session_focussed", func() -> void: _aktiv(true))
 		_xr.connect("session_visible", func() -> void: _aktiv(false))
@@ -62,27 +65,43 @@ func _aktiv(an: bool) -> void:
 	_warm = 2.0
 
 
+## Erst nach sichtbaren VR-Bildern die gespeicherte Qualität einstellen.
+func xr_bereit() -> void:
+	if not _anlauf or Waechter.sicher:
+		return
+	_anlauf = false
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	stufe = clampi(Einst.hole("stufe"), 0, STUFEN.size() - 1)
+	neu_einstellen()
+
+
 ## Nach Änderungen in den Einstellungen
 func neu_einstellen() -> void:
 	var w: int = Einst.hole("leistung")
 	if w > 0:
 		stufe = [0, 0, 2, 3][w]
-	if Waechter.sicher:
-		stufe = STUFEN.size() - 1
 	_anwenden()
 
 
 func _anwenden() -> void:
+	if Waechter.sicher or _anlauf:
+		stufe = STUFEN.size() - 1
 	var s: Dictionary = STUFEN[stufe]
 	var v := get_viewport()
-	v.msaa_3d = Viewport.MSAA_2X if Waechter.sicher else Viewport.MSAA_4X
+	if Waechter.sicher:
+		v.msaa_3d = Viewport.MSAA_DISABLED
+	else:
+		v.msaa_3d = Viewport.MSAA_2X if _anlauf else Viewport.MSAA_4X
 	v.mesh_lod_threshold = [1.0, 1.0, 1.0, 2.5, 5.0][stufe]      # feine Formen in der Ferne eher vereinfachen
 	_welt.spiegelung(s.spiegel if Einst.hole("boden_spiegel") else 0)
 	Fenster.hoechstens(s.stream, s.grob)
 	Schirm.grenze = minf(s.schirm, Strom.STUFEN[Strom.stufe].schirm)
-	v.vrs_mode = Viewport.VRS_XR if _xr and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED
-	if _xr:
-		_xr.set("render_target_size_multiplier", s.aufl)
+	var regeln := _xr != null and not _anlauf and not Waechter.sicher
+	v.vrs_mode = Viewport.VRS_XR if regeln and Einst.hole("randschaerfe") else Viewport.VRS_DISABLED
+	if regeln:
+		# Das OpenXR-Renderziel ist nach der Initialisierung fest. Nur die interne
+		# 3D-Auflösung des Viewports anpassen.
+		v.scaling_3d_scale = s.aufl
 		var raten: Array = _xr.call("get_available_display_refresh_rates")
 		if raten:
 			raten.sort()
@@ -106,6 +125,8 @@ func _zurueck() -> void:
 
 
 func _process(_dt: float) -> void:
+	if Waechter.sicher or _anlauf:
+		return
 	var jetzt := Time.get_ticks_usec()
 	var d := (jetzt - _letzte) / 1e6
 	_letzte = jetzt

@@ -50,8 +50,12 @@ func _ready() -> void:
 	add_child(_wurzel)
 	ursprung = _wurzel
 	var xr := XRServer.find_interface("OpenXR")
-	if xr and not OS.get_cmdline_user_args().has("--flach") and (xr.is_initialized() or xr.initialize()):
+	# Godot initialisiert OpenXR vor Vulkan. Nach einem Loader-Fehler im selben
+	# Prozess kein zweites xrCreateInstance auslösen.
+	if xr and xr.is_initialized() and not OS.get_cmdline_user_args().has("--flach"):
 		vr = true
+		# Die Controller verwenden eigene Strahlen. Godots Objektwahl ist nur für Mono.
+		get_viewport().physics_object_picking = false
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		kamera = XRCamera3D.new()
@@ -183,6 +187,9 @@ func _leuchtend(f: Color) -> Material:
 
 ## Startpunkt aus den Einstellungen
 func zum_start() -> void:
+	if Waechter.sicher:
+		setzen("chef")
+		return
 	var s: String = Einst.hole("startpunkt")
 	if s == "letzter" and Einst.hole("letzter_ort"):
 		var l: Dictionary = Einst.hole("letzter_ort")
@@ -200,6 +207,8 @@ func zum_start() -> void:
 
 ## Für den Startpunkt „Zuletzt gewesen“
 func ort_merken() -> void:
+	if Waechter.sicher:
+		return
 	var p := kamera.global_position
 	if Grundriss.innen(Vector2(p.x, p.z)):
 		Einst.setze("letzter_ort", {"x": p.x, "z": p.z, "gier": kamera.global_rotation.y})

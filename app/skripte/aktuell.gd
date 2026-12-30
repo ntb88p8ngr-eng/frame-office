@@ -28,8 +28,7 @@ func ordner() -> String:
 	return starter().get_base_dir()
 
 
-## von_hand: auch eine Version noch einmal versuchen, die beim Start schon abgestürzt ist
-func pruefen(von_hand := false) -> void:
+func pruefen() -> void:
 	if starter().is_empty():
 		_melden("Updates gibt es nur in der installierten Fassung.", false)
 		return
@@ -42,8 +41,6 @@ func pruefen(von_hand := false) -> void:
 	_alt = ""
 	_melden("Suche nach Updates …", false)
 	var a := ["-u", "LD_PRELOAD", "-u", "LD_LIBRARY_PATH", "bash", starter(), "--aktualisieren"]
-	if von_hand:
-		a.append("--neu")
 	OS.create_process("env", a)
 
 
@@ -71,7 +68,7 @@ func _schauen() -> void:
 			else:
 				_melden("Version %s ist bereit und startet beim nächsten Mal." % version, true)
 		"gesperrt":
-			_melden("Version %s ist beim Start abgestürzt, darum läuft weiter diese. „Nach Updates suchen“ versucht es noch einmal. Bericht: %s" % [version, ordner().path_join("absturz.txt")], false)
+			_melden("Version %s bleibt nach einem Startfehler gesperrt. Die nächste neue Version wird wieder angeboten. Bericht unter %s" % [version, ordner().path_join("absturz.txt")], false)
 		"kein-zugang":
 			_melden("Kein Zugriff auf das GitHub-Repo, oder GitHub nimmt gerade keine Anfragen an. Versuch es später noch einmal.", false)
 		"platz":

@@ -31,7 +31,14 @@ var tastatur: SchwebeTastatur
 func _ready() -> void:
 	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF     # nur fliegende Dinge werden geglättet
 	_spur()
-	Schirm.faktor = Einst.hole("schirm_schaerfe")
+	if Aktuell.starter() and not OS.get_cmdline_user_args().has("--flach"):
+		var xr := XRServer.find_interface("OpenXR")
+		if not xr or not xr.is_initialized():
+			print("Start: OpenXR ist nicht bereit. SteamVR prüfen oder mit --flach starten.")
+			set_process(false)
+			get_tree().quit(75)
+			return
+	Schirm.faktor = 1.0 if Waechter.sicher else Einst.hole("schirm_schaerfe")
 	Kino.haupt = self
 	Galerie.haupt = self
 	welt = Welt.new()
@@ -108,19 +115,10 @@ func _ready() -> void:
 	for n in ["akzent", "warm_kraft", "monitor_groesse", "helligkeit", "wand_inhalt", "drehschritt", "tempo"]:
 		_anwenden(n)
 	get_tree().create_timer(5.0).timeout.connect(_reste_melden)
-	if Einst.hole("moonlight_start") and Einst.hole("moonlight_pc"):
+	if not Waechter.sicher and Einst.hole("moonlight_start") and Einst.hole("moonlight_pc"):
 		get_tree().create_timer(3.0).timeout.connect(func() -> void: os_.oeffnen("steamlink", "moonlight"))
-	# Meldet dem Starter nach ein paar Sekunden, dass diese Version läuft
-	get_tree().create_timer(12).timeout.connect(func() -> void:
-		var p := OS.get_environment("FRAME_OFFICE_OK")
-		if p:
-			var f := FileAccess.open(p, FileAccess.WRITE)
-			if f:
-				f.store_string(Einst.version())
-		print("Start: läuft stabil")
-		Waechter.stabil()
-		if Waechter.meldung:
-			os_.hinweis("Sicherer Start" if Waechter.sicher else "Etwas ausgeschaltet", Waechter.meldung, "Ansehen", func() -> void: os_.oeffnen("einstellungen", "allgemein"), 20))
+	print("Start: Bildschirme eingerichtet")
+	_start_pruefen()
 	if Einst.hole("auto_update") and Aktuell.starter():           # beim Start sucht schon der Starter
 		var t := Timer.new()
 		t.wait_time = 1800
@@ -135,13 +133,49 @@ func _ready() -> void:
 		add_child(load("res://skripte/pruefung.gd").new())
 
 
+## Erst sichtbare, gezeichnete Bilder zählen. Ein Fenster bestätigt kein VR-Update.
+func _start_pruefen() -> void:
+	await RenderingServer.frame_post_draw
+	print("Start: erstes Bild gezeichnet")
+	if spieler.vr:
+		var xr := XRServer.find_interface("OpenXR") as OpenXRInterface
+		if not xr:
+			return
+		var sichtbar := 0.0
+		var angepasst := false
+		while sichtbar < 13.0:
+			await RenderingServer.frame_post_draw
+			if xr.get_session_state() not in [OpenXRInterface.SESSION_STATE_VISIBLE, OpenXRInterface.SESSION_STATE_FOCUSED]:
+				continue
+			if sichtbar == 0.0:
+				print("Start: OpenXR-Sitzung sichtbar")
+			sichtbar += minf(get_process_delta_time(), 0.1)
+			if not angepasst and sichtbar >= 1.0:
+				angepasst = true
+				await get_tree().process_frame
+				leistung.xr_bereit()
+				print("Start: VR-Grafik eingerichtet")
+		var p := OS.get_environment("FRAME_OFFICE_OK")
+		if p:
+			var f := FileAccess.open(p, FileAccess.WRITE)
+			if f:
+				f.store_string(Einst.version())
+				f.close()
+	else:
+		await get_tree().create_timer(12.0).timeout
+	print("Start: läuft stabil")
+	Waechter.stabil()
+	if Waechter.meldung:
+		os_.hinweis("Sicherer Start" if Waechter.sicher else "Etwas ausgeschaltet", Waechter.meldung, "Ansehen", func() -> void: os_.oeffnen("einstellungen", "allgemein"), 20)
+
+
 ## Schreibt ins Protokoll, worauf Frame Office läuft. Hilft, wenn eine Brille beim Start abstürzt.
 func _spur() -> void:
 	print("Frame Office ", Einst.version(), ", sicherer Modus" if Waechter.sicher else "")
 	print("Grafik: ", RenderingServer.get_video_adapter_name(), ", ", RenderingServer.get_video_adapter_api_version(), ", ", OS.get_video_adapter_driver_info())
 	var x := XRServer.find_interface("OpenXR")
 	print("Brille: ", x.get_system_info() if x and x.is_initialized() else "keine")
-	RenderingServer.frame_post_draw.connect(func() -> void: print("Start: erstes Bild gezeichnet"), CONNECT_ONE_SHOT)
+	RenderingServer.frame_pre_draw.connect(func() -> void: print("Start: erstes Bild begonnen"), CONNECT_ONE_SHOT)
 
 
 func _schirme_sammeln() -> void:
@@ -455,7 +489,7 @@ func _anwenden(n: String) -> void:
 		"boden_spiegel", "leistung", "randschaerfe":
 			leistung.neu_einstellen()
 		"schirm_schaerfe":
-			Schirm.faktor = Einst.hole(n)
+			Schirm.faktor = 1.0 if Waechter.sicher else Einst.hole(n)
 			for s: Schirm in find_children("*", "Schirm", true, false):
 				s.schaerfen()
 		"drehschritt":

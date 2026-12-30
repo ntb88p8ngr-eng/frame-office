@@ -240,7 +240,7 @@ static func monitorname(k: String) -> String:
 
 
 func _start_app_oeffnen() -> void:
-	var a := start_app(kennung)
+	var a := [] if Waechter.sicher else start_app(kennung)
 	if a and info(a[0]) and offen == null:
 		oeffnen(a[0], a[1] if a[1] else null)
 	elif _start == null and offen == null:

@@ -34,7 +34,7 @@ func laden() -> void:
 		Einst.setze("schirm_ebenen", false)
 		meldung = "Die Bildschirme direkt auf den Linsen haben Frame Office abstürzen lassen. Ich habe sie ausgeschaltet. Unter Einstellungen → Bildschirme kannst du sie wieder einschalten."
 	elif sicher:
-		meldung = "Der normale Start ist abgestürzt. Handverfolgung ohne Controller, Mikrofon und die Ebenen auf den Linsen sind aus."
+		meldung = "Sicherer Start am Schreibtisch mit einfacher Grafik. Start-Apps, Handverfolgung, Mikrofon und zusätzliche VR-Ebenen pausieren."
 	if not sicher and _cfg.get_value("gut", "ebenen", "") == _kennung():
 		ebenen_frei = true
 
