@@ -69,8 +69,18 @@ static func hauptfenster(liste_: Array[Dictionary]) -> Dictionary:
 
 
 func ist_stream(e: Dictionary) -> bool:
-	var s := (String(e.klasse) + " " + String(e.titel)).to_lower()
-	return "streaming_client" in s or "steam link" in s or "steamlink" in s or "moonlight" in s
+	var app: Dictionary = e.get("app", {})
+	var klasse := String(e.get("klasse", "")).to_lower()
+	# Ein Webseitentitel kann ebenfalls „Steam Link“ oder „Moonlight“ enthalten.
+	if e.get("menue", false) or app.get("web") or klasse.begins_with("frameoffice-"):
+		return false
+	if app.get("name", "") in ["Steam Link", "Moonlight"]:
+		return true
+	var titel := String(e.get("titel", "")).to_lower()
+	for name_: String in ["streaming_client", "steam link", "steamlink", "moonlight"]:
+		if name_ in klasse or titel == name_:
+			return true
+	return false
 
 
 ## Aus der Leistungsregelung: Obergrenze und ob bewegte Bilder von vornherein kleiner übertragen werden

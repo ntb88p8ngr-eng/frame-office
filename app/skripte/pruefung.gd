@@ -172,7 +172,7 @@ func _lauf() -> void:
 		await _klick(_os._icons.steamlink)
 		for i in 40:
 			await _warte(0.25)
-			if _os.fenster.laeuft() and _os.fenster.textur.get_width() > 0:
+			if _os.fenster.laeuft() and _os.fenster.bereit():
 				break
 		_soll("Steam Link findet den Stream", _os.fenster.laeuft() and Fenster.ist_stream(_os.fenster.eintrag))
 		_soll("Bild kommt an", _os.fenster.textur.get_size() == Vector2(800, 450), _os.fenster.textur.get_size())
@@ -557,6 +557,9 @@ func _chefos() -> void:
 	_soll("Keine Eingaben an einen fremden Browser", not Programme.auswahl(zeilen, {}, ":8", 70, start, false, 0))
 	_soll("Wiederverwendete XID mit anderer PID", not Programme.gleich(zeilen[0], zeilen[0].merged({"xpid": 99}, true)))
 	var f := zeilen[0].merged({"app": start})
+	_soll("Steam Link übernimmt keine Web-App", not Fenster.ist_stream(f.merged({"titel": "Steam Link"}, true)))
+	_soll("Steam Link überspringt Browserprofile", not Fenster.ist_stream(zeilen[0].merged({"titel": "Moonlight"}, true)))
+	_soll("Steam-Stream und Moonlight werden erkannt", Fenster.ist_stream({"klasse": "Steam", "titel": "streaming_client"}) and Fenster.ist_stream({"klasse": "com.moonlight_stream.Moonlight", "titel": "Desktop"}))
 	_soll("Kein fremder Musikspieler", Steuerung._passend(f, [{"id": "org.mpris.MediaPlayer2.chromium.instance11"}]).is_empty())
 	_soll("Passender Musikspieler", not Steuerung._passend(f, [{"id": "org.mpris.MediaPlayer2.chromium.instance80"}]).is_empty())
 	var link := "https://claude.ai/oauth/authorize?code_challenge=" + "a".repeat(900) + "&state=probe"

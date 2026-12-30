@@ -165,11 +165,7 @@ func _link_los() -> void:
 		os.hinweis("Steam Link", "Der Start hat nicht geklappt. Mit dem Bericht lässt sich der Grund finden.", "Bericht kopieren", func() -> void:
 			Zwischenablage.setzen(FileAccess.get_file_as_string(Programme.protokoll()).right(6000)), 20)
 		return
-	os.fenster.verbinden(f)
-	if os.offen == self:
-		_zeigen()
-	else:
-		os.oeffnen("steamlink")
+	_verbinden(f)
 
 
 ## Welche Bibliotheken der letzte Start vermisst hat, aus dem Protokoll von steamlink-start.sh
@@ -240,11 +236,7 @@ func _mond_start(pc: String) -> void:
 	if f.is_empty():
 		_mond_text.text = "Moonlight zeigt kein Fenster. " + String(auftrag.fehler).right(400)
 		return
-	os.fenster.verbinden(f)
-	if os.offen == self:
-		_zeigen()
-	else:
-		os.oeffnen("steamlink")
+	_verbinden(f)
 	_mond_stand()
 
 
@@ -255,8 +247,11 @@ func _text(a: String, b: String) -> void:
 
 func gezeigt(ziel: Variant = null) -> void:
 	if os.fenster.laeuft():
-		_zeigen()
-		return
+		if Fenster.ist_stream(os.fenster.eintrag):
+			_zeigen()
+			return
+		# Der Bildschirm gehört allen Apps. Nur die Spiegelung lösen, die App läuft weiter.
+		os.fenster.trennen("")
 	_mond_stand()
 	if ziel is String and ziel == "moonlight":
 		_mond_los()
@@ -274,19 +269,30 @@ func gezeigt(ziel: Variant = null) -> void:
 
 func verborgen() -> void:
 	_suche.stop()
+	_bild.hide()
 
 
 func _suchen() -> void:
-	if _warten or os.fenster.laeuft():
+	if _warten or _mond_laeuft or os.fenster.laeuft():
 		return
-	for e in await Fenster.liste():
-		if Fenster.ist_stream(e) and os.offen == self and not os.fenster.laeuft():
-			os.fenster.verbinden(e)
-			if os.fenster.laeuft():
-				_zeigen()
+	var fenster := await Fenster.liste()
+	if os.offen != self or _warten or _mond_laeuft or os.fenster.laeuft():
+		return
+	for f in fenster:
+		var e := Programme.zuordnen(f)
+		if Fenster.ist_stream(e):
+			_verbinden(e)
 			return
-	if os.offen == self and not _warten and not os.fenster.laeuft():
-		_text("Kein Stream gefunden", "Läuft ein Stream-Fenster in einem anderen Tab, holt es der Chef-PC von selbst hierher.")
+	_text("Kein Stream gefunden", "Läuft ein Stream-Fenster in einem anderen Tab, holt es der Chef-PC von selbst hierher.")
+
+
+func _verbinden(f: Dictionary) -> void:
+	# Ein langsamer Start darf die zwischenzeitlich geöffnete App nicht verdrängen.
+	if os.offen != self:
+		return
+	os.fenster.verbinden(f)
+	if os.fenster.laeuft():
+		_zeigen()
 
 
 func _zeigen() -> void:
