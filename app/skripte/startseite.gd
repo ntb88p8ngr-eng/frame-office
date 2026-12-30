@@ -40,7 +40,7 @@ func _init(o: ChefOS) -> void:
 
 
 func _ready() -> void:
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)      # samt Abständen: sonst bleibt die Größe null und beim Anordnen fängt nichts die Klicks
 	mouse_filter = MOUSE_FILTER_IGNORE
 	Einst.geaendert.connect(func(n: String) -> void:
 		if n in ["menue", "menue_eigen", "programme", "os_farbe"]:
@@ -868,7 +868,7 @@ func _ziehen(e: InputEvent) -> void:
 		if e.pressed:
 			for id: String in _sichtbare():
 				if _minus(id).has_point(e.position):
-					_aendern(func(d: Dictionary) -> void: legen(d, id, {"art": "aus"}))
+					_ausblenden(id)
 					return
 			var id := _unter(e.position)
 			_zug = {"id": id, "von": e.position, "los": false}
@@ -904,6 +904,21 @@ func _ziehen(e: InputEvent) -> void:
 			_ziel = _ziel_bei(p, _zug.id)
 			os._bewegt()
 			_fang.queue_redraw()
+
+
+## Das Symbol schrumpft weg, danach ordnet sich die Seite neu
+func _ausblenden(id: String) -> void:
+	var k: Control = os._icons.get(id)
+	if not is_instance_valid(k) or k.has_meta("geht"):
+		return
+	k.set_meta("geht", true)
+	os.fluss(260)
+	var tw := k.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(k, "scale", Vector2.ONE * 0.05, 0.16)
+	tw.tween_property(k, "modulate:a", 0.0, 0.16)
+	await get_tree().create_timer(0.17).timeout
+	if is_inside_tree() and id not in plan.aus:
+		_aendern(func(d: Dictionary) -> void: legen(d, id, {"art": "aus"}))
 
 
 func _geist_weg() -> void:

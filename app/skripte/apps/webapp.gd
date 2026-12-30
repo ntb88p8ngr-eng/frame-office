@@ -19,6 +19,7 @@ var _voll := false                 ## Bild füllt den ganzen Monitor, die Leiste
 var _gross := false                ## Vollbild über den Knopf, auch wenn die Seite selbst keines kennt
 var _seite_voll := false           ## die Seite hat sich selbst auf Vollbild geschaltet
 var _rand_bis := 0
+var _passt: Tween
 var _lauf := 0
 
 
@@ -224,6 +225,21 @@ func _leiste() -> void:
 	_zeile.add_child(UI.symbol("zu", os.nach_hause, 64))
 
 
+func _einpassen(oben: float, unten: float, kopf: float, dauer: float) -> void:
+	if _passt:
+		_passt.kill()
+	if dauer <= 0.0:
+		_bild.offset_top = oben
+		_bild.offset_bottom = unten
+		_kopf.offset_top = kopf
+		return
+	os.fluss(int(dauer * 1000.0) + 60)
+	_passt = create_tween().set_parallel().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	_passt.tween_property(_bild, "offset_top", oben, dauer)
+	_passt.tween_property(_bild, "offset_bottom", unten, dauer)
+	_passt.tween_property(_kopf, "offset_top", kopf, dauer)
+
+
 ## Vollbild an oder aus. Bei Videos schaltet F zusätzlich den Player der Seite um, falls gerade einer läuft.
 func _vollbild(video: bool) -> void:
 	if _voll:
@@ -267,11 +283,10 @@ func _process(dt: float) -> void:
 			_gross = false
 	var voll := _gross or _seite_voll
 	if _mitte.visible or _voll != voll:
+		var weich := not _mitte.visible      # beim ersten Bild sofort, beim Umschalten fließend
 		_mitte.hide()
 		_voll = voll
-		_bild.offset_top = 0 if _voll else 154
-		_bild.offset_bottom = 0 if _voll else -48
-		_kopf.offset_top = 0 if _voll else 62
+		_einpassen(0.0 if _voll else 154.0, 0.0 if _voll else -48.0, 0.0 if _voll else 62.0, 0.26 if weich else 0.0)
 		os.leiste_zeigen(not _voll)
 		_rand_bis = jetzt + 2500             # beim Umschalten kurz zeigen, wo die Leiste liegt
 		os._bewegt()

@@ -471,12 +471,15 @@ static int klickbar(Display *d, Window w)
 
 /* Wischen wie auf einem Touchscreen: gedrückt ziehen rollt den Inhalt mit, kurz drücken klickt. Wer erst stillhält und dann
  * zieht, zieht wirklich mit der Maus, etwa einen Lautstärkeregler. Nur für die Apps in wischt(). */
-enum { WISCH_AUS, WISCH_WARTET, WISCH_ROLLT };
+enum { WISCH_AUS, WISCH_WARTET, WISCH_ROLLT, WISCH_SCHWUNG };
 #define WISCH_AB 12             /* Bildpunkte, ab denen aus dem Drücken ein Wischen wird */
 #define WISCH_SCHRITT 53        /* so weit rollt Chrome je Raste des Mausrads */
 #define WISCH_HALTEN .4         /* Sekunden Stillhalten bis zum echten Ziehen */
 static int wischbar, wisch, wisch_x, wisch_y, wisch_quer;
-static double wisch_seit;
+static double wisch_seit, wisch_tempo, wisch_rest, wisch_uhr;   /* Schwung: Bildpunkte je Sekunde, angefangene Raste, letzter Schritt */
+static int wisch_still;                                       /* dieses Drücken hat nur den Schwung angehalten */
+static struct { double t; int x, y; } wisch_spur[8];
+static int wisch_n;
 
 static int wischt(Display *d, Window w)
 {
@@ -498,6 +501,40 @@ static void hinzeigen(Display *d, Window w, int a, int b)
 	if (p_XTranslateCoordinates(d, w, p_XDefaultRootWindow(d), a, b, &x, &y, &c)) p_motion(d, -1, x, y, 0);
 }
 
+static void raste(Display *d, int vor)
+{
+	unsigned k = (wisch_quer ? 6 : 4) + !vor;
+	p_button(d, k, True, 0);
+	p_button(d, k, False, 0);
+}
+
+static void wisch_merken(void)
+{
+	if (wisch_n == 8) memmove(wisch_spur, wisch_spur + 1, sizeof *wisch_spur * (size_t)--wisch_n);
+	wisch_spur[wisch_n].t = jetzt();
+	wisch_spur[wisch_n].x = mx;
+	wisch_spur[wisch_n++].y = my;
+}
+
+/* Nach dem Loslassen rollt es mit dem Schwung der Hand aus. Rückgabe: ob genug Schwung da war. */
+static int wisch_werfen(void)
+{
+	double t = jetzt();
+	int i = 0;
+	while (i < wisch_n && t - wisch_spur[i].t > .12) i++;
+	if (wisch_n - i < 2) return 0;
+	double dt = wisch_spur[wisch_n - 1].t - wisch_spur[i].t;
+	if (dt < .015 || t - wisch_spur[wisch_n - 1].t > .07) return 0;        /* vor dem Loslassen stillgehalten */
+	wisch_tempo = (wisch_quer ? wisch_spur[wisch_n - 1].x - wisch_spur[i].x : wisch_spur[wisch_n - 1].y - wisch_spur[i].y) / dt;
+	if (wisch_tempo > 3000) wisch_tempo = 3000;
+	if (wisch_tempo < -3000) wisch_tempo = -3000;
+	if (wisch_tempo < 350 && wisch_tempo > -350) return 0;
+	wisch_rest = wisch_quer ? mx - wisch_x : my - wisch_y;
+	wisch_uhr = t;
+	wisch = WISCH_SCHWUNG;
+	return 1;
+}
+
 /* Der Zeiger bleibt dabei am Anfang stehen, damit dieselbe Liste weiterrollt. */
 static void wischen(Display *d)
 {
@@ -510,16 +547,30 @@ static void wischen(Display *d)
 	int *von = wisch_quer ? &wisch_x : &wisch_y, weg = wisch_quer ? dx : dy;
 	while (abs(weg) >= WISCH_SCHRITT) {
 		int s = weg > 0 ? WISCH_SCHRITT : -WISCH_SCHRITT;
-		unsigned k = (wisch_quer ? 6 : 4) + (s < 0);
-		p_button(d, k, True, 0);
-		p_button(d, k, False, 0);
+		raste(d, s > 0);
 		*von += s;
 		weg -= s;
 	}
 }
 
-static void wisch_halten(Display *d)
+static void wisch_halten(Display *d, Window w)
 {
+	if (wisch == WISCH_SCHWUNG) {
+		double t = jetzt(), dt = t - wisch_uhr;
+		if (dt < .008) return;
+		wisch_uhr = t;
+		if (dt > .05) dt = .05;
+		wisch_rest += wisch_tempo * dt;
+		wisch_tempo *= 1 - 3.2 * dt;
+		for (; wisch_rest >= WISCH_SCHRITT; wisch_rest -= WISCH_SCHRITT) raste(d, 1);
+		for (; wisch_rest <= -WISCH_SCHRITT; wisch_rest += WISCH_SCHRITT) raste(d, 0);
+		if (wisch_tempo < 160 && wisch_tempo > -160) {
+			wisch = WISCH_AUS;
+			hinzeigen(d, w, mx, my);
+		}
+		p_XFlush(d);
+		return;
+	}
 	if (wisch != WISCH_WARTET || jetzt() - wisch_seit < WISCH_HALTEN) return;
 	wisch = WISCH_AUS;
 	tasten[1] = 1;
@@ -561,17 +612,23 @@ static void eingabe(Display *d, Window w, char *z)
 		return;
 	} else if (sscanf(z, "m %d %d", &a, &b) == 2 && p_motion) {
 		mx = a; my = b; ort_da = 1;
-		if (wisch) wischen(d);
+		if (wisch == WISCH_SCHWUNG) ;            /* der Zeiger folgt wieder, wenn es ausgerollt ist */
+		else if (wisch) { wisch_merken(); wischen(d); }
 		else hinzeigen(d, w, a, b);
 	} else if (wisch && !strcmp(z, "u 1")) {
-		if (wisch == WISCH_WARTET) {
+		if (wisch == WISCH_ROLLT && wisch_werfen()) { p_XFlush(d); return; }
+		if (wisch == WISCH_WARTET && wisch_still) hinzeigen(d, w, mx, my);
+		else if (wisch == WISCH_WARTET) {
 			p_button(d, 1, True, 0);
 			p_button(d, 1, False, 0);
 		} else hinzeigen(d, w, mx, my);
 		wisch = WISCH_AUS;
 	} else if (wischbar && !strcmp(z, "d 1")) {
+		wisch_still = wisch == WISCH_SCHWUNG && (wisch_tempo > 600 || wisch_tempo < -600);
+		wisch = WISCH_AUS;
 		if (klickbar(d, w)) {
 			wisch = WISCH_WARTET;
+			wisch_n = 0;
 			wisch_x = mx; wisch_y = my;
 			wisch_seit = jetzt();
 		}
@@ -940,7 +997,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 				else if (zl < sizeof zeile - 1) zeile[zl++] = c[i];
 			}
 		if (n == 0) { loslassen(d); return 0; }
-		wisch_halten(d);
+		wisch_halten(d, w);
 
 		double t = jetzt();
 		if (naechst > t + takt) naechst = t + takt;      /* die Bildrate wurde gerade erhöht */
