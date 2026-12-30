@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/ipc.h>
 #include <sys/mman.h>
 #include <sys/shm.h>
@@ -468,8 +469,67 @@ static int klickbar(Display *d, Window w)
 	return 0;
 }
 
+/* Wischen wie auf einem Touchscreen: gedrückt ziehen rollt den Inhalt mit, kurz drücken klickt. Wer erst stillhält und dann
+ * zieht, zieht wirklich mit der Maus, etwa einen Lautstärkeregler. Nur für die Apps in wischt(). */
+enum { WISCH_AUS, WISCH_WARTET, WISCH_ROLLT };
+#define WISCH_AB 12             /* Bildpunkte, ab denen aus dem Drücken ein Wischen wird */
+#define WISCH_SCHRITT 53        /* so weit rollt Chrome je Raste des Mausrads */
+#define WISCH_HALTEN .4         /* Sekunden Stillhalten bis zum echten Ziehen */
+static int wischbar, wisch, wisch_x, wisch_y, wisch_quer;
+static double wisch_seit;
+
+static int wischt(Display *d, Window w)
+{
+	static const char *apps[] = {"FrameOffice-netflix", "FrameOffice-twitch", "FrameOffice-spotify", "FrameOffice-ard"};
+	XClassHint h = {0};
+	int ja = 0;
+	if (!p_XGetClassHint(d, w, &h)) return 0;
+	for (size_t i = 0; i < sizeof apps / sizeof *apps; i++)
+		ja |= h.res_class && !strncasecmp(h.res_class, apps[i], strlen(apps[i]));
+	if (h.res_name) p_XFree(h.res_name);
+	if (h.res_class) p_XFree(h.res_class);
+	return ja;
+}
+
+static void hinzeigen(Display *d, Window w, int a, int b)
+{
+	int x, y;
+	Window c;
+	if (p_XTranslateCoordinates(d, w, p_XDefaultRootWindow(d), a, b, &x, &y, &c)) p_motion(d, -1, x, y, 0);
+}
+
+/* Der Zeiger bleibt dabei am Anfang stehen, damit dieselbe Liste weiterrollt. */
+static void wischen(Display *d)
+{
+	int dx = mx - wisch_x, dy = my - wisch_y;
+	if (wisch == WISCH_WARTET) {
+		if (dx * dx + dy * dy < WISCH_AB * WISCH_AB) return;
+		wisch = WISCH_ROLLT;
+		wisch_quer = abs(dx) > abs(dy);
+	}
+	int *von = wisch_quer ? &wisch_x : &wisch_y, weg = wisch_quer ? dx : dy;
+	while (abs(weg) >= WISCH_SCHRITT) {
+		int s = weg > 0 ? WISCH_SCHRITT : -WISCH_SCHRITT;
+		unsigned k = (wisch_quer ? 6 : 4) + (s < 0);
+		p_button(d, k, True, 0);
+		p_button(d, k, False, 0);
+		*von += s;
+		weg -= s;
+	}
+}
+
+static void wisch_halten(Display *d)
+{
+	if (wisch != WISCH_WARTET || jetzt() - wisch_seit < WISCH_HALTEN) return;
+	wisch = WISCH_AUS;
+	tasten[1] = 1;
+	p_button(d, 1, True, 0);
+	p_XFlush(d);
+}
+
 static void loslassen(Display *d)
 {
+	wisch = WISCH_AUS;
 	for (int i = 1; i < 8; i++) if (tasten[i]) p_button(d, (unsigned)i, False, 0);
 	for (int i = 1; i < 256; i++) if (codes[i]) p_key(d, (unsigned)i, False, 0);
 	while (n_gedrueckt) p_key(d, gedrueckt[--n_gedrueckt].code, False, 0);
@@ -500,10 +560,21 @@ static void eingabe(Display *d, Window w, char *z)
 	} else if (bestaetigt != w && z[0] != 'r' && z[0] != 's' && z[0] != 'v') {
 		return;
 	} else if (sscanf(z, "m %d %d", &a, &b) == 2 && p_motion) {
-		int x, y;
-		Window c;
 		mx = a; my = b; ort_da = 1;
-		if (p_XTranslateCoordinates(d, w, p_XDefaultRootWindow(d), a, b, &x, &y, &c)) p_motion(d, -1, x, y, 0);
+		if (wisch) wischen(d);
+		else hinzeigen(d, w, a, b);
+	} else if (wisch && !strcmp(z, "u 1")) {
+		if (wisch == WISCH_WARTET) {
+			p_button(d, 1, True, 0);
+			p_button(d, 1, False, 0);
+		} else hinzeigen(d, w, mx, my);
+		wisch = WISCH_AUS;
+	} else if (wischbar && !strcmp(z, "d 1")) {
+		if (klickbar(d, w)) {
+			wisch = WISCH_WARTET;
+			wisch_x = mx; wisch_y = my;
+			wisch_seit = jetzt();
+		}
 	} else if (sscanf(z, "d %d", &a) == 1 && p_button && a > 0 && a < 8 && klickbar(d, w)) {
 		tasten[a] = 1;
 		p_button(d, (unsigned)a, True, 0);
@@ -784,6 +855,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 	char zeile[256];
 	size_t zl = 0;
 	fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
+	wischbar = wischt(d, haupt);
 	printf("bereit\nvoll %d\n", voll_ist);
 	fflush(stdout);
 
@@ -868,6 +940,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 				else if (zl < sizeof zeile - 1) zeile[zl++] = c[i];
 			}
 		if (n == 0) { loslassen(d); return 0; }
+		wisch_halten(d);
 
 		double t = jetzt();
 		if (naechst > t + takt) naechst = t + takt;      /* die Bildrate wurde gerade erhöht */
