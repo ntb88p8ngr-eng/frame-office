@@ -896,6 +896,25 @@ static int spiegeln(const char *dn, Window w, double fps)
 				neu = 0;
 				umschau = 1;
 			}
+			else if (comp && pix) {
+				/* Programme mit Grafikchip tauschen ihren Bildspeicher aus. Der gemerkte zeigt dann ein altes Bild: jedes Mal frisch holen. */
+				Pixmap frisch = p_XCompositeNameWindowPixmap(d, w);
+				Picture fbild = 0;
+				fehler = 0;
+				if (von) {
+					XRenderPictFormat *f = p_XRenderFindVisualFormat(d, a.visual);
+					XRenderPictureAttributes pa = { .subwindow_mode = IncludeInferiors };
+					fbild = f ? p_XRenderCreatePicture(d, frisch, f, CPSubwindowMode, &pa) : 0;
+					if (fbild) p_XRenderSetPictureFilter(d, fbild, FilterBilinear, NULL, 0);
+				}
+				p_XSync(d, False);
+				if (fehler) { fehler = 0; neu = 1; naechst = t + takt; continue; }
+				if (von) p_XRenderFreePicture(d, von);
+				p_XFreePixmap(d, pix);
+				pix = frisch;
+				von = fbild;
+				kstufe = -1;
+			}
 			if (umschau && render && von) bei_suchen(d, w, comp, dmg_ev >= 0);
 			umschau = 0;
 			if (schmutz) lauf = t - zuletzt < .15 ? lauf + 1 : 0;
@@ -1211,6 +1230,12 @@ static int ablage_dienst(int teilen)
 		struct pollfd pf[49] = {{0, POLLIN, 0}};
 		for (int i = 0; i < anz; i++) pf[i + 1] = (struct pollfd){k[i].raus, POLLIN, 0};
 		poll(pf, (nfds_t)anz + 1, 250);
+		/* Ein beendetes Kind meldet sonst ununterbrochen POLLHUP und die Schleife läuft leer. poll übergeht -1. */
+		for (int i = 0; i < anz; i++)
+			if (k[i].raus >= 0 && (pf[i + 1].revents & (POLLHUP | POLLERR | POLLNVAL)) && !(pf[i + 1].revents & POLLIN)) {
+				close(k[i].raus);
+				k[i].raus = -1;
+			}
 		char *neu = NULL;
 		uint32_t l = 0;
 		int von = -1;

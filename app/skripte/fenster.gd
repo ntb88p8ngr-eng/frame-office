@@ -2,6 +2,8 @@ extends Node
 ## Offene Fenster der Brille und die Bildrate aller Spiegelungen. Autoload "Fenster".
 
 var blick := Callable()             ## (Fensterspiegel) -> bool: schaut man gerade in seine Richtung?
+var winkel := Callable()            ## (Fensterspiegel) -> float: Grad zwischen Blick und Bildfläche
+var _vorn: Fensterspiegel           ## das Fenster, das man gerade ansieht: bekommt immer die volle Rate
 var _grenze := 60
 var _grob := 0
 var _naechste := 0.0
@@ -103,6 +105,8 @@ func rate(s: Fensterspiegel = null) -> int:
 		return mini(5, voll)
 	if s.get_meta("art", "") == "video":         # Videos behalten ihre volle Rate, egal was daneben läuft
 		return maxi(voll, mini(wunsch, 60))
+	if s == _vorn:
+		return voll
 	var gesehen := _aktive.filter(func(x: Fensterspiegel) -> bool: return x != s and x.zu_sehen() and blick.call(x)).size()
 	return voll if gesehen == 0 else mini(voll, 30 if gesehen < 3 else 20)
 
@@ -141,6 +145,13 @@ func _process(dt: float) -> void:
 	_naechste -= dt
 	if _naechste <= 0.0:                 # wohin man schaut, ändert sich ständig
 		_naechste = 0.15
+		_vorn = null
+		var nah := 15.0
+		for s in _aktive:
+			var w: float = winkel.call(s) if winkel.is_valid() and s.zu_sehen() else INF
+			if w < nah:
+				nah = w
+				_vorn = s
 		for s in _aktive:
 			s.takt_setzen()
 		var v := video()

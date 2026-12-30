@@ -23,7 +23,12 @@ func holen(url: String, kopf: PackedStringArray) -> Dictionary:
 
 
 func senden(url: String, kopf: PackedStringArray, inhalt: Dictionary) -> Dictionary:
-	return await _starten(HTTPClient.METHOD_POST, url, kopf, JSON.stringify(inhalt))
+	return await _starten(HTTPClient.METHOD_POST, url, kopf, als_json(inhalt))
+
+
+## JSON ohne rohe Steuerzeichen, etwa Farbcodes aus Befehlsausgaben: Damit lehnt der Anbieter die ganze Anfrage ab (Fehler 400).
+static func als_json(inhalt: Variant) -> String:
+	return RegEx.create_from_string("[\\x00-\\x1f]").sub(JSON.stringify(inhalt), " ", true)
 
 
 ## Beliebiger Inhalt, Antwort als Bytes in "roh"

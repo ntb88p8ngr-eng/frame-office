@@ -68,6 +68,12 @@ func _ready() -> void:
 	steuerung.geaendert.connect(_steuerung_sagen)
 	Fenster.blick = func(q: Fensterspiegel) -> bool: return not spieler.vr or spieler.schirme.any(func(s: Schirm) -> bool:
 		return is_instance_valid(s) and s.is_visible_in_tree() and q.gehoert_zu(s) and s.blickwinkel(spieler.kamera) < 52.0)
+	Fenster.winkel = func(q: Fensterspiegel) -> float:
+		var w := INF
+		for s: Schirm in spieler.schirme:
+			if spieler.vr and is_instance_valid(s) and s.is_visible_in_tree() and q.gehoert_zu(s):
+				w = minf(w, s.blickwinkel(spieler.kamera))
+		return w
 	tastatur = SchwebeTastatur.new(spieler)
 	tastatur.ziel = func() -> Schirm: return spieler.aktiv if is_instance_valid(spieler.aktiv) and spieler.aktiv.nimmt_tasten else monitor
 	add_child(tastatur)

@@ -49,7 +49,7 @@ func senden(text: String) -> void:
 	if _vorher:
 		text = "Bisher haben wir das besprochen:\n%s\n\nJetzt geht es weiter:\n%s" % [_vorher, text]
 		_vorher = ""
-	_rohr.store_buffer((JSON.stringify({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}}) + "\n").to_utf8_buffer())
+	_rohr.store_buffer((KiAnfrage.als_json({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}}) + "\n").to_utf8_buffer())
 	_rohr.flush()
 	denkt.emit()
 

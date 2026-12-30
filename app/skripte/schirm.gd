@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 	var wunsch: float = rate.call() if rate.is_valid() else 10.0
 	var soll := 60.0 if Time.get_ticks_msec() <= _aktiv_bis else wunsch
 	soll = minf(soll, grenze)
-	if vorrang and vorrang != self and Time.get_ticks_msec() > _aktiv_bis:
+	if vorrang and vorrang != self and Time.get_ticks_msec() > _aktiv_bis and not _angeschaut():
 		soll = minf(soll, 6.0)
 	if wunsch >= FLUSS:                       # Wischen: jedes Bild der Brille, sonst ruckelt es bei 72 oder 90 Hz
 		soll = wunsch
@@ -160,6 +160,17 @@ func _im_blick() -> bool:
 	var k: Camera3D = kamera.call()
 	for s: Schirm in [self] + geschwister:
 		if s.is_visible_in_tree() and (-k.global_basis.z).dot((s.global_position - k.global_position).normalized()) > 0.35:
+			return true
+	return false
+
+
+## Schaut man gerade auf diesen Bildschirm? Dann bremst ihn auch ein Video nebenan nicht.
+func _angeschaut() -> bool:
+	if not kamera.is_valid():
+		return false
+	var k: Camera3D = kamera.call()
+	for s: Schirm in [self] + geschwister:
+		if s.is_visible_in_tree() and s.blickwinkel(k) < 5.0:
 			return true
 	return false
 
