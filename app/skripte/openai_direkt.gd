@@ -36,7 +36,11 @@ var _hat_ton := false
 
 func _init() -> void:
 	anbieter = "openai"
-	set_process(false)
+
+
+## Erst hier: Godot schaltet _process beim Einfügen in den Baum ein, ein Aufruf in _init bliebe wirkungslos.
+func _ready() -> void:
+	set_process(_ws != null)
 
 
 func in_sitzung() -> bool:
@@ -179,6 +183,9 @@ func _anfordern() -> void:
 
 
 func _process(_dt: float) -> void:
+	if not _ws:                              # im Release stürzt ein Aufruf auf null die ganze App ab
+		set_process(false)
+		return
 	if Strom.flug or not Ki.bereit("openai"):
 		_aus("OpenAI direkt wurde getrennt. Prüfe Flugmodus und API-Key." if laeuft else "")
 		return
