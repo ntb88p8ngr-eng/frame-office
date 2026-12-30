@@ -214,6 +214,14 @@ func _eintrag(e: Dictionary, gewaehlt: Callable, an: bool, schrift: int) -> Cont
 	b.add_theme_stylebox_override("pressed", UI.box(Color(UI.AKZENT, 0.55), 20, 18))
 	b.pressed.connect(func() -> void: gewaehlt.call(e.id))
 	z.add_child(b)
+	var u := UI.knopf("", func() -> void: _umbenennen_feld(z, e, schrift), false, schrift)
+	u.icon = load("res://icons/z_stift.svg")
+	u.add_theme_constant_override("icon_max_width", int(schrift * 1.5))
+	u.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for s in ["normal", "hover", "pressed"]:
+		u.add_theme_stylebox_override(s, UI.box(Color(1, 1, 1, {"normal": 0.0, "hover": 0.1, "pressed": 0.2}[s]), 20, 10))
+	u.custom_minimum_size = Vector2(schrift * 2.4, 0)
+	z.add_child(u)
 	var w := UI.knopf("", Callable(), false, schrift)
 	w.icon = load("res://icons/z_loeschen.svg")
 	w.add_theme_constant_override("icon_max_width", int(schrift * 1.5))
@@ -234,3 +242,25 @@ func _eintrag(e: Dictionary, gewaehlt: Callable, an: bool, schrift: int) -> Cont
 			loeschen(e.id))
 	z.add_child(w)
 	return z
+
+
+## Macht aus der Zeile ein Feld für den neuen Titel. Eingabe oder Haken übernimmt, das Kreuz lässt alles, wie es war.
+func _umbenennen_feld(z: Control, e: Dictionary, schrift: int) -> void:
+	UI.leeren(z)
+	var f := LineEdit.new()
+	f.text = e.titel
+	f.max_length = 80
+	f.select_all_on_focus = true
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f.custom_minimum_size.y = schrift * 3.2
+	f.add_theme_font_size_override("font_size", schrift)
+	z.add_child(f)
+	var fertig := func(_t := "") -> void:
+		if f.text.strip_edges():
+			umbenennen(e.id, f.text)
+		else:
+			geaendert.emit()
+	f.text_submitted.connect(fertig)
+	z.add_child(UI.symbol("haken", fertig, int(schrift * 2.6)))
+	z.add_child(UI.symbol("zu", func() -> void: geaendert.emit(), int(schrift * 2.6)))
+	f.grab_focus()

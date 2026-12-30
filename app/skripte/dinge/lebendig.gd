@@ -20,6 +20,7 @@ static var _ich: Lebendig
 
 var haupt: Node3D
 var greifer: Greifer
+var baukasten: Baukasten
 var scherben: Scherben
 var schalter := {}                 ## Raum -> Lichtschalter
 var flipper: Flipper
@@ -106,6 +107,9 @@ func aufbauen(haupt_: Node3D, lagen: Dictionary) -> void:
 	Lager.von_welt(haupt.welt)
 	greifer = Greifer.new(haupt)
 	add_child(greifer)
+	baukasten = Baukasten.new(haupt)
+	add_child(baukasten)
+	baukasten.laden.call_deferred()
 	umgebung = Spielereien.Umgebung.new(haupt.spieler)
 	add_child(umgebung)
 	add_child(Spielereien.Luftverkehr.new())

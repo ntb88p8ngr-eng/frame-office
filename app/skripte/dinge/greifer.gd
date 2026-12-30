@@ -111,7 +111,7 @@ func suche(h: Hand) -> Dictionary:
 
 
 func _abstand(d: Ding, p: Vector3) -> float:
-	var a := d.bild.get_aabb()
+	var a := d.kasten()
 	var l := d.global_transform.affine_inverse() * p
 	return l.distance_to(l.clamp(a.position, a.end))
 
@@ -177,6 +177,9 @@ func zugreifen(h: Hand) -> void:
 	var d: Ding = t.ding
 	d = d_oder_gabe(d, t.punkt)
 	if d == null:
+		return
+	if d is Bauteil:                       # bleibt auf Abstand an der Hand, die zweite Hand ändert die Größe
+		d.nehmen(h)
 		return
 	if h.maus:
 		h.weite = clampf(t.abstand, 0.42, 0.85 if d.mass < 3 else 1.1)

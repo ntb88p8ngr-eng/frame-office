@@ -19,6 +19,8 @@ var _status: Label
 var _hoehe: Label
 var _gepackt: Node3D
 var _griff: Transform3D
+var _galerie: Array[Dictionary] = []     ## Modelle für den Baukasten, beim Öffnen des Reiters gelesen
+var _kacheln_bild := {}                  ## Pfad -> Knopf, der auf sein Vorschaubild wartet
 
 
 func _init(s: Spieler = null) -> void:
@@ -61,6 +63,21 @@ func _ready() -> void:
 	_inhalt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(UI.rolle(_inhalt))
 	visible = false
+	_baukasten_verbinden.call_deferred()
+
+
+func _baukasten_verbinden() -> void:
+	Galerie.bild_da.connect(func(pfad: String) -> void:
+		var b: Variant = _kacheln_bild.get(pfad)
+		if is_instance_valid(b) and visible:
+			for e in _galerie:
+				if e.pfad == pfad:
+					(b as Button).icon = Galerie.bild(e)
+			wecken())
+	if Baukasten.jetzt:
+		Baukasten.jetzt.geaendert.connect(func() -> void:
+			if visible and _reiter == "baukasten":
+				_zeigen("baukasten"))
 
 
 func ebenenmass() -> Dictionary:
@@ -103,8 +120,11 @@ func _process(dt: float) -> void:
 func _zeigen(r: String) -> void:
 	_reiter = r
 	UI.leeren(_koepfe)
-	for a: Array in [["schnell", "Schnellzugriff"], ["orte", "Orte"], ["fenster", "Fenster"], ["bilder", "Bilder"], ["raum", "Raum"]]:
-		var b := UI.knopf(a[1], func() -> void: _zeigen(a[0]), a[0] == r, 28)
+	for a: Array in [["schnell", "Schnellzugriff"], ["orte", "Orte"], ["fenster", "Fenster"], ["bilder", "Bilder"], ["baukasten", "Baukasten"], ["raum", "Raum"]]:
+		var b := UI.knopf(a[1], func() -> void:
+			if a[0] == "baukasten":
+				_galerie = Galerie.modelle()
+			_zeigen(a[0]), a[0] == r, 28)
 		b.custom_minimum_size = Vector2(236, 84)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_koepfe.add_child(b)
@@ -356,6 +376,102 @@ func _bilder() -> void:
 		if is_instance_valid(b) and bild[0]:
 			b.icon = ImageTexture.create_from_image(bild[0])
 			zeichnen()
+
+
+## Eigene Props: Bausteine, Farben, Werkzeuge fürs gewählte Teil, Vorlagen und die Modelle der Galerie
+func _baukasten() -> void:
+	var k := Baukasten.jetzt
+	if k == null:
+		return
+	if _galerie.is_empty():
+		_galerie = Galerie.modelle()
+	if k.meldung:
+		_inhalt.add_child(UI.text(k.meldung, 26, 560, UI.AKZENT))
+	_kacheln(Bauteil.FORMEN.keys().map(func(f: String) -> Array: return [Bauteil.FORMEN[f], func() -> void: k.baustein(f)]), 6)
+	var farben := UI.zeile(10)
+	for f: String in Baukasten.FARBEN:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(66, 66)
+		for s in ["normal", "hover", "pressed"]:
+			var kasten := UI.box(Color(f), 33, 0, Color.WHITE if f == k.farbe or s != "normal" else Color(1, 1, 1, 0.12))
+			b.add_theme_stylebox_override(s, kasten)
+		b.pressed.connect(func() -> void: k.anmalen(f, k.stoff))
+		farben.add_child(b)
+	_inhalt.add_child(farben)
+	var stoffe := UI.zeile(10)
+	for s: String in Bauteil.STOFFE:
+		var b := UI.knopf(Bauteil.STOFFE[s][0], func() -> void: k.anmalen(k.farbe, s), s == k.stoff, 25)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stoffe.add_child(b)
+	_inhalt.add_child(stoffe)
+	_inhalt.add_child(UI.trenner())
+	if k.hat_wahl():
+		_baukasten_wahl(k)
+	else:
+		_inhalt.add_child(UI.text("Greif ein Teil, um es zu bewegen. Mit zwei Händen änderst du die Größe. Abzug beim Halten stempelt eine Kopie.", 25, 450, UI.LEISE))
+		(_inhalt.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var z := UI.zeile(16)
+	z.add_child(UI.dehnen(UI.text("Einrasten (5 cm, 15°)", 28, 480)))
+	z.add_child(UI.schalter(k.raster, func(w: bool) -> void: k.raster = w))
+	_inhalt.add_child(z)
+	_kacheln([["Rückgängig", func() -> void: k.rueckgaengig()], ["Alles wegräumen", func() -> void: k.alles_weg()]], 2)
+	if k.vorlagen:
+		_inhalt.add_child(UI.text("Meine Props", 32, 650))
+		for i in k.vorlagen.size():
+			var y := UI.zeile(12)
+			var b := UI.knopf(str(k.vorlagen[i].get("name", "Prop")), func() -> void: k.vorlage_stellen(i), false, 28)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			y.add_child(b)
+			y.add_child(UI.symbol("loeschen", func() -> void: k.vorlage_weg(i), 72))
+			_inhalt.add_child(y)
+	_inhalt.add_child(UI.text("Aus der Modellgalerie", 32, 650))
+	_kacheln_bild.clear()
+	var g := GridContainer.new()
+	g.columns = 4
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 12)
+	_inhalt.add_child(g)
+	for e: Dictionary in _galerie.slice(0, 40):
+		var b := UI.knopf(e.titel, func() -> void: k.modell_stellen(e), false, 22)
+		b.custom_minimum_size = Vector2(218, 190)
+		b.clip_text = true
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon = Galerie.bild(e)
+		_kacheln_bild[e.pfad] = b
+		g.add_child(b)
+
+
+func _baukasten_wahl(k: Baukasten) -> void:
+	var b := k.gewaehlt
+	var l: Array = b.daten.teile
+	_inhalt.add_child(UI.text("Gewählt: " + (str(b.daten.name) if b.daten.get("name") else "Modell" if l[0].f == "modell" else str(Bauteil.FORMEN.get(l[0].f, "Teil")) if l.size() == 1 else "Prop aus %d Teilen" % l.size()), 30, 620))
+	if b.einzeln():
+		var rund: bool = l[0].f in ["zylinder", "kugel", "kegel", "ring"]
+		for a: Array in [["Durchmesser" if rund else "Breite", 0], ["Höhe", 1]] + ([] if rund else [["Tiefe", 2]]):
+			var z := UI.zeile(14)
+			var n := UI.text(a[0], 26, 500)
+			n.custom_minimum_size.x = 170
+			z.add_child(n)
+			var w_ := UI.text("%d cm" % roundi(float(l[0].g[a[1]]) * 100), 26, 520, UI.LEISE)
+			w_.custom_minimum_size.x = 110
+			var r := UI.regler(0.02, 3.0, float(l[0].g[a[1]]), func(w: float) -> void:
+				k.masse_setzen(a[1], w)
+				w_.text = "%d cm" % roundi(w * 100))
+			r.drag_started.connect(k.merken)
+			r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			z.add_child(r)
+			z.add_child(w_)
+			_inhalt.add_child(z)
+	var fest: bool = b.daten.get("fest", true)
+	var werkzeug := [["Kopieren", func() -> void: k.kopieren()], ["Löschen", func() -> void: k.loeschen()], ["Schwerkraft an" if fest else "Schwerkraft aus", func() -> void: k.schwerkraft(fest)],
+		["Berührende verbinden", func() -> void: k.verbinden()], ["Als Prop speichern", func() -> void: k.vorlage_sichern(), true]]
+	if l.size() > 1:
+		werkzeug.append(["Zerlegen", func() -> void: k.trennen()])
+	_kacheln(werkzeug)
+	_inhalt.add_child(UI.trenner())
 
 
 func _raum() -> void:

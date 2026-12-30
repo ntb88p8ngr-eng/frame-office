@@ -175,6 +175,11 @@ func _bild_bauen() -> void:
 	_gr = Vector2(maxf(a.size.x, 0.02), maxf(a.size.z, 0.02)) * 0.62
 
 
+## Ausmaße im eigenen Bezug
+func kasten() -> AABB:
+	return bild.get_aabb()
+
+
 func faerben(k: GeometryInstance3D) -> void:
 	var f := farbe.srgb_to_linear()
 	k.set_instance_shader_parameter("toenung", Vector4(f.r, f.g, f.b, 1.0))
