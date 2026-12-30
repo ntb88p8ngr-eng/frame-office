@@ -92,11 +92,13 @@ Im Aufzug **U1** drücken. Unten stehen ein paar Autos, der weiße Sportwagen ge
 
 ### ChefAI
 
-Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir (Einstellungen → ChefAI und Figuren, oder sag es ihm). Anklicken, sprechen, er antwortet mit einem schnellen Modell. Er bedient Chef-OS, Linux und die Agents. Zum Zuhören braucht er den Spracherkenner oder einen OpenAI-Key, zum Vorlesen einen OpenAI-Key, zum Denken dein Claude-Abo oder einen API-Key.
+Der kleine fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir. Er bedient Chef-OS, Linux und die Agents. Unter **Einstellungen → ChefAI und Figuren** wählst du Anbieter und Modell. „Automatisch“ berücksichtigt dein Claude-Abo und die eingerichteten API-Zugänge. Eine ausdrückliche Auswahl hat Vorrang.
+
+Neue Installationen antworten zunächst mit **Nur Text**. Mit **Über OpenAI vorlesen** schickst du den Antworttext zur Sprachausgabe an OpenAI. Das erfordert einen OpenAI-API-Key und kann Kosten verursachen, auch wenn Claude den Text geschrieben hat. Du kannst die Ausgabe in der Sprechblase abschalten. Das stoppt auch das laufende Vorlesen. Mikrofon und Stimmen der Mitarbeiter haben eigene Einstellungen.
 
 **Verlauf:** Jedes Gespräch mit ChefAI bleibt auf der Brille gespeichert. „Verlauf“ in seiner Sprechblase zeigt alle, mit Suche, Weiterführen und Löschen. Auf dem großen Bildschirm stehen sie in der Claude-App unter „ChefAI“. Er kann auch selbst nachsehen: „Was haben wir gestern besprochen?“
 
-**Claude über dein Abo:** Unter Einstellungen → KI-Zugänge installierst du auf Wunsch das offizielle [Claude Code](https://code.claude.com/docs/en/setup) und meldest dich dort mit deinem Claude-Konto an (Pro, Max oder höher). Claude-App und ChefAI laufen dann darüber und zählen zu den Limits deines Abos. Die Anmeldung läuft auf der Seite von Anthropic in deinem Browser, Frame Office sieht keine Zugangsdaten. Claude Code bekommt keine eigenen Werkzeuge für Dateien oder Befehle, nur die von Frame Office mit denselben Rückfragen. Das ist für dich auf deiner eigenen Brille gedacht: Wer die App an andere weitergibt, muss die [Regeln von Anthropic](https://code.claude.com/docs/en/legal-and-compliance) beachten. Die Agents im Büro arbeiten in der Cloud und brauchen weiter einen API-Key.
+**Claude über dein Abo:** Unter Einstellungen → KI-Zugänge installierst du auf Wunsch das offizielle [Claude Code](https://code.claude.com/docs/en/setup) und meldest dich dort mit deinem Claude-Konto an (Pro, Max oder höher). Die Claude-App und ChefAI mit automatischer Auswahl verwenden dann dein Abo. Über „Anmeldung öffnen“ kommst du während der Anmeldung wieder zum Browser. Die Anmeldung läuft auf der Seite von Anthropic in deinem Browser, Frame Office sieht keine Zugangsdaten. Claude Code bekommt keine eigenen Werkzeuge für Dateien oder Befehle, nur die von Frame Office mit denselben Rückfragen. Das ist für dich auf deiner eigenen Brille gedacht: Wer die App an andere weitergibt, muss die [Regeln von Anthropic](https://code.claude.com/docs/en/legal-and-compliance) beachten. Die Agents im Büro arbeiten in der Cloud und brauchen weiter einen API-Key.
 
 Unter Einstellungen → ChefAI und Figuren wählst du das Aussehen: ChefAI als Funke, Kugeldrohne oder Lichtgeist, die Mitarbeiter als Büroroboter, Menschen, Astronauten oder gemischt.
 
@@ -104,7 +106,7 @@ Einfache lesende Befehle laufen sofort. Alles andere fragt vorher nach. Der Scha
 
 ## Chef-PC
 
-Apps: Steam Link, Claude, Überwachung, Fenster, Desktop, YouTube TV, Programme, Taskmanager, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Spotify, Finanzen, FruitBasket, Insight, GitHub, Einstellungen.
+Apps: Steam Link, Claude, ChatGPT, Überwachung, Fenster, Desktop, YouTube TV, Programme, Taskmanager, Dateien, Notizen, Fotos, Malen, Wetter, Uhr, Rechner, Neon-Schlange, Musik, Licht, Spotify, Finanzen, FruitBasket, Insight, GitHub, Einstellungen.
 
 **PC-Stream im Büro:** SteamVR lässt nur eine VR-App gleichzeitig zu, deshalb endet ein Steam-Link-Stream, sobald Frame Office (oder ein anderes VR-Spiel) startet.
 Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, beide in der App Steam Link:
@@ -113,12 +115,16 @@ Als eigenes Fenster läuft der PC dagegen auf dem Monitor weiter. Zwei Wege, bei
 - **[Moonlight](https://flathub.org/apps/com.moonlight_stream.Moonlight)** mit Sunshine auf dem PC: installieren, einmal koppeln, verbinden. Auf Wunsch verbindet es sich bei jedem Start selbst.
 
 **Steam Link** nutzt das vorinstallierte Steam. Läuft der PC-Stream in einem anderen Tab, erkennt die App sein Fenster und zeigt es auf dem Monitor.
-**Fenster** macht dasselbe mit jedem anderen offenen Programm.
+**Fenster** zeigt die offenen Programme. Mit **Wechseln** kommst du auch aus einer laufenden Web-App direkt in die Liste. „Fortsetzen“ führt dich zur aktuellen App zurück. Unter „Taskmanager“ kannst du ein Programm beenden.
+
+**ChatGPT** öffnet chatgpt.com mit eigenem Browserprofil. Du meldest dich dort mit deinem Konto an. Die API-Zugänge der Büro-Agents sind davon unabhängig.
+
+**ARD, Twitch und andere Web-Apps** öffnen auf dem Monitor eine eigene Ansicht mit Zurück, Neuladen, Tastatur und Fensterwechsel. Bei Videos und Musik erscheinen zusätzliche Tasten. Im Vollbild holst du die Leiste über den oberen Rand zurück. Zurück schließt zuerst einen Dialog oder verlässt das Vollbild. Anmelde- und Zustimmungsdialoge bedienst du selbst. Bleibt der Laser gesperrt, prüfe „Eingaben aktivieren“. Fehlt ein Browser, kannst du über FruitBasket einen installieren.
 
 **Claude** chattet über deinen API-Key von Anthropic oder öffnet claude.ai. Mit „Zugriff auf die Brille“ bedient Claude auch das Chef-OS und das Linux der Brille.
 Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach „Erlauben“. API-Keys liegen nur auf der Brille in `~/.config/frame-office/schluessel.cfg`.
 
-**Controller im Programm:** In der Leiste jedes Fensters wählst du, was die Controller dort tun. Die Wahl wird je Programm gemerkt.
+**Controller im Programm:** In der allgemeinen Fensterleiste wählst du, was die Controller dort tun. Web-Apps verwenden das passende Profil. Die Wahl wird je Programm gemerkt.
 
 - *Laser*: Der Strahl ist die Maus, der Abzug klickt, der Stick rollt.
 - *Medien* (von selbst bei Twitch, ZDF, ARD, YouTube im Browser, Netflix, VLC und anderen Videoprogrammen): Laser klickt, Stick rollt und spult, A hält an, B geht zurück (aus dem Vollbild zuerst ins normale Bild), X Vollbild, Y Ton.
@@ -133,7 +139,7 @@ Jeder Befehl und jeder Dateizugriff wird vorher angezeigt und läuft erst nach �
 
 **Schärfe:** Die nächsten Bildschirme zeigt SteamVR direkt auf den Linsen an, ohne Umweg über das gerenderte Bild. Bleibt einer schwarz, unter Einstellungen → Bildschirme ausschalten.
 
-**Programme** listet alle Linux-Programme. Sie öffnen sich auf dem Monitor oder schwebend im Raum: verschieben, Größe, Wölbung, an die Hand heften, Kino.
+**Programme** listet die verfügbaren Linux-Programme. Sie öffnen sich auf dem Monitor oder schwebend im Raum: verschieben, Größe, Wölbung, an die Hand heften, Kino.
 Mit „Zur Startseite“ bekommen sie ein eigenes Symbol, langes Drücken zeigt die Auswahl.
 
 Notizen und Zeichnungen liegen in `~/FrameOffice`.
@@ -153,16 +159,16 @@ Wischen blättert, „Anpassen“ oder langes Drücken öffnet das Bearbeiten. W
 
 ### Musik und Spotify
 
-Das Musik-Widget und die App Spotify zeigen und steuern alles, was auf der Brille Musik spielt (MPRIS), ohne Anmeldung.
-Das offizielle Spotify gibt es für Linux nur für x86-64. Auf der Brille gehen Riff (Flathub, braucht Premium) und der Web-Player in Google Chrome.
-Für Handy, PC und Lautsprecher verbindet man das Konto über eine eigene [Client-ID](https://developer.spotify.com/dashboard) mit der Redirect URI `http://127.0.0.1:8912/callback`. Spotify verlangt dafür Premium. Die Tokens liegen bei den API-Keys.
+Die App **Spotify** öffnet ausschließlich den Web-Player in einem eigenen Profil. Melde dich auf der Spotify-Seite an. Für geschützte Wiedergabe muss der Browser den erforderlichen Kopierschutz unterstützen. Eine separate Spotify-Client-ID wird nicht mehr gebraucht.
+
+Die App-Leiste bietet vorheriger Titel, Wiedergabe oder Pause und nächster Titel. Das Musik-Widget steuert weiterhin die Player, die sich über MPRIS auf der Brille melden. Frühere Linux-Verknüpfungen zu Spotify und Riff werden ausgeblendet. Bereits installierte Pakete und vorhandene Kontodaten bleiben erhalten.
 
 ### FruitBasket
 
 App Store mit drei Quellen. Installiert wird nur, was man antippt, alles im Benutzerordner. Neue Apps landen auf der Startseite.
 
 - **Linux** von Flathub mit Suche, Größe und Prozessor. Apps nur für x86-64 sind gekennzeichnet und lassen sich nicht installieren.
-- **Web-Apps** wie Xbox Cloud Gaming, YouTube oder Twitch als eigenes Fenster in Google Chrome oder Chromium. Für Spotify und Netflix muss es Chrome sein.
+- **Web-Apps** wie Xbox Cloud Gaming, YouTube oder Twitch im eigenen Browserprofil. Frame Office bevorzugt Chrome, Chromium oder Brave im App-Modus. Firefox ist ein Ausweichweg mit eigener Browseroberfläche.
 - **Android** von F-Droid, jede Datei gegen SHA-256 geprüft. SteamOS 0.5 nimmt sie über „Zu Steam hinzufügen“ an und startet sie mit Lepton. Findet die App keinen Android-Unterbau, bleibt es beim Herunterladen. Auf der Steam Frame noch nicht erprobt.
 
 Der Katalog steht in `app/daten/fruitbasket.json`. Die App lädt die neueste Fassung aus `main` nach, sobald `stand` höher ist. Einträge haben eine Art (`flathub`, `web`, `android`) und eine Kennung oder https-Adresse, Befehle sind nicht möglich.
@@ -188,12 +194,17 @@ Jeder committet unter seinem Namen, etwa „Mira (Frame Office)“, mit den Zeil
 
 ### Taskmanager
 
-Die App „Taskmanager“ zeigt alles, was aus dem Büro gestartet wurde, auch Programme ohne sichtbares Fenster. Dort lassen sie sich anzeigen oder beenden.
-Findet ein Start kein Fenster, beendet Frame Office das Programm von selbst und schreibt die Lage nach `~/.local/share/frame-office/programmstart.log`.
+**Taskmanager** zeigt laufende Programme und ihre Fenster. „Anzeigen“ öffnet eine App wieder. „Fenster“ zeigt alle verfügbaren Fenster einzeln. „Unsichtbare beenden“ überspringt laufende Starts und Prozesse unter 30 Sekunden. Bei einer unvollständigen Fensterabfrage ist diese Sammelaktion gesperrt.
+
+Web-Apps suchen zuerst ihre vorhandene Sitzung. Bei einem neuen Start meldet die private Umgebung ihren Bildschirm. Bleibt die Meldung aus oder scheitert der Start, wird bei Web-Apps ein direkter Start versucht. Der Browser hat pro Versuch bis zu 12 Sekunden für sein Fenster. Das Laden der Internetseite kann länger dauern. Nach dem Verbinden meldet die App, wenn innerhalb von sechs Sekunden kein Bild eintrifft.
+
+Unter `~/.local/share/frame-office/` stehen die Startzeiten der Web-Apps in `start-*.log`. Die Zeit reicht bis zur Fenstererkennung. Die Protokolle enthalten keine Anmeldelinks. Andere Programme verwenden `programmstart.log`.
 
 ## KI-Büro
 
-Zwei Teamräume mit je vier Plätzen und ein Büroleiter. Beim Ziel wählst du, was entstehen soll: ein **Spiel**, eine **Animation** oder nur **3D-Modelle**. Alle arbeiten in der Cloud über deine API-Keys. Auf der Brille läuft davon nur, was du selbst im Testraum startest.
+Zwei Teamräume mit je vier Plätzen und ein Büroleiter. Beim Ziel stehen **Spiel**, **Animation**, **3D-Modelle** und **Frame Office** zur Wahl. Mit „Frame Office“ arbeitest du am Büro selbst, darunter Chef-OS, Bedienung und 3D-Ausstattung. Verbinde dazu unter Überwachung → Projekte das richtige Repository oder stelle die Quelldateien bereit. Die GitHub-Freigaben gelten weiterhin. Änderungen werden nicht automatisch auf der Brille installiert.
+
+Unter **Überwachung → Kosten und Grenzen** wählst du Modell und Anbieter für die Büroleitung sowie die Vorgabe für neue Agents. Beim manuellen Einstellen kannst du die Vorgabe ändern. Vorhandene Mitarbeiter wechseln unter **Mehr → Modell** oder am eigenen PC. Ein Wechsel bei laufenden Aufträgen oder Gesprächen ist gesperrt. Danach beginnt ein neues Modellgespräch. Der bisherige Aufgabenverlauf bleibt erhalten. Die verfügbaren API-Modelle kommen vom jeweiligen Anbieter.
 
 **So geht's:** Ziel an der Zieltafel oder in der App Überwachung setzen. Der Büroleiter plant, stellt bis zu acht Leute ein, verteilt die Arbeit und räumt am Ende auf. Du kannst auch selbst einstellen, Aufträge geben und entlassen.
 

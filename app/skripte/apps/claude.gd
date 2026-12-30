@@ -24,7 +24,6 @@ var _reiter: Array[Button] = []
 var _weiter: Button
 var _oben: Control
 var _weg_text: Label
-var _bild: Betrachter
 var _zugriff: Button
 var _werkzeuge: ChefWerkzeuge
 var _frage: Control
@@ -121,13 +120,6 @@ func bauen() -> void:
 	add_child(_frage)
 	_einrichten = _einrichtung()
 	add_child(_einrichten)
-	_bild = Betrachter.new(os)
-	_bild.visible = false
-	add_child(_bild)
-	os.fenster.getrennt.connect(func(_t: String) -> void:
-		if _bild.visible:
-			_bild.visible = false
-			os.leiste_zeigen(true))
 	Ki.schluessel_geaendert.connect(func(a: String) -> void:
 		if a == "anthropic":
 			_stand())
@@ -222,8 +214,6 @@ func _wahlfenster() -> Control:
 
 
 func gezeigt(_ziel: Variant = null) -> void:
-	if os.fenster.laeuft() and _bild.has_meta("web"):
-		_bild.zeigen()
 	if Abo.stand != "bereit":
 		Abo.pruefen()
 	_stand()
@@ -406,11 +396,4 @@ func _nur_lesen(an: bool) -> void:
 
 
 func _web() -> void:
-	os.hinweis("claude.ai", "Der Browser geht auf. Sein Fenster kommt gleich hierher.")
-	var e: Dictionary = await Programme.web("https://claude.ai/new")
-	if e.is_empty():
-		os.hinweis("claude.ai", "Ich finde kein Browserfenster. Ist auf der Brille ein Browser installiert?", "", Callable(), 9)
-	elif os.offen == self:
-		os.fenster.verbinden(e)
-		_bild.set_meta("web", true)
-		_bild.zeigen()
+	os.webapp({"id": "web:claude", "name": "Claude", "web": "https://claude.ai/new", "symbol": "kachel:chat:c25a34"})

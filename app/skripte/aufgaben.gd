@@ -2,7 +2,7 @@ class_name Aufgaben
 extends RefCounted
 ## Laufende Programme der Brille, zusammengefasst nach dem, was man gestartet hat.
 
-const ABFRAGE := "id -u; echo ==; ps -eo pid=,ppid=,uid=,etimes=,pcpu=,rss=,comm:40=,args=; echo ==; for f in $(grep -lzs '^FRAME_OFFICE_PROGRAMM=' /proc/[0-9]*/environ 2>/dev/null); do p=${f#/proc/}; p=${p%/environ}; printf '%s\\t' \"$p\"; tr '\\0' '\\n' <$f 2>/dev/null | sed -n 's/^FRAME_OFFICE_PROGRAMM=//p; s/^DISPLAY=/D:/p' | tr '\\n' '\\t'; echo; done; echo ==; flatpak ps --columns=pid,child-pid,application 2>/dev/null"
+const ABFRAGE := "id -u; echo ==; ps -eo pid=,ppid=,uid=,etimes=,pcpu=,rss=,comm:40=,args=; echo ==; for f in $(grep -lzs '^FRAME_OFFICE_PROGRAMM=' /proc/[0-9]*/environ 2>/dev/null); do p=${f#/proc/}; p=${p%/environ}; printf '%s\\t' \"$p\"; tr '\\0' '\\n' <$f 2>/dev/null | sed -n 's/^FRAME_OFFICE_PROGRAMM=//p; s/^DISPLAY=/D:/p' | tr '\\n' '\\t'; echo; done; echo ==; timeout 2 flatpak ps --columns=pid,child-pid,application 2>/dev/null"
 ## Teile von SteamOS und Frame Office selbst, die man nicht beenden sollte
 const SYSTEM := ["steam", "steamwebhelper", "vrserver", "vrcompositor", "vrmonitor", "vrdashboard", "vrwebhelper", "vrstartup", "vrlink", "gamescope", "gamescope-wl", "gamescopereaper", "mangoapp", "systemd", "(sd-pam)",
 	"dbus-daemon", "dbus-broker", "dbus-broker-lau", "pipewire", "pipewire-pulse", "wireplumber", "xwayland", "kwin_wayland", "kwin_x11", "plasmashell", "ksmserver", "kded6", "kded5", "startplasma-way", "xdg-desktop-por", "xdg-document-po",
@@ -12,8 +12,16 @@ const SYSTEM := ["steam", "steamwebhelper", "vrserver", "vrcompositor", "vrmonit
 ## Je Programm: {"name", "art" (eigen, rest, flatpak, sonst), "pids", "seit", "cpu", "mb", "display", "fenster", "system"}
 static func liste(alle := false) -> Array[Dictionary]:
 	var roh := await Shell.warte(["sh", "-c", ABFRAGE])
-	var fenster := await Fenster.liste(true)
-	return auswerten(roh.text, fenster, OS.get_process_id(), alle, Programme.gezeigt)
+	var stand := {}
+	var fenster := await Programme.offene_fenster(stand)
+	var l := auswerten(roh.text, fenster, OS.get_process_id(), alle, Programme.gezeigt)
+	for a in l:
+		a["geprueft"] = stand.ok
+	return l
+
+
+static func aufraeumbar(a: Dictionary) -> bool:
+	return a.art in ["eigen", "rest"] and not a.fenster and a.get("geprueft", false) and not a.system and a.seit >= 30 and not Programme.startet(a.name)
 
 
 static func auswerten(roh: String, fenster: Array[Dictionary], ich: int, alle: bool, bekannt := {}) -> Array[Dictionary]:
@@ -57,13 +65,18 @@ static func auswerten(roh: String, fenster: Array[Dictionary], ich: int, alle: b
 		a.seit = maxi(a.seit, p[q].seit)
 		a.cpu += p[q].cpu
 		a.mb += p[q].mb
-		if marke.has(q) and marke[q].display and marke[q].display != OS.get_environment("DISPLAY"):
-			a.display = marke[q].display
+		if marke.has(q) and marke[q].display and Programme._display(marke[q].display) != Programme._display(OS.get_environment("DISPLAY")):
+			a.display = Programme._display(marke[q].display)
 	var erg: Array[Dictionary] = []
 	for a: Dictionary in gruppen.values():
+		var passend: Array[Dictionary] = []
 		for f in fenster:
-			if (a.display and f.display == a.display or bekannt.get(a.name, "") == f.display + f.id) and (not a.fenster or f.breite * f.hoehe > a.fenster.breite * a.fenster.hoehe):
-				a.fenster = f
+			if f.get("menue", false):
+				continue
+			if f.get("xpid", 0) in a.pids or (a.display and f.display == a.display) or bekannt.get(a.name, "") == Fenster.schluessel(f):
+				passend.append(f)
+		a.fenster = Fenster.hauptfenster(passend)
+		a["anzahl"] = passend.size()
 		erg.append(a)
 	erg.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
 		var r := ["eigen", "rest", "flatpak", "sonst"]
@@ -79,7 +92,7 @@ static func _gruppe(q: int, p: Dictionary, marke: Dictionary, flat: Dictionary) 
 	while p.has(x) and tiefe < 40:
 		if flat.has(x):
 			return {"key": "f" + String(flat[x]), "name": String(flat[x]).get_slice(".", String(flat[x]).get_slice_count(".") - 1), "art": "flatpak", "system": false, "flatpak": flat[x]}
-		if "--backend headless" in p[x].args or "--backend=headless" in p[x].args:
+		if p[x].comm == "gamescope" and ("--backend headless" in p[x].args or "--backend=headless" in p[x].args):
 			return {"key": "h%d" % x, "name": _innen(p[x].args), "art": "rest", "system": false}      # übrig von früher
 		x = p[x].ppid
 		tiefe += 1
@@ -109,6 +122,8 @@ static func _verwandt(ich: int, q: int, p: Dictionary) -> bool:
 
 
 static func beenden(a: Dictionary) -> void:
+	if a.system or a.pids.is_empty():
+		return
 	if a.flatpak and a.art == "flatpak":
 		OS.create_process("flatpak", ["kill", a.flatpak])
 	var l := " ".join((a.pids as Array).map(func(x: int) -> String: return str(x)))

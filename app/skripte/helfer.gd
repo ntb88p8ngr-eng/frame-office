@@ -90,6 +90,8 @@ func _ready() -> void:
 	Einst.geaendert.connect(func(n: String) -> void:
 		if n == "helfer":
 			_modus()
+		elif n == "helfer_stimme" and not Einst.hole("helfer_stimme"):
+			Sprache.verstummen(kopf)
 		elif n == "figur_helfer":
 			_bauen()
 			_freut = 1.5

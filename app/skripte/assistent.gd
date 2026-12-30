@@ -79,7 +79,7 @@ func _weiter() -> void:
 	_post.clear()
 	if not Ki.modelle.has(m.anbieter):
 		await Ki.modelle_laden(m.anbieter)
-	g.modell = Ki.schnelles(m.anbieter)
+	g.modell = m.modell if m.modell else Ki.schnelles(m.anbieter)
 	g.system = _system()
 	g.senden(t)
 
@@ -90,7 +90,7 @@ func _system() -> String:
 	for e: Dictionary in m.protokoll.slice(-45):
 		log.append("vor %s · %s: %s" % [TeamUI.dauer(jetzt - int(e.zeit)), e.art, String(e.text).left(400)])
 	var fertige := m.erledigt.slice(-6).map(func(e: Dictionary) -> String: return "- %s (dauerte %s)" % [String(e.text).left(160), TeamUI.dauer(int(e.dauer))])
-	return SYSTEM % [m.name, m.rolle, m.name, m.name, m.stand_text(), m.aufgabe.left(3000) if m.aufgabe else "keine", "\n".join(log) if log else "leer", "\n".join(fertige) if fertige else "nichts",
+	return (SYSTEM + ("\n" + Werk.REGEL_OFFICE if Team.art() == "office" else "")) % [m.name, m.rolle, m.name, m.name, m.stand_text(), m.aufgabe.left(3000) if m.aufgabe else "keine", "\n".join(log) if log else "leer", "\n".join(fertige) if fertige else "nichts",
 		"\n".join(Team.plan.map(func(s: Dictionary) -> String: return "- [%s] %s (%s)" % [s.stand, s.titel, s.wer])) if Team.plan else "keiner"]
 
 

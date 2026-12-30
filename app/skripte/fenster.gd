@@ -26,15 +26,46 @@ func verfuegbar() -> bool:
 
 
 ## Fragt die offenen Fenster ab, ohne die Darstellung anzuhalten.
-func liste(auch_kleine := false) -> Array[Dictionary]:
-	var roh := await Shell.warte(["timeout", "6", helfer(), "alles" if auch_kleine else "liste"])
+func liste(auch_kleine := false, display := "", stand := {}) -> Array[Dictionary]:
+	var befehl := PackedStringArray(["timeout", "3", helfer(), "alles" if auch_kleine else "liste"])
+	if display:
+		befehl.append(display)
+	var roh := await Shell.warte(befehl)
+	stand["ok"] = roh.code == 0
+	return auswerten(roh.text)
+
+
+static func auswerten(text: String) -> Array[Dictionary]:
 	var erg: Array[Dictionary] = []
-	for z in String(roh.text).split("\n", false):
+	for z in text.split("\n", false):
 		var t := z.split("\t")
 		if t.size() < 6 or t[4] == "Frame Office" or t[5] == "Frame Office":
 			continue
-		erg.append({"display": t[0], "id": t[1], "breite": int(t[2]), "hoehe": int(t[3]), "klasse": t[4], "titel": t[5] if t[5] else t[4]})
+		erg.append({"display": t[0], "id": t[1], "breite": int(t[2]), "hoehe": int(t[3]), "klasse": t[4], "titel": t[5] if t[5] else t[4],
+			"xpid": int(t[6]) if t.size() > 6 else 0, "sid": int(t[7]) if t.size() > 7 else 0,
+			"eltern": t[8] if t.size() > 8 and t[8] != "0x0" else "", "dialog": t.size() > 9 and t[9] == "1", "menue": t.size() > 10 and t[10] == "1"})
 	return erg
+
+
+static func schluessel(f: Dictionary) -> String:
+	return f.display + "/" + f.id if f else ""
+
+
+## Ein Dialog wird vom Spiegel des Hauptfensters mitverfolgt, auch wenn er wieder zugeht.
+## Nur der Dialog selbst ist da (z. B. beim ersten Browserstart): dann diesen nehmen.
+static func hauptfenster(liste_: Array[Dictionary]) -> Dictionary:
+	var bestes := {}
+	for f in liste_:
+		if f.get("menue", false):
+			continue
+		if bestes:
+			if f.get("dialog", false) != bestes.get("dialog", false):
+				if f.get("dialog", false):
+					continue
+			elif f.breite * f.hoehe <= bestes.breite * bestes.hoehe:
+				continue
+		bestes = f
+	return bestes
 
 
 func ist_stream(e: Dictionary) -> bool:

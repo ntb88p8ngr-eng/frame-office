@@ -1,5 +1,5 @@
 extends WidgetBasis
-## Was gerade spielt, mit Tasten: eigene Musik, jedes Programm auf der Brille oder Spotify auf einem anderen Gerät.
+## Was gerade spielt, mit Tasten: eigene Musik, jedes Programm auf der Brille einschließlich Spotify Web.
 
 var _cover: TextureRect
 var _titel: Label
@@ -85,7 +85,9 @@ func _umschalten() -> void:
 
 
 func oeffnet() -> Array:
-	return ["spotify"] if Medien.jetzt and Medien.jetzt.quelle != "lokal" else ["musik"]
+	if not Medien.jetzt or Medien.jetzt.quelle == "lokal":
+		return ["musik"]
+	return ["spotify"] if "spotify" in String(Medien.jetzt.name).to_lower() else ["fenster", "liste"]
 
 
 func takt(_s: int) -> void:

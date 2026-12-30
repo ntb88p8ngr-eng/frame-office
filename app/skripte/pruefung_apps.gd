@@ -32,8 +32,6 @@ func vorbereiten() -> void:
 	o.flathub = BASIS + "/flathub"
 	o.fdroid = BASIS + "/fdroid"
 	o.nachschub = BASIS + "/nichts"
-	SpotifyDienst.api = BASIS + "/spotify"
-	SpotifyDienst.konto = BASIS + "/konto"
 	(Github.get_script() as GDScript).seite = BASIS + "/ghseite"
 	bereit = true
 
@@ -41,11 +39,12 @@ func vorbereiten() -> void:
 func lauf(wer: Node) -> void:
 	p = wer
 	_ohne_netz()
+	_spotify()
 	if not bereit:
 		print("  –       Apps: Prüfung mit Attrappe übersprungen (python3 fehlt)")
 		return
 	p._haupt.spieler.setzen("chef")
-	for t: Array in [["Widgets", _widgets], ["Musik", _musik], ["Spotify", _spotify], ["Finanzen", _finanzen], ["FruitBasket", _laden], ["Android", _android], ["Insight", _insight], ["Start-App", _startapp], ["GitHub", _github]]:
+	for t: Array in [["Widgets", _widgets], ["Musik", _musik], ["Finanzen", _finanzen], ["FruitBasket", _laden], ["Android", _android], ["Insight", _insight], ["Start-App", _startapp], ["GitHub", _github]]:
 		await t[1].call()
 		p._os.nach_hause()
 		await p._warte(0.4)
@@ -155,37 +154,12 @@ func _musik() -> void:
 
 # ------------------------------------------------------------------ Spotify
 func _spotify() -> void:
-	var o: ChefOS = p._os
-	await p._klick(o._icons.spotify)
-	await p._warte(0.5)
-	var app: AppBasis = o.offen
-	await p._klick(p._knopf(app, "Playlists"))
-	p._soll("Spotify erklärt die Client-ID", app._rechts.has_meta("anmelden") and p._knopf(app, "Verbinden") != null)
-	p._soll("Client-ID wird geprüft", SpotifyDienst.id_gueltig("0123456789abcdef0123456789ABCDEF") and not SpotifyDienst.id_gueltig("mein-geheimnis"))
-	var s := Medien.spotify
-	s.setze_client_id("0123456789abcdef0123456789abcdef")
-	var u := s.anmelden()
-	p._soll("Anmeldung mit PKCE", "code_challenge_method=S256" in u and "redirect_uri=http%3A%2F%2F127.0.0.1%3A8912%2Fcallback" in u and not s._pruefer in u, u)
-	await Netz.rufen(SpotifyDienst.rueckweg() + "?code=gut&state=falsch")
-	p._soll("Fremde Rückleitung zählt nicht", not s.verbunden())
-	var a := await Netz.rufen(SpotifyDienst.rueckweg() + "?code=gut&state=" + s._zustand)
-	p._soll("Rückleitung angenommen", a.code == 200 and "Fertig" in a.text and await _bis(s.verbunden), a)
-	p._soll("Tokens nur für den Benutzer lesbar", FileAccess.get_unix_permissions(Ki._datei()) == (FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER))
-	# Der erste Zugang wird mit 401 abgelehnt, dann erneuert der Dienst ihn selbst
-	await s.stand_holen()
-	p._soll("Wiedergabe auf einem anderen Gerät", s.stand.get("titel") == "Nachtfahrt" and s.stand.geraet == "Küche" and s.stand.laeuft and is_equal_approx(s.stand.laut, 0.4), [s.stand, s.fehler])
-	Medien.waehlen("spotify")
-	p._soll("Spotify im Player", await _bis(func() -> bool: return Medien.jetzt.get("id") == "spotify" and app._titel.text == "Nachtfahrt"), Medien.jetzt)
-	await Medien.tun("umschalten")
-	p._soll("Fernsteuern: Pause", await _bis(func() -> bool: return s.stand.get("laeuft") == false), s.stand)
-	app._zeige("playlists")
-	p._soll("Playlists", await _bis(func() -> bool: return app._rechts.get_child_count() == 4))
-	p._soll("Suche verträgt Lücken", (await s.suche("nacht")).get("tracks", []).size() == 1)
-	p._soll("Nur echte Spotify-Adressen", not await s.spielen("https://example.org") and await s.spielen("spotify:playlist:p1"))
-	s.trennen()
-	p._soll("Trennen vergisst den Zugang", not s.verbunden() and Ki.geheimnis("spotify", "refresh") == "")
-	s.setze_client_id("")
-	Medien.abfragen()
+	var w: AppBasis = load("res://skripte/apps/spotify.gd").new()
+	var start: Dictionary = w.vorgabe()
+	p._soll("Spotify öffnet nur den eigenen Web-Player", start.id == "web:spotify-web" and start.web == "https://open.spotify.com" and Programme.art_von(start) == "musik")
+	p._soll("Keine Empfehlung für einen separaten Linux-Client", Obstladen.finden("dev.diegovsky.Riff").is_empty())
+	p._soll("Keine alten Clients in Flathub-Suche", Obstladen.treffer({"hits": [{"app_id": "com.spotify.Client"}, {"app_id": "dev.diegovsky.Riff"}]}).is_empty())
+	w.free()
 
 
 # ------------------------------------------------------------------ Finanzen

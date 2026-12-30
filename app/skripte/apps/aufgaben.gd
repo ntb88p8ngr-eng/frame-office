@@ -3,13 +3,15 @@ extends AppBasis
 
 var _liste: VBoxContainer
 var _alle := false
+var _laedt := false
+var _nochmal := false
 var _uhr: Timer
 var _kopf: Label
 var _sicher := ""
 
 
 func bauen() -> void:
-	var v := rahmen("Taskmanager", [UI.knopf("Unsichtbare beenden", _aufraeumen, true, 27), UI.symbol("neu", _laden)])
+	var v := rahmen("Taskmanager", [UI.knopf("Fenster", func() -> void: os.oeffnen("fenster", "liste"), false, 27), UI.knopf("Unsichtbare beenden", _aufraeumen, true, 27), UI.symbol("neu", _laden)])
 	_kopf = UI.text("", 27, 430, UI.LEISE)
 	v.add_child(_kopf)
 	_liste = UI.spalte(12)
@@ -40,12 +42,22 @@ static func _dauer(s: int) -> String:
 
 
 func _laden() -> void:
-	var l := await Aufgaben.liste(_alle)
-	if not is_inside_tree():
+	if _laedt:
+		_nochmal = true
 		return
+	_laedt = true
+	_nochmal = false
+	var l := await Aufgaben.liste(_alle)
+	_laedt = false
+	if not is_inside_tree() or os.offen != self:
+		return
+	if _nochmal:
+		_laden.call_deferred()
 	UI.leeren(_liste)
 	var ohne := l.filter(func(a: Dictionary) -> bool: return a.art in ["eigen", "rest"] and not a.fenster).size()
 	_kopf.text = "Nichts läuft im Hintergrund." if l.is_empty() else "%d Programme, davon %d ohne Fenster" % [l.size(), ohne]
+	if l and not l[0].geprueft:
+		_kopf.text = "Fensterliste unvollständig. Automatisches Aufräumen ist gesperrt."
 	for a in l:
 		var k := UI.karte(20, UI.KARTE, 26)
 		var z := UI.zeile(18)
@@ -56,12 +68,12 @@ func _laden() -> void:
 		t.clip_text = true
 		v.add_child(t)
 		var u := "läuft seit %s  ·  %d MB  ·  %d %% CPU  ·  %s" % [_dauer(a.seit), roundi(a.mb), roundi(a.cpu),
-			"mit Fenster" if a.fenster else {"eigen": "ohne Fenster", "rest": "übrig von früher, ohne Fenster", "flatpak": "Flatpak", "sonst": "%d Prozesse" % a.pids.size()}[a.art]]
+			"%d Fenster" % a.anzahl if a.fenster else "startet …" if Programme.startet(a.name) else "ungeprüft" if not a.geprueft else {"eigen": "ohne Fenster", "rest": "übrig von früher, ohne Fenster", "flatpak": "Flatpak", "sonst": "%d Prozesse" % a.pids.size()}[a.art]]
 		v.add_child(UI.text(u, 24, 430, UI.ROT.lightened(0.2) if a.art in ["eigen", "rest"] and not a.fenster else UI.LEISE))
 		z.add_child(v)
 		var knoepfe := []
 		if a.fenster:
-			knoepfe.append(UI.knopf("Anzeigen", func() -> void: os.oeffnen("fenster", a.fenster), false, 27))
+			knoepfe.append(UI.knopf("Anzeigen", func() -> void: os.anzeigen(a.fenster), false, 27))
 		if a.system:
 			var s := UI.text("System", 24, 480, UI.LEISE)
 			s.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -88,7 +100,7 @@ func _laden() -> void:
 
 func _aufraeumen() -> void:
 	for a in await Aufgaben.liste():
-		if a.art in ["eigen", "rest"] and not a.fenster:
+		if Aufgaben.aufraeumbar(a):
 			Aufgaben.beenden(a)
 	await get_tree().create_timer(0.8).timeout
 	_laden()

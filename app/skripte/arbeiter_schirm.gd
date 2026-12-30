@@ -207,6 +207,7 @@ func _auffrischen() -> void:
 		elif m.beschaeftigt():
 			_knoepfe.add_child(UI.knopf("Pause", func() -> void: Team.pause(m.id), false, 22))
 			_knoepfe.add_child(UI.knopf("Abbrechen", func() -> void: Team.stopp(m.id), false, 22))
+		_knoepfe.add_child(TeamUI.modell_knopf(flaeche, "agent", m, true))
 		_knoepfe.add_child(UI.knopf("Auftrag geben", _auftrag, m.zustand == "bereit", 22))
 	_aufgabe.text = m.aufgabe if m.aufgabe else "Noch keine Aufgabe"
 	UI.leeren(_fortschritt)

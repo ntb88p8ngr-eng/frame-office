@@ -71,8 +71,15 @@ static func optionen(a: Dictionary) -> Array:
 	return l
 
 
+const REGEL_OFFICE := """- Du arbeitest an Frame Office selbst, dem VR-Büro auf Steam Frame (Linux ARM64, Godot 4). Chef-OS ist die Oberfläche im Büro. Prüfe den tatsächlichen Projektstand, die README und die Build-Skripte.
+- Wichtige Stellen sind app/project.godot, app/skripte/chefos.gd, app/skripte/apps/, helfer/fenster.c und starter/. 3D-Ausstattung für das Büro muss in Größe, Material und Leistung zur vorhandenen Szene passen.
+- Arbeite nur mit den freigegebenen Projektdateien und Zugängen. Fehlt der Quelltext, frage nach dem Frame-Office-Projekt. Änderungen an main können automatisch ein Release auslösen. Beachte die GitHub-Freigabe des Chefs.
+- Liefere nachvollziehbare Änderungen, passende Tests und eine kurze Prüfanleitung. Trenne durchgeführte Tests von offenen Gerätetests. Behaupte keine Installation auf der Brille ohne Nachweis."""
+
 ## Anweisungen sind für Spiele geschrieben. Für Filme und 3D-Modelle tauscht das hier Studio, Liefervorgaben und Bildwünsche aus.
 static func fuer_art(t: String, art: String) -> String:
+	if art == "office":
+		return t.replace("kleinen Spielestudio", "Entwicklungsteam von Frame Office").replace(REGEL_SPIEL, REGEL_OFFICE).replace("Bildschirmfotos vom laufenden Spiel", "Bildschirmfotos der betroffenen Ansicht")
 	if art not in ["film", "modell"]:
 		return t
 	return t.replace("Spielestudio", "Trickfilmstudio" if art == "film" else "Studio für 3D-Modelle").replace(REGEL_SPIEL, REGEL_FILM if art == "film" else REGEL_MODELL).replace("Bildschirmfotos vom laufenden Spiel", "einzelne Bilder aus den Szenen" if art == "film" else "gerenderte Ansichten der Modelle").replace(
@@ -92,6 +99,7 @@ const REGEL_FILM := """- Der fertige Film läuft im Kino des Büros auf einer gr
 - Sieh dir jede Szene an, bevor du sie lieferst: mit ffmpeg einen Kontaktbogen bauen (zum Beispiel fps=2,scale=480:-1,tile=4x4), öffnen und prüfen. Flackert etwas, springt eine Figur, ist etwas abgeschnitten, stimmt der Anschluss an die Szene davor? Leg den Kontaktbogen als PNG mit nach draußen.
 - Erfinde eigene Figuren und Welten. Keine bekannten Figuren, Marken oder echten Personen."""
 const REGELN := """
+Du arbeitest innerhalb von Frame Office. Der Chef kann dir auch die Weiterentwicklung dieser App als Projekt geben.
 Regeln:
 - Arbeite in kleinen Schritten. Prüfe dein Ergebnis selbst, bevor du es meldest: starten, testen, Bild ansehen.
 - Rate nicht, wenn etwas nicht klappt. Sag offen, was fertig ist, was fehlt und was du nicht prüfen konntest.

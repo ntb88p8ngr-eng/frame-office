@@ -277,3 +277,96 @@ static func laufschrift(groesse := 24) -> RichTextLabel:
 
 static func ueberschrift(t: String, groesse := 22) -> Label:
 	return UI.text(t, groesse, 660, UI.LEISE)
+
+
+static func anbietername(a: String) -> String:
+	if a == "abo":
+		return "Claude-Abo"
+	if a == "openai":
+		return "OpenAI"
+	return Ki.ANBIETER[a].programm if Ki.ANBIETER.has(a) else "Automatisch"
+
+
+## Dieselbe Auswahl auf den PCs, in der Überwachung und bei der Zielvergabe.
+## Ein leerer Anbieter erhält die bisherige automatische Wahl.
+static func modell_knopf(wo: Control, art: String, m: Mitarbeiter = null, kurz := false) -> Button:
+	var b := UI.knopf("", Callable(), false, 23)
+	var malen := func() -> void:
+		var a: String = m.anbieter if m else Einst.hole(art + "_anbieter")
+		var id: String = m.modell if m else Einst.hole(art + "_modell")
+		b.text = ("Modell" if kurz else anbietername(a) + (" · " + Ki.modellname(a, id).left(21) if id else "")) + "  ▾"
+		b.tooltip_text = anbietername(a) + " " + id
+	malen.call()
+	b.pressed.connect(func() -> void:
+		var v := fenster(wo, 860)
+		var kopfzeile := UI.zeile(12)
+		v.add_child(kopfzeile)
+		var name_: String = m.name if m else {"leiter": "Büroleitung", "agent": "Neue Agents", "helfer": "ChefAI"}[art]
+		kopfzeile.add_child(UI.dehnen(UI.text("Modell für " + name_, 31, 680)))
+		kopfzeile.add_child(UI.symbol("zu", v.get_meta("fenster").queue_free, 54))
+		var a: String = m.anbieter if m else Einst.hole(art + "_anbieter")
+		var id: String = m.modell if m else Einst.hole(art + "_modell")
+		var optionen := Ki.verfuegbare()
+		if art == "helfer" and Abo.stand == "bereit":
+			optionen.push_front("abo")
+		if not m:
+			optionen.push_front("")
+		if optionen.is_empty():
+			v.add_child(absatz("Trag zuerst einen API-Key unter Einstellungen → KI-Zugänge ein."))
+			return
+		var hinweis := absatz("", 23, 460, UI.LEISE)
+		var liste := UI.spalte(8)
+		var rolle := UI.rolle(liste)
+		rolle.custom_minimum_size.y = clampf(wo.size.y * 0.41, 195, 460)
+		var speichern := func(anbieter: String, modell: String) -> void:
+			if not is_instance_valid(b) or b.is_queued_for_deletion():
+				v.get_meta("fenster").queue_free()
+				return
+			if m:
+				var grund := Team.modell_wechseln(m, anbieter, modell)
+				if grund:
+					hinweis.text = grund
+					return
+			else:
+				Einst.setze(art + "_anbieter", anbieter)
+				Einst.setze(art + "_modell", modell)
+			malen.call()
+			v.get_meta("fenster").queue_free()
+			neu_zeichnen(wo)
+		var laden := func(neu: String) -> void:
+			var nr := int(liste.get_meta("anfrage", 0)) + 1
+			liste.set_meta("anfrage", nr)
+			UI.leeren(liste)
+			rolle.scroll_vertical = 0
+			hinweis.text = "Ein Wechsel startet ein neues Modellgespräch. Aufgaben und Protokoll bleiben erhalten." if m else "Die Auswahl gilt für neue Aufträge."
+			if neu.is_empty():
+				hinweis.text = "Zugänge hinterlegst du unter Einstellungen → KI-Zugänge."
+				liste.add_child(UI.knopf("Automatisch auswählen", speichern.bind("", ""), a == "", 25))
+				return
+			var modelle := []
+			if neu == "abo":
+				for alias: String in ["haiku", "sonnet", "opus", "fable"]:
+					modelle.append({"id": alias, "name": alias.capitalize()})
+			else:
+				if not Ki.modelle.has(neu):
+					hinweis.text = "Lade Modelle von " + anbietername(neu) + " …"
+					var fehler: String = await Ki.modelle_laden(neu)
+					if not is_instance_valid(liste) or liste.get_meta("anfrage") != nr:
+						return
+					if fehler:
+						hinweis.text = fehler
+						return
+					hinweis.text = "Wähle ein Modell von " + anbietername(neu) + "."
+				modelle = Ki.modelle.get(neu, [])
+			for x: Dictionary in modelle:
+				var taste := UI.knopf(String(x.name).left(48), speichern.bind(neu, x.id), a == neu and id == x.id, 25)
+				taste.tooltip_text = x.id
+				liste.add_child(taste)
+			neu_zeichnen(wo)
+		var aktiv: String = a if a in optionen else optionen[0]
+		v.add_child(wahl(optionen.map(anbietername), optionen, aktiv, laden, 23))
+		v.add_child(hinweis)
+		v.add_child(rolle)
+		laden.call(aktiv)
+		neu_zeichnen(wo))
+	return b

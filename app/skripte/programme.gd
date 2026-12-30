@@ -21,6 +21,10 @@ func _datenordner() -> PackedStringArray:
 	return o
 
 
+## Alte Verknüpfungen bleiben auf Linux erhalten, in Chef-OS gibt es den Web-Player.
+const SPOTIFY_LINUX := ["dev.diegovsky.Riff.desktop", "com.spotify.Client.desktop", "spotify.desktop", "spotify_spotify.desktop"]
+
+
 ## Alle Programme mit Namen, Befehl und Symbol, alphabetisch
 func liste(neu := false) -> Array[Dictionary]:
 	if _liste and not neu:
@@ -30,7 +34,7 @@ func liste(neu := false) -> Array[Dictionary]:
 	for o in _datenordner():
 		var p := o.path_join("applications")
 		for f in DirAccess.get_files_at(p) if DirAccess.dir_exists_absolute(p) else PackedStringArray():
-			if not f.ends_with(".desktop") or gesehen.has(f):
+			if not f.ends_with(".desktop") or gesehen.has(f) or f in SPOTIFY_LINUX:
 				continue
 			gesehen[f] = true
 			var e := lesen(FileAccess.get_file_as_string(p.path_join(f)))
@@ -131,10 +135,6 @@ static func _q(t: String) -> String:
 	return "'" + t.replace("'", "'\\''") + "'"
 
 
-func eigene_umgebung() -> bool:
-	return Einst.hole("programme_eigen") and OS.execute("sh", ["-c", "command -v gamescope"]) == 0
-
-
 ## Protokoll des letzten Starts, damit sich Fehler finden lassen
 static func protokoll() -> String:
 	return ProjectSettings.globalize_path("user://programmstart.log")
@@ -161,131 +161,310 @@ static func fuer_x11(befehl: String) -> String:
 	return m.get_string() + "--nosocket=wayland --socket=x11 --env=GDK_BACKEND=x11 --env=QT_QPA_PLATFORM=xcb --env=MOZ_ENABLE_WAYLAND=0 --env=ELECTRON_OZONE_PLATFORM_HINT=x11 " + befehl.substr(m.get_end())
 
 
-## Startet ein Programm und wartet auf sein Fenster. Leer, wenn keines erscheint; der Grund steht dann in "fehler".
-## In einer eigenen unsichtbaren Sitzung bekommt es Eingaben, ohne SteamOS zu stören. Klappt das nicht, startet es normal.
+## Jeder Bildschirm kann gleichzeitig einen Start anfordern. Fortschritt und Abbruch gehören
+## genau zu diesem Auftrag. Der Rückgabewert bleibt das Fenster für die bisherigen Aufrufer.
 var fehler := ""
-var schritt := ""                 ## was gerade passiert, für die Anzeige
-var _abgebrochen := false
 var _gestartet: Array[int] = []
-var gezeigt := {}                 ## Name -> Bildschirm und Fenster, damit der Taskmanager sie wiedererkennt
+var _starts := {}
+var _sitzungen := {}
+var gezeigt := {}                 ## Programmname -> DISPLAY/XID für den Taskmanager
 
 
-func abbrechen() -> void:
-	_abgebrochen = true
+static func kennung(e: Dictionary) -> String:
+	return String(e.get("id", e.name))
 
 
-func starten(e: Dictionary, zusatz := "") -> Dictionary:
-	fehler = ""
-	_abgebrochen = false
-	if e.get("web"):
-		if not adresse_ok(e.web):
-			fehler = "Die Adresse dieser Web-App ist nicht in Ordnung."
+func startet(name_: String) -> bool:
+	for a: Dictionary in _starts.values():
+		if a.name == name_:
+			return true
+	return false
+
+
+func starten(e: Dictionary, zusatz := "", auftrag := {}) -> Dictionary:
+	var id := kennung(e)
+	auftrag.merge({"name": e.name, "abbruch": false, "schritt": "Suche Fenster", "fehler": ""}, true)
+	if _starts.has(id):
+		# Zwei Monitore dürfen dasselbe Profil nicht gleichzeitig öffnen.
+		var erster: Dictionary = _starts[id]
+		while not erster.has("ergebnis") and not auftrag.abbruch:
+			await get_tree().process_frame
+		if auftrag.abbruch:
 			return {}
-		var b := web_app(e)
-		if b.is_empty():
-			var w := await web(e.web)
-			if w.is_empty() and not fehler:
-				fehler = "Dafür fehlt ein Browser. In FruitBasket gibt es Google Chrome."
-			return w
-		e = b
-	var log := String(e.get("log", protokoll()))
-	var f := FileAccess.open(log, FileAccess.WRITE)
+		if e.get("anmeldung", false) or e.get("neues_fenster"):
+			auftrag.fehler = "Die Anmeldung öffnet sich bereits. Bitte danach erneut versuchen."
+			return {}
+		auftrag.fehler = erster.fehler
+		return erster.ergebnis
+	_starts[id] = auftrag
+	var f := await _vorbereiten(e, zusatz, auftrag)
+	_starts.erase(id)
+	auftrag["ergebnis"] = f
+	fehler = auftrag.fehler
 	if f:
-		f.close()
-	if not zusatz and not e.get("neu"):
-		var schon := await _laeuft_schon(e)
-		if schon:
-			return schon
-	# Der Testraum startet nur in einem eigenen Bildschirm, nie auf dem von SteamOS
-	var nur_eigen: bool = e.get("nur_eigen", false)
-	if nur_eigen and OS.execute("sh", ["-c", "command -v gamescope"]) != 0:
-		fehler = "Hier fehlt gamescope. Ohne eigenen Bildschirm startet der Testraum nichts."
-		return {}
-	if nur_eigen or eigene_umgebung():
-		schritt = "Eigene Umgebung"
-		var a := await _starten(e, zusatz, true)
-		if a:
-			gestartet.emit(e, a)
-		if a or _abgebrochen:
-			return a
-		if nur_eigen:
-			fehler = letzte_zeilen(14, log)
-			return {}
-	schritt = "Direkter Start"
-	var b := await _starten(e, zusatz, false)
-	if b:
-		gestartet.emit(e, b)
-	elif not _abgebrochen:
-		fehler = letzte_zeilen()
-	return b
+		# Keine Anmeldedaten oder URL-Parameter im Taskmanager speichern.
+		var info := {"id": id, "name": e.name, "symbol": e.get("symbol", ""), "befehl": ""}
+		if e.get("web"):
+			info["web"] = String(e.web).get_slice("?", 0).get_slice("#", 0)
+		elif e.get("id") == "youtube":
+			info["befehl"] = e.befehl
+			info["hoehe"] = e.get("hoehe", 720)
+		if e.get("anmeldung"):
+			info["anmeldung"] = true
+			info["versuch"] = e.get("versuch", 0)
+		if e.has("steuerung"):
+			info["steuerung"] = e.steuerung
+		info["art"] = art_von(e)
+		f["app"] = info
+		f["programm"] = e.name
+		_sitzungen[id] = f
+		gezeigt[e.name] = Fenster.schluessel(f)
+		gestartet.emit(e, f)
+	return f
 
 
-## Viele Programme laufen nur einmal: Ein zweiter Start reicht an das erste weiter und zeigt hier nichts.
-## Hat das erste ein Fenster, nehmen wir es. Hängt es unsichtbar im Hintergrund, muss es vorher weg.
-func _laeuft_schon(e: Dictionary) -> Dictionary:
-	var weg := false
-	for a in await Aufgaben.liste():
-		if a.art == "flatpak" or not (String(a.name).to_lower() == String(e.name).to_lower() or (a.flatpak and not e.get("web") and String(a.flatpak) in String(e.befehl))):
+## Ein X11-Server kann nach einem Neustart dieselben IDs wieder vergeben.
+static func gleich(f: Dictionary, alt: Dictionary) -> bool:
+	if Fenster.schluessel(f) != Fenster.schluessel(alt):
+		return false
+	if alt.get("xpid", 0) > 0 and alt.xpid != f.get("xpid", 0):
+		return false
+	return f.get("klasse", "") == alt.get("klasse", "")
+
+
+## Auch private Displays ohne Dateisystem-Socket bleiben in der Fensterliste erreichbar.
+func offene_fenster(stand := {}) -> Array[Dictionary]:
+	var alle := await Fenster.liste(true, "", stand)
+	var gesehen := {}
+	for f in alle:
+		gesehen[f.display] = true
+	for alt: Dictionary in _sitzungen.values():
+		if gesehen.has(alt.display):
 			continue
-		if a.fenster:
-			var f: Dictionary = a.fenster.duplicate()
-			f["aufgabe"] = a
-			f["programm"] = e.name
-			return f
-		schritt = "Räume den alten Start weg"
-		Aufgaben.beenden(a)
-		weg = true
-	if weg:
-		await get_tree().create_timer(3.6).timeout
+		gesehen[alt.display] = true
+		var pruefung := {}
+		alle.append_array(await Fenster.liste(true, alt.display, pruefung))
+		if not pruefung.ok and alt.get("pid", 0) > 1 and OS.is_process_running(alt.pid):
+			stand.ok = false
+	return alle
+
+
+func nach_dialog(alt: Dictionary) -> Dictionary:
+	var app: Dictionary = alt.get("app", {})
+	if not app or not alt.get("dialog"):
+		return {}
+	for i in 8:
+		var kandidaten: Array[Dictionary] = []
+		var l := await Fenster.liste(true, alt.display)
+		if not gleich(_sitzungen.get(app.id, {}), alt):
+			return {}
+		for f in l:
+			if f.dialog or f.menue or f.breite < 300 or f.hoehe < 160:
+				continue
+			if (alt.xpid > 0 and f.xpid == alt.xpid) or (alt.sid > 0 and f.sid == alt.sid):
+				kandidaten.append(f)
+		if kandidaten:
+			var ziel := alt.merged(Fenster.hauptfenster(kandidaten), true)
+			_sitzungen[app.id] = ziel
+			gezeigt[app.name] = Fenster.schluessel(ziel)
+			return ziel
+		await get_tree().create_timer(0.20).timeout
 	return {}
 
 
-## Bildgröße eines Programms: seine eigene oder die aus den Einstellungen
+func zuordnen(f: Dictionary) -> Dictionary:
+	for alt: Dictionary in _sitzungen.values():
+		if gleich(f, alt) or (alt.display == f.display and alt.get("xpid", 0) > 0 and alt.xpid == f.get("xpid") and alt.klasse == f.klasse):
+			var erg := alt.duplicate()
+			erg.merge(f, true)
+			return erg
+	return f
+
+
+func _vorbereiten(e: Dictionary, zusatz: String, a: Dictionary) -> Dictionary:
+	if not Fenster.verfuegbar():
+		a.fehler = "Der Fensterhelfer fehlt. Bitte Frame Office aktualisieren."
+		return {}
+	var webseite: bool = e.has("web")
+	if webseite:
+		if not (anmeldung_ok(e.web) if e.get("anmeldung") else adresse_ok(e.web)):
+			a.fehler = "Die Adresse dieser Web-App ist ungültig."
+			return {}
+		e = web_app(e)
+		if e.is_empty():
+			a.fehler = "Kein geeigneter Browser gefunden. Öffne FruitBasket und installiere Google Chrome."
+			return {}
+	var id := kennung(e)
+	var alt: Dictionary = _sitzungen.get(id, {})
+	var weiter := ""
+	if alt and not e.get("neu"):
+		var l := await Fenster.liste(true, alt.display)
+		if a.abbruch:
+			return {}
+		for f in l:
+			if gleich(f, alt):
+				var selber_login: bool = e.get("versuch", 0) > 0 and e.versuch == alt.get("app", {}).get("versuch")
+				if selber_login or (not e.get("anmeldung") and not e.get("neues_fenster") and not zusatz):
+					return alt.merged(f, true)
+				weiter = alt.display
+				break
+		if not weiter:
+			_sitzungen.erase(id)
+			gezeigt.erase(alt.programm)
+	# Die teure Prozessliste ist bei Web-Apps überflüssig. Keinen noch startenden Prozess beenden.
+	if not webseite and not zusatz and not e.get("neu"):
+		for gruppe in await Aufgaben.liste():
+			if gruppe.art == "eigen" and gruppe.name == e.name and gruppe.fenster:
+				return gruppe.fenster.merged({"aufgabe": gruppe})
+	if a.abbruch:
+		return {}
+	var log := String(e.get("log", protokoll()))
+	if webseite:
+		log = ProjectSettings.globalize_path("user://start-%s.log" % id.validate_filename())
+	var datei := FileAccess.open(log, FileAccess.WRITE)
+	if datei:
+		datei.close()
+	a["log"] = log
+	if weiter:
+		e["browser_pid"] = alt.get("xpid", 0)
+		# Neuer Login im schon laufenden Profil. Nur ein neues Fenster darf ihn übernehmen.
+		return await _starten(e, zusatz, a, false, weiter)
+	var nur_eigen: bool = e.get("nur_eigen", false)
+	if nur_eigen or Einst.hole("programme_eigen"):
+		var vorhanden: bool = (await Shell.warte(["sh", "-c", UMGEBUNG + "command -v gamescope"])).code == 0
+		if vorhanden and not a.abbruch:
+			var f := await _starten(e, zusatz, a, true)
+			if f or a.abbruch or nur_eigen:
+				return f
+		elif nur_eigen:
+			a.fehler = "Ohne eigenen Bildschirm mit gamescope startet der Testraum nichts."
+			return {}
+	if a.abbruch:
+		return {}
+	a.fehler = ""
+	return await _starten(e, zusatz, a, false)
+
+
 func groesse(e: Dictionary) -> Vector2i:
 	return GROESSEN.get(int(e.get("hoehe", Einst.hole("video_hoehe" if art_von(e) == "video" else "programm_hoehe"))), GROESSEN[1080])
 
 
-func _starten(e: Dictionary, zusatz: String, eigen: bool) -> Dictionary:
+## Im privaten Display gehört jedes echte Fenster zum Auftrag. Beim direkten Start
+## müssen Sitzung oder eigene Browserklasse passen. Ein fremdes neues Fenster reicht nicht.
+static func auswahl(l: Array[Dictionary], vorher: Dictionary, display: String, pid: int, e: Dictionary, eigen: bool, alter: int) -> Dictionary:
+	var passend: Array[Dictionary] = []
+	for f in l:
+		if f.display != display or f.get("menue", false) or vorher.has(Fenster.schluessel(f)):
+			continue
+		var markiert: bool = e.get("klasse", "") != "" and String(f.klasse).to_lower() == String(e.klasse).to_lower()
+		var bestehend: bool = e.get("browser_pid", 0) > 0 and f.get("xpid", 0) == e.browser_pid
+		if not eigen and not markiert and not bestehend and f.get("sid", 0) != pid and f.get("xpid", 0) != pid:
+			continue
+		if not f.get("dialog", false) and (f.breite < 300 or f.hoehe < 160 or f.titel == "Fenster"):
+			if not eigen or alter < 1800 or e.get("web"):
+				continue
+		passend.append(f)
+	return Fenster.hauptfenster(passend)
+
+
+static func _display(s: String) -> String:
+	var d := s.strip_edges().get_slice(".", 0)
+	return d if RegEx.create_from_string("^:[0-9]+$").search(d) else ""
+
+
+func _starten(e: Dictionary, zusatz: String, a: Dictionary, eigen: bool, weiter := "") -> Dictionary:
+	var webseite: bool = e.has("web")
+	var kurz: bool = webseite or e.get("id") == "youtube"
+	var display := "" if eigen else _display(weiter if weiter else OS.get_environment("DISPLAY"))
 	var vorher := {}
-	for f in await Fenster.liste(true):
-		vorher[f.display + f.id] = true
-		vorher[f.display] = true
+	a.schritt = "Eigene Umgebung" if eigen else "Öffne Fenster"
+	if not eigen:
+		if display.is_empty():
+			a.fehler = "Kein erreichbarer X11-Bildschirm. Prüfe gamescope und starte die App erneut."
+			return {}
+		var vorhanden: Array[Dictionary] = []
+		for f in await Fenster.liste(true, display):
+			if not weiter and webseite and e.get("klasse") and String(f.klasse).to_lower() == String(e.klasse).to_lower() and not f.menue:
+				if not e.get("anmeldung") and not e.get("neues_fenster"):
+					vorhanden.append(f)
+			vorher[Fenster.schluessel(f)] = true
+		if vorhanden:
+			return Fenster.hauptfenster(vorhanden)
+	if a.abbruch:
+		return {}
 	var befehl: String = fuer_x11(e.befehl) + ((" " + _q(zusatz)) if zusatz else "")
 	if e.get("terminal", false):
 		befehl = "for t in konsole xterm; do command -v $t >/dev/null && exec $t -e sh -c %s; done" % _q(befehl)
-	var log := _q(e.get("log", protokoll()))
 	var kern := "cd \"$HOME\"; " + UMGEBUNG + "export FRAME_OFFICE_PROGRAMM=%s; " % _q(String(e.name).replace("\n", " "))
+	var ort := ProjectSettings.globalize_path("user://start-%d-%d.display" % [OS.get_process_id(), Time.get_ticks_usec()])
 	if eigen:
 		var g := groesse(e)
-		# Manche Starter geben sofort zurück, ihr Fenster kommt später: die Umgebung bleibt dann noch offen
-		kern += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- sh -c %s" % [g.x, g.y, g.x, g.y,
-			_q("a=$(date +%%s); %s; [ $(($(date +%%s)-a)) -lt 8 ] && sleep 3600" % befehl)]
+		# Das Kind meldet sein DISPLAY, bevor es den Browser startet. Ein fehlgeschlagener
+		# Browser lässt gamescope sofort enden. Nur echte, abkoppelnde Launcher brauchen Zeit.
+		var innen := UMGEBUNG + "umask 077; printf '%s\\n' \"$DISPLAY\" > " + _q(ort) + "; "
+		if kurz:
+			innen += befehl
+		else:
+			innen += "a=$(date +%%s); %s; rc=$?; [ \"$rc\" = 0 ] && [ $(($(date +%%s)-a)) -lt 8 ] && sleep 3600; exit \"$rc\"" % befehl
+		kern += "exec gamescope --backend headless -W %d -H %d -w %d -h %d -- sh -c %s" % [g.x, g.y, g.x, g.y, _q(innen)]
 	else:
-		kern += befehl
-	var pid := OS.create_process("/bin/sh", ["-c", "{ echo '== %s: %s'; %s; } >>%s 2>&1" % ["eigene Umgebung" if eigen else "direkt", befehl.replace("'", ""), kern, log]])
+		kern += "export DISPLAY=%s; " % _q(display) + befehl
+	var log := _q(a.log)
+	var aus := "/dev/null" if webseite or zusatz else log
+	var pid := OS.create_process("/bin/sh", ["-c", "umask 077; echo %s >>%s; { %s; } >>%s 2>&1" % [_q("== " + a.schritt), log, kern, aus]])
 	if pid <= 0:
+		a.fehler = "Das Programm ließ sich nicht starten."
 		return {}
 	_gestartet.append(pid)
 	var beginn := Time.get_ticks_msec()
-	var frist := maxi(40000 if eigen else 25000, int(e.get("frist", 0)) * 1000)
-	while Time.get_ticks_msec() - beginn < frist and not _abgebrochen:
-		await get_tree().create_timer(0.5).timeout
-		var bestes := {}
-		# In einem neuen Bildschirm gehört jedes Fenster zum Programm, auch ein kleines oder namenloses
-		for f in await Fenster.liste(true):
-			var gross: bool = f.breite >= 300 and f.hoehe >= 200 and f.titel != "Fenster"
-			if (gross or (not vorher.has(f.display) and Time.get_ticks_msec() - beginn > 6000)) and not vorher.has(f.display + f.id) and (bestes.is_empty() or f.breite * f.hoehe > bestes.breite * bestes.hoehe):
-				bestes = f
-		if bestes:
-			bestes["pid"] = pid
-			bestes["programm"] = e.name
-			gezeigt[e.name] = bestes.display + bestes.id
-			return bestes
-		if eigen and not OS.is_process_running(pid):
-			return {}                        # gamescope wollte nicht
-	# Ohne Fenster bleibt nichts im Hintergrund hängen
-	await _diagnose(pid, e.get("log", protokoll()))
+	var frist := maxi(12000 if kurz else 40000 if eigen else 25000, int(e.get("frist", 0)) * 1000)
+	var grund := "Kein passendes Fenster erschienen."
+	var bestes := {}
+	while not a.abbruch:
+		var ms := Time.get_ticks_msec() - beginn
+		if eigen and not display and FileAccess.file_exists(ort):
+			display = _display(FileAccess.get_file_as_string(ort))
+		if eigen and display and display == _display(OS.get_environment("DISPLAY")):
+			grund = "gamescope hat keinen eigenen Bildschirm bereitgestellt."
+			break
+		if display:
+			a.schritt = "Warte auf " + String(e.name)
+			var l := await Fenster.liste(true, display)
+			bestes = auswahl(l, vorher, display, pid, e, eigen, ms)
+			if bestes or a.abbruch:
+				break
+		if not OS.is_process_running(pid) and (eigen or ms >= (3000 if weiter else 900)):
+			grund = "Der Startprozess wurde beendet, bevor ein Fenster erschien."
+			break
+		if ms >= frist or kurz and not display and ms >= 4000:
+			if not display:
+				grund = "gamescope hat keinen Bildschirm gemeldet."
+			break
+		await get_tree().create_timer(0.10 if ms < 1500 else 0.30).timeout
+	if eigen:
+		DirAccess.remove_absolute(ort)
+	if webseite:
+		var datei := FileAccess.open(a.log, FileAccess.READ_WRITE)
+		if datei:
+			datei.seek_end()
+			datei.store_line("%d ms · %s" % [Time.get_ticks_msec() - beginn, "Abbruch" if a.abbruch else "Fenster gefunden" if bestes else grund])
+			datei.close()
+	if bestes and not a.abbruch:
+		bestes["pid"] = pid if weiter.is_empty() else _sitzungen.get(kennung(e), {}).get("pid", 0)
+		return bestes
+	if not a.abbruch:
+		if not kurz:
+			await _diagnose(pid, a.log)
+		a.fehler = grund if webseite else grund + "\n" + letzte_zeilen(14, a.log)
+	var laeuft := OS.is_process_running(pid)
 	gruppe_beenden(pid)
+	_gestartet.erase(pid)
+	if laeuft and eigen and webseite and not a.abbruch:
+		# Das Profil erst nach dem Ende des vorherigen Prozesses wieder öffnen.
+		for i in 32:
+			if not OS.is_process_running(pid) or a.abbruch:
+				break
+			await get_tree().create_timer(0.1).timeout
 	return {}
 
 
@@ -307,12 +486,14 @@ func beenden(f: Dictionary) -> void:
 
 ## Beendet ein gestartetes Programm mit allem, was dazugehört. Erst höflich, dann mit Nachdruck.
 static func gruppe_beenden(pid: int) -> void:
-	if pid > 1:
+	if pid > 1 and OS.is_process_running(pid):
 		OS.create_process("sh", ["-c", "pkill -TERM -s %d; kill -TERM -%d 2>/dev/null; sleep 3; pkill -KILL -s %d; kill -KILL -%d 2>/dev/null; true" % [pid, pid, pid, pid]])
 
 
 ## Alles beenden, was dieses Frame Office gestartet hat (beim Schließen der App)
 func alle_beenden() -> void:
+	for a: Dictionary in _starts.values():
+		a.abbruch = true
 	for pid in _gestartet:
 		gruppe_beenden(pid)
 	_gestartet.clear()
@@ -321,10 +502,12 @@ func alle_beenden() -> void:
 ## Was für ein Programm ist das? "video", "musik", "spiel", "text" (Chat, Karten, Büro) oder "" (unbekannt)
 const VIDEOPROGRAMME := ["org.videolan.VLC", "io.freetubeapp.FreeTube", "org.jellyfin", "io.mpv.Mpv", "io.github.celluloid_player", "com.github.rafostar.Clapper", "tv.kodi", "tv.plex", "org.gnome.Totem", "org.kde.haruna", "rocks.shy.VacuumTube"]
 const MUSIKSEITEN := ["spotify-web", "youtube-music", "soundcloud"]
-const TEXTSEITEN := ["discord", "whatsapp", "karten", "github-konto", "spotify-konto"]
+const TEXTSEITEN := ["discord", "whatsapp", "karten", "github-konto", "chatgpt", "claude", "claude-konto"]
 
 
 static func art_von(p: Dictionary) -> String:
+	if p.has("art") and p.art in ["video", "musik", "text", "spiel"]:
+		return p.art
 	if String(p.get("id", "")).begins_with("test:"):
 		return "spiel"
 	if p.get("web"):
@@ -338,7 +521,7 @@ static func art_von(p: Dictionary) -> String:
 	return "video" if VIDEOPROGRAMME.any(func(x: String) -> bool: return x in String(p.get("befehl", ""))) or p.get("id", "") == "youtube" else ""
 
 
-const WEB_BROWSER := ["com.google.Chrome.desktop", "google-chrome.desktop", "org.chromium.Chromium.desktop", "chromium.desktop"]
+const WEB_BROWSER := ["com.google.Chrome.desktop", "google-chrome.desktop", "google-chrome-stable.desktop", "org.chromium.Chromium.desktop", "chromium.desktop", "chromium-browser.desktop", "com.brave.Browser.desktop", "brave-browser.desktop"]
 
 
 ## Nur https und nur Zeichen, die in Adressen gehören
@@ -346,14 +529,32 @@ static func adresse_ok(a: String) -> bool:
 	return a.length() < 400 and RegEx.create_from_string("^https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%?=&+#-]*)?$").search(a) != null
 
 
-## Web-App als eigenes Fenster in Chrome oder Chromium, jede mit eigenem Profil. Leer, wenn keiner da ist.
+## Kontoadressen sind länger als die kurzen, öffentlichen URLs im FruitBasket-Katalog.
+static func anmeldung_ok(a: String) -> bool:
+	return a.length() <= 8192 and RegEx.create_from_string("^https://(claude\\.ai|claude\\.com|platform\\.claude\\.com)/[A-Za-z0-9._~/%?=&+#,:;@!()*-]+$").search(a) != null
+
+
 func web_app(e: Dictionary) -> Dictionary:
-	var b := browser(e, RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true))
-	if b.is_empty():
+	var profil := RegEx.create_from_string("[^a-z0-9-]").sub(String(e.id).trim_prefix("web:").to_lower(), "", true)
+	if not profil:
 		return {}
+	var b := browser(e, profil)
 	var w := e.duplicate()
-	w["befehl"] = "%s --app=%s" % [b.befehl, _q(e.web)]
-	return w
+	w["klasse"] = "FrameOffice-" + profil
+	if b:
+		w["befehl"] = "%s --class=%s --disable-background-mode --app=%s" % [b.befehl, _q(w.klasse), _q(e.web)]
+		return w
+	# Firefox bekommt ebenfalls ein eigenes Profil. Kein Aufruf über xdg-open,
+	# der nur einen neuen Tab in einem unbeteiligten Browser öffnen könnte.
+	for p in liste():
+		if p.id in ["org.mozilla.firefox.desktop", "firefox.desktop", "firefox-esr.desktop"]:
+			var basis := ".var/app/org.mozilla.firefox/data" if "flatpak" in p.befehl else ".local/share"
+			var ordner := OS.get_environment("HOME").path_join(basis + "/frame-office/firefox-" + profil)
+			if DirAccess.make_dir_recursive_absolute(ordner) != OK:
+				return {}
+			w["befehl"] = "%s --no-remote --profile %s --class %s --new-window %s" % [p.befehl, _q(ordner), _q(w.klasse), _q(e.web)]
+			return w
+	return {}
 
 
 ## Chrome oder Chromium mit eigenem Profil und in der Größe des Programms: {"befehl"}. Leer, wenn keiner da ist.
@@ -370,33 +571,9 @@ func browser(e: Dictionary, profil: String) -> Dictionary:
 	return {}
 
 
-## Öffnet eine Adresse im Standardbrowser und liefert dessen Fenster
-func web(adresse: String) -> Dictionary:
-	var aus := []
-	OS.execute("sh", ["-c", "xdg-settings get default-web-browser 2>/dev/null"], aus)
-	var id := "".join(aus).strip_edges()
-	var b := {}
-	for e in liste():
-		if e.id == id or (b.is_empty() and "WebBrowser" in e.art):
-			b = e
-			if e.id == id:
-				break
-	if b.is_empty():
-		return {}
-	var f := await starten(b, adresse)
-	if f:
-		return f
-	# Läuft der Browser schon, öffnet er nur einen Tab in seinem alten Fenster
-	for w in await Fenster.liste():
-		var s := (String(w.klasse) + " " + String(w.titel)).to_lower()
-		if ["firefox", "chrom", "brave", "falkon", "vivaldi", "zen", "librewolf"].any(func(n: String) -> bool: return n in s):
-			return w
-	return {}
-
-
 # ------------------------------------------------------------------ Startseite
 func auf_startseite() -> Array:
-	return Einst.hole("programme")
+	return (Einst.hole("programme") as Array).filter(func(e: Dictionary) -> bool: return e.get("id", "") not in SPOTIFY_LINUX)
 
 
 ## Der Linux-Desktop als Programm

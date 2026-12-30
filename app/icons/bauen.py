@@ -56,6 +56,9 @@ icon("einstellungen", "#a3abba", "#565e6e",
 icon("claude", "#f2b48c", "#c25a34",
      f'<path d="M66 62 H190 Q212 62 212 84 V150 Q212 172 190 172 H128 L88 208 V172 H66 Q44 172 44 150 V84 Q44 62 66 62 Z" fill="{W}"/>'
      + "".join(f'<circle cx="{x}" cy="117" r="11" fill="#c25a34"/>' for x in (92, 128, 164)))
+icon("chatgpt", "#20b696", "#086657",
+     strich("M89 180 L64 203 V164 Q41 149 41 119 C41 78 79 48 128 48 C177 48 215 78 215 119 C215 160 177 190 128 190 Q107 190 89 180 Z", 13)
+     + strich("M86 118 H100 L112 94 L130 142 L144 110 L153 118 H170", 11))
 icon("programme", "#30343f", "#12141a",
      "".join(f'<rect x="{58 + c * 76}" y="{58 + r * 76}" width="62" height="62" rx="16" fill="{f}"/>' for r, c, f in ((0, 0, "#ff8a3c"), (0, 1, "#5aa9ff"), (1, 0, "#4fd08a")))
      + strich("M165 142 V188 M142 165 H188", 14))

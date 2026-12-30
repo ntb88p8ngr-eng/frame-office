@@ -190,7 +190,7 @@ func schweben(fenster_: Dictionary, programm: Dictionary) -> void:
 	s.geschlossen.connect(func(_s: SchwebeSchirm) -> void: _schweben_weg(s))
 	s.auf_monitor.connect(func(_s: SchwebeSchirm) -> void:
 		_schweben_weg(s)
-		_os_im_blick().oeffnen("fenster", fenster_))
+		_os_im_blick().anzeigen(fenster_))
 	schwebende.append(s)
 	_schirme_sammeln()
 
@@ -253,18 +253,10 @@ func desktop() -> void:
 	os_.programm(Programme.desktop(), true)
 
 
-## Eine Webseite im Standardbrowser, als schwebendes Fenster vor dem Chef
+## Anmeldung mit einem eigenen Browserfenster auf dem gerade benutzten Bildschirm.
 func web_fenster(adresse: String) -> void:
-	os_.hinweis("Browser", "Der Browser geht auf. Sein Fenster kommt gleich vor dich.")
-	var e: Dictionary = await Programme.web(adresse)
-	if e.is_empty():
-		os_.hinweis("Browser", "Ich finde kein Browserfenster. Ist auf der Brille ein Browser installiert?", "", Callable(), 9)
-		return
-	for s in schwebende:
-		if s.programm.get("id", "") == "webseite":
-			s.vor_blick()
-			return
-	schweben(e, {"id": "webseite", "name": "Browser", "befehl": ""})
+	_os_im_blick().webapp({"id": "web:claude-konto", "name": "Claude-Anmeldung", "anmeldung": true,
+		"web": adresse, "symbol": "kachel:chat:c25a34"})
 
 
 func bild_aufhaengen(pfad: String) -> void:
@@ -412,7 +404,7 @@ func koppeln(s: Schirm, o: ChefOS) -> void:
 func _reste_melden() -> void:
 	var n := 0
 	for a in await Aufgaben.liste():
-		if a.art == "eigen" and not a.fenster:
+		if a.art == "eigen" and Aufgaben.aufraeumbar(a):
 			n += 1
 	if n:
 		os_.hinweis("Taskmanager", "Ein Programm läuft noch unsichtbar im Hintergrund." if n == 1 else "%d Programme laufen noch unsichtbar im Hintergrund." % n, "Ansehen", func() -> void: os_.oeffnen("aufgaben"), 14)

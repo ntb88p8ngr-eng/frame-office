@@ -1,7 +1,7 @@
 /* fenster: listet Linux-Fenster (X11) und spiegelt eines davon für Frame Office.
  *
- *   fenster liste
- *       je Zeile: display \t id \t breite \t hoehe \t klasse \t titel
+ *   fenster liste|alles [DISPLAY]
+ *       display, id, breite, hoehe, klasse, titel, pid, sitzung, eltern, dialog, menue (Tab)
  *   fenster uebersicht
  *       je Bildschirm eine Zeile für die Fehlersuche
  *   fenster ablage [DISPLAY]
@@ -9,6 +9,7 @@
  *   fenster spiegeln DISPLAY ID PFAD FPS
  *       schreibt Bilder nach PFAD.0 .. PFAD.2 (BGRX) und Angaben nach PFAD.kopf
  *       liest Eingaben von stdin:  m x y | d taste | u taste | k keysym 0/1 | r bilder_pro_s | s feinste_stufe
+ *       z XID bestätigt das angezeigte Bild, v aktiviert das Ziel, l lässt alle Tasten los
  *       meldet jede Sekunde "fps BILDER MILLISEKUNDEN PROZENT": Bilder je Sekunde, Dauer eines Abgriffs, Verkleinerung
  *       endet, sobald stdin geschlossen wird oder das Fenster verschwindet
  *
@@ -48,7 +49,7 @@
 	FN(XKeysymToKeycode) FN(XGetImage) FN(XRaiseWindow) FN(XDisplayKeycodes) FN(XGetKeyboardMapping) \
 	FN(XChangeKeyboardMapping) FN(XQueryKeymap) FN(XCreatePixmap) \
 	FN(XGetTransientForHint) FN(XGetSelectionOwner) FN(XConvertSelection) FN(XCreateSimpleWindow) \
-	FN(XSetSelectionOwner) FN(XSendEvent)
+	FN(XSetSelectionOwner) FN(XSendEvent) FN(XGetInputFocus) FN(XSetInputFocus)
 X11_LISTE
 FN(XShmQueryExtension) FN(XShmCreateImage) FN(XShmAttach) FN(XShmDetach) FN(XShmGetImage)
 FN(XCompositeQueryExtension) FN(XCompositeNameWindowPixmap) FN(XCompositeRedirectWindow)
@@ -82,6 +83,7 @@ static int laden(void)
 	HOL(c, XCompositeQueryExtension); HOL(c, XCompositeNameWindowPixmap); HOL(c, XCompositeRedirectWindow);
 	HOL(x, XCreatePixmap); HOL(x, XGetTransientForHint); HOL(x, XGetSelectionOwner); HOL(x, XConvertSelection); HOL(x, XCreateSimpleWindow);
 	HOL(x, XSetSelectionOwner); HOL(x, XSendEvent);
+	HOL(x, XGetInputFocus); HOL(x, XSetInputFocus);
 	HOL(d, XDamageDestroy);
 	HOL(d, XDamageQueryExtension); HOL(d, XDamageCreate); HOL(d, XDamageSubtract);
 	HOL(r, XRenderQueryExtension); HOL(r, XRenderFindVisualFormat); HOL(r, XRenderFindStandardFormat); HOL(r, XRenderCreatePicture);
@@ -123,6 +125,51 @@ static void titel(Display *d, Window w, char *aus, size_t n)
 }
 
 static int kleinste_b = 300, kleinste_h = 200;   /* mit "alles" auch kleine und namenlose Fenster */
+static unsigned long prozess(Display *, Window);
+
+static int hat_atom(Display *d, Window w, const char *liste, const char *name)
+{
+	Atom typ, gesucht = p_XInternAtom(d, name, False);
+	int form, da = 0;
+	unsigned long n, rest;
+	unsigned char *p = NULL;
+	if (p_XGetWindowProperty(d, w, p_XInternAtom(d, liste, False), 0, 32, False, XA_ATOM,
+				&typ, &form, &n, &rest, &p) == Success && p) {
+		for (unsigned long i = 0; form == 32 && i < n; i++)
+			if (((Atom *)p)[i] == gesucht) da = 1;
+		p_XFree(p);
+	}
+	return da;
+}
+
+static int dialog(Display *d, Window w, Window *eltern)
+{
+	*eltern = None;
+	return (p_XGetTransientForHint(d, w, eltern) && *eltern) ||
+		hat_atom(d, w, "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_DIALOG") ||
+		hat_atom(d, w, "_NET_WM_STATE", "_NET_WM_STATE_MODAL");
+}
+
+/* Manche Fensterverwalter legen einen unbenannten Rahmen um das eigentliche Programm.
+ * WM_STATE sitzt auf dem Client. Nur bei einem Rahmen nach innen gehen. */
+static Window client(Display *d, Window w)
+{
+	if (prozess(d, w)) return w;
+	Window r, e, *k = NULL, gefunden = w;
+	unsigned n = 0;
+	if (!p_XQueryTree(d, w, &r, &e, &k, &n)) return w;
+	Atom stand = p_XInternAtom(d, "WM_STATE", False), typ;
+	for (unsigned i = 0; i < n; i++) {
+		int form;
+		unsigned long zahl, rest;
+		unsigned char *p = NULL;
+		int ok = p_XGetWindowProperty(d, k[i], stand, 0, 0, False, AnyPropertyType, &typ, &form, &zahl, &rest, &p);
+		if (p) p_XFree(p);
+		if (ok == Success && typ == stand) { gefunden = k[i]; break; }
+	}
+	if (k) p_XFree(k);
+	return gefunden;
+}
 
 static int ausgeben(Display *d, const char *dn, Window w)
 {
@@ -130,6 +177,13 @@ static int ausgeben(Display *d, const char *dn, Window w)
 	fehler = 0;
 	if (!p_XGetWindowAttributes(d, w, &a) || fehler || a.map_state != IsViewable || a.class != InputOutput) return 0;
 	if (a.width < kleinste_b || a.height < kleinste_h) return 0;
+	if (!a.override_redirect) {
+		Window innen = client(d, w);
+		if (innen != w) {
+			w = innen;
+			if (!p_XGetWindowAttributes(d, w, &a) || a.map_state != IsViewable) return 0;
+		}
+	}
 	char t[512], k[256] = "";
 	XClassHint h = {0};
 	titel(d, w, t, sizeof t);
@@ -143,7 +197,12 @@ static int ausgeben(Display *d, const char *dn, Window w)
 		if (kleinste_b > 100) return 0;
 		snprintf(t, sizeof t, "Fenster");
 	}
-	printf("%s\t0x%lx\t%d\t%d\t%s\t%s\n", dn, w, a.width, a.height, k, t);
+	unsigned long pid = prozess(d, w);
+	pid_t sid = pid && pid <= INT32_MAX ? getsid((pid_t)pid) : 0;
+	Window eltern;
+	int dlg = dialog(d, w, &eltern);
+	printf("%s\t0x%lx\t%d\t%d\t%s\t%s\t%lu\t%ld\t0x%lx\t%d\t%d\n",
+		dn, w, a.width, a.height, k, t, pid, (long)(sid > 0 ? sid : 0), eltern, dlg, a.override_redirect);
 	return 1;
 }
 
@@ -175,12 +234,19 @@ static int zaehlen(Display *d, Window w, int tiefe, int *alle, int *sichtbar)
 	return 0;
 }
 
-static int liste(int uebersicht)
+static int liste(int uebersicht, const char *nur)
 {
+	if (nur) {       /* gamescope kennt sein DISPLAY, auch ohne Socket-Datei in /tmp */
+		alarm(2);
+		Display *d = p_XOpenDisplay(nur);
+		if (!d) return 2;
+		baum(d, nur, p_XDefaultRootWindow(d), 0);
+		return 0;
+	}
 	DIR *o = opendir("/tmp/.X11-unix");
 	struct dirent *e;
-	int kinder = 0;
-	if (!o) return 0;
+	int kinder = 0, fehler = 0;
+	if (!o) return 2;
 	while ((e = readdir(o))) {
 		int nr;
 		char rest;
@@ -199,13 +265,18 @@ static int liste(int uebersicht)
 				printf("Bildschirm %s: %s, %d Fenster, %d sichtbar\n", dn, d ? "offen" : "verschlossen", alle, sichtbar);
 			} else if (d) baum(d, dn, p_XDefaultRootWindow(d), 0);
 			fflush(stdout);
-			_exit(0);
+			_exit(d ? 0 : 2);
 		}
 		if (k > 0) kinder++;
+		else fehler = 1;
 	}
 	closedir(o);
-	while (kinder-- > 0) wait(NULL);
-	return 0;
+	if (!kinder) return 2;
+	while (kinder-- > 0) {
+		int status;
+		if (wait(&status) < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) fehler = 1;
+	}
+	return fehler ? 2 : 0;
 }
 
 static double jetzt(void)
@@ -216,7 +287,7 @@ static double jetzt(void)
 }
 
 /* breite, hoehe: Maß des Bildes; voll_b, voll_h: Maß des Fensters. Das Bild ist kleiner, solange sich viel bewegt. */
-struct kopf { uint32_t magie, nummer, platz, breite, hoehe, voll_b, voll_h, summe; };
+struct kopf { uint32_t magie, nummer, platz, breite, hoehe, voll_b, voll_h, summe, ziel; };
 
 static struct { int fd; uint8_t *p; size_t n; } puffer[3];
 static char pfad[400];
@@ -354,29 +425,106 @@ static void taste(Display *d, unsigned long k, int an)
 	if (n_gedrueckt < 256) { gedrueckt[n_gedrueckt].sym = k; gedrueckt[n_gedrueckt++].code = c; }
 }
 
+static Window oberstes(Display *, Window);
+static int gehoert(Display *, Window, Window, Window, int);
+static int mx, my, ort_da, tasten[8], codes[256];
+static Window bestaetigt;
+
+/* XTest klickt auf dem ganzen Display. Nach einem Fensterwechsel erst den richtigen
+ * Client aktivieren, dann die Stelle prüfen. Ein eigenes Klappmenü bleibt vorne. */
+static int aktivieren(Display *d, Window w)
+{
+	Window oben = oberstes(d, w), fokus;
+	int zurueck;
+	p_XGetInputFocus(d, &fokus, &zurueck);
+	if (fokus == w || (fokus > PointerRoot && oberstes(d, fokus) == oben)) return 1;
+	p_XRaiseWindow(d, oben);
+	p_XSetInputFocus(d, w, RevertToParent, CurrentTime);
+	p_XGetInputFocus(d, &fokus, &zurueck);
+	return fokus == w || (fokus > PointerRoot && oberstes(d, fokus) == oben);
+}
+
+static int klickbar(Display *d, Window w)
+{
+	if (!ort_da || !p_motion) return 0;
+	Window r = p_XDefaultRootWindow(d), oben = oberstes(d, w), c;
+	int x, y;
+	for (int i = 0; i < 2; i++) {
+		if (!p_XTranslateCoordinates(d, w, r, mx, my, &x, &y, &c)) return 0;
+		if (c == oben) {
+			if (!aktivieren(d, w)) return 0;
+		} else {
+			XWindowAttributes a;
+			if (!c || !p_XGetWindowAttributes(d, c, &a)) return 0;
+			if (!a.override_redirect || !gehoert(d, c, w, oben, 1)) {
+				if (i) return 0;
+				p_XRaiseWindow(d, oben);
+				continue;
+			}
+		}
+		if (x < 0 || y < 0 || x >= DisplayWidth(d, DefaultScreen(d)) || y >= DisplayHeight(d, DefaultScreen(d))) return 0;
+		return p_motion(d, -1, x, y, 0);
+	}
+	return 0;
+}
+
+static void loslassen(Display *d)
+{
+	for (int i = 1; i < 8; i++) if (tasten[i]) p_button(d, (unsigned)i, False, 0);
+	for (int i = 1; i < 256; i++) if (codes[i]) p_key(d, (unsigned)i, False, 0);
+	while (n_gedrueckt) p_key(d, gedrueckt[--n_gedrueckt].code, False, 0);
+	memset(tasten, 0, sizeof tasten);
+	memset(codes, 0, sizeof codes);
+	bestaetigt = None;
+	ort_da = 0;
+	p_XFlush(d);
+}
+
 static void eingabe(Display *d, Window w, char *z)
 {
 	int a, b;
 	unsigned long k;
-	if (sscanf(z, "m %d %d", &a, &b) == 2 && p_motion) {
+	if (sscanf(z, "z %lu", &k) == 1) {
+		/* Erst wenn Godot das erste Bild des Dialogs anzeigt, darf er Eingaben bekommen. */
+		if (k == w) {
+			bestaetigt = w;
+			XWindowAttributes attr;
+			if (!ort_da && p_XGetWindowAttributes(d, w, &attr)) {
+				mx = attr.width / 2;
+				my = attr.height / 2;
+				ort_da = 1;
+			}
+		}
+	} else if (z[0] == 'l') {
+		loslassen(d);
+	} else if (bestaetigt != w && z[0] != 'r' && z[0] != 's' && z[0] != 'v') {
+		return;
+	} else if (sscanf(z, "m %d %d", &a, &b) == 2 && p_motion) {
 		int x, y;
 		Window c;
+		mx = a; my = b; ort_da = 1;
 		if (p_XTranslateCoordinates(d, w, p_XDefaultRootWindow(d), a, b, &x, &y, &c)) p_motion(d, -1, x, y, 0);
-	} else if (sscanf(z, "d %d", &a) == 1 && p_button) {
+	} else if (sscanf(z, "d %d", &a) == 1 && p_button && a > 0 && a < 8 && klickbar(d, w)) {
+		tasten[a] = 1;
 		p_button(d, (unsigned)a, True, 0);
-	} else if (sscanf(z, "u %d", &a) == 1 && p_button) {
+	} else if (sscanf(z, "u %d", &a) == 1 && p_button && a > 0 && a < 8 && tasten[a]) {
+		tasten[a] = 0;
 		p_button(d, (unsigned)a, False, 0);
 	} else if (sscanf(z, "k %lu %d", &k, &b) == 2 && p_key) {
-		taste(d, k, b != 0);
+		if (b ? aktivieren(d, w) : n_gedrueckt > 0) taste(d, k, b != 0);
 	} else if (sscanf(z, "c %d %d", &a, &b) == 2 && p_key && a > 7 && a < 256) {
-		p_key(d, (unsigned)a, b != 0, 0);           /* Taste nach ihrer Stelle: für gestreamte PCs, die ihre eigene Belegung haben */
+		if (b ? aktivieren(d, w) : codes[a]) {
+			codes[a] = b != 0;
+			p_key(d, (unsigned)a, b != 0, 0);
+		}
 	} else if (sscanf(z, "r %d", &a) == 1) {
 		if (a >= 1 && a <= 120) takt = 1.0 / a;
 	} else if (sscanf(z, "s %d", &a) == 1) {
 		feinste = a < 0 ? 0 : a >= STUFEN ? STUFEN - 1 : a;
 		if (stufe < feinste) stufe = feinste;
 	} else if (z[0] == 'v') {
-		p_XRaiseWindow(d, w);
+		p_XRaiseWindow(d, oberstes(d, w));
+		aktivieren(d, w);
 	}
 	p_XFlush(d);
 }
@@ -464,11 +612,37 @@ static unsigned long prozess(Display *d, Window w)
 	return e;
 }
 
+/* Modale Fenster werden selbst gespiegelt, auch wenn sie seitlich neben dem
+ * Hauptfenster stehen. Bei fehlendem WM_TRANSIENT_FOR nur derselbe Prozess
+ * und ein ausdrückliches Dialogmerkmal. Ein anderer Browser-Tab reicht nie. */
+static Window dialogziel(Display *d, Window haupt)
+{
+	Window root = p_XDefaultRootWindow(d), r, e, *k = NULL, ziel = haupt;
+	unsigned n = 0;
+	if (!p_XQueryTree(d, root, &r, &e, &k, &n)) return haupt;
+	unsigned long pid = prozess(d, haupt);
+	Window rahmen = oberstes(d, haupt);
+	for (unsigned i = 0; i < n; i++) {
+		XWindowAttributes a;
+		if (k[i] == rahmen || !p_XGetWindowAttributes(d, k[i], &a) || a.map_state != IsViewable ||
+			a.class != InputOutput || a.override_redirect || a.width < 80 || a.height < 44) continue;
+		Window f = client(d, k[i]), von;
+		if (!dialog(d, f, &von)) continue;
+		if (von && von != root) {
+			if (von != haupt && von != rahmen && von != ziel) continue;
+		} else if (!pid || prozess(d, f) != pid) continue;
+		ziel = f;
+	}
+	if (k) p_XFree(k);
+	fehler = 0;
+	return ziel;
+}
+
 static void bei_weg(Display *d, struct beifenster *f)
 {
 	if (f->bild) p_XRenderFreePicture(d, f->bild);
 	if (f->pix) p_XFreePixmap(d, f->pix);
-	if (f->dmg) p_XDamageDestroy(d, f->dmg);
+	if (f->dmg && p_XDamageDestroy) p_XDamageDestroy(d, f->dmg);
 	memset(f, 0, sizeof *f);
 }
 
@@ -566,6 +740,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 {
 	Display *d = p_XOpenDisplay(dn);
 	if (!d) { puts("fehler Display nicht erreichbar"); return 1; }
+	Window haupt = w;
 	XWindowAttributes a;
 	if (!p_XGetWindowAttributes(d, w, &a) || fehler) { puts("fehler Fenster nicht gefunden"); return 1; }
 	int kfd, e0, e1, dmg_ev = -1;
@@ -577,6 +752,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 	}
 	snprintf(s, sizeof s, "%s.kopf", pfad);
 	kfd = open(s, O_RDWR | O_CREAT | O_TRUNC, 0600);
+	if (kfd < 0) { puts("fehler Bildspeicher nicht verfügbar"); return 1; }
 
 	p_XSelectInput(d, w, StructureNotifyMask);
 	int comp = p_XCompositeQueryExtension && p_XCompositeQueryExtension(d, &e0, &e1);
@@ -604,7 +780,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 	a_voll = p_XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False);
 	int voll_ist = ist_voll(d, w), voll_soll = -1;
 	int voll_h = 0;
-	double voll_seit = 0;
+	double voll_seit = 0, dialog_pruefen = 0;
 	char zeile[256];
 	size_t zl = 0;
 	fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
@@ -633,7 +809,16 @@ static int spiegeln(const char *dn, Window w, double fps)
 			XEvent ev;
 			p_XNextEvent(d, &ev);
 			if (ev.type == DestroyNotify || ev.type == UnmapNotify) {
-				if (ev.xdestroywindow.window == w) { puts("ende Fenster geschlossen"); return 0; }
+				if (ev.type == DestroyNotify && ev.xdestroywindow.window == haupt) {
+					loslassen(d); puts("ende Fenster geschlossen"); return 0;
+				}
+				if (ev.type == UnmapNotify && ev.xunmap.window == w) {
+					Window alt = bestaetigt;
+					loslassen(d);
+					bestaetigt = alt;
+					neu = 1;
+				}
+				dialog_pruefen = 0;
 				umschau = schmutz = 1;
 			} else if (ev.type == ConfigureNotify) {
 				if (ev.xconfigure.window == w && (ev.xconfigure.width != bb || ev.xconfigure.height != hh)) neu = 1;
@@ -643,9 +828,36 @@ static int spiegeln(const char *dn, Window w, double fps)
 				voll_soll = ev.xclient.data.l[0] == 2 ? !voll_ist : ev.xclient.data.l[0] == 1;
 				voll_seit = jetzt();
 			} else if (ev.type == MapNotify || ev.type == CirculateNotify || ev.type == ReparentNotify) {
+				if (ev.type == MapNotify && ev.xmap.window == w) neu = 1;
+				dialog_pruefen = 0;
 				umschau = schmutz = 1;
 			} else if (dmg_ev >= 0 && ev.type == dmg_ev + XDamageNotify) {
 				schmutz = 1;
+			}
+		}
+		/* Bei Map sofort nachsehen. Manche Programme setzen die Eigenschaften
+		 * erst danach. Im Hintergrund sehr selten nachsehen, nie Fokus stehlen. */
+		if (jetzt() >= dialog_pruefen) {
+			Window ziel = dialogziel(d, haupt);
+			dialog_pruefen = jetzt() + (takt > .1 ? 2.0 : .5);
+			if (ziel != w) {
+				loslassen(d);
+				if (dmg && p_XDamageDestroy) p_XDamageDestroy(d, dmg);
+				for (int i = 0; i < n_bei; i++) bei_weg(d, &bei[i]);
+				n_bei = 0;
+				w = ziel;
+				p_XSelectInput(d, w, StructureNotifyMask);
+				if (comp && w != haupt) p_XCompositeRedirectWindow(d, w, CompositeRedirectAutomatic);
+				dmg = dmg_ev >= 0 ? p_XDamageCreate(d, w, XDamageReportNonEmpty) : 0;
+				p_XSync(d, False);
+				fehler = 0;
+				voll_soll = -1;
+				voll_ist = ist_voll(d, w);
+				voll_h = 0;
+				printf("voll %d\n", voll_ist);
+				fflush(stdout);
+				neu = schmutz = umschau = 1;
+				naechst = 0;
 			}
 		}
 		char c[256];
@@ -655,7 +867,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 				if (c[i] == '\n') { zeile[zl] = 0; eingabe(d, w, zeile); zl = 0; }
 				else if (zl < sizeof zeile - 1) zeile[zl++] = c[i];
 			}
-		if (n == 0) return 0;
+		if (n == 0) { loslassen(d); return 0; }
 
 		double t = jetzt();
 		if (naechst > t + takt) naechst = t + takt;      /* die Bildrate wurde gerade erhöht */
@@ -664,7 +876,10 @@ static int spiegeln(const char *dn, Window w, double fps)
 		if (t >= naechst && (schmutz || dmg_ev < 0 || t > zwang || nachreichen)) {
 			if (neu) {
 				fehler = 0;
-				if (!p_XGetWindowAttributes(d, w, &a) || fehler) { puts("ende Fenster geschlossen"); return 0; }
+				if (!p_XGetWindowAttributes(d, w, &a) || fehler) {
+					if (w != haupt) { dialog_pruefen = 0; continue; }
+					loslassen(d); puts("ende Fenster geschlossen"); return 0;
+				}
 				bb = a.width; hh = a.height;
 				if (von) { p_XRenderFreePicture(d, von); von = 0; }
 				if (pix) { p_XFreePixmap(d, pix); pix = 0; }
@@ -730,8 +945,8 @@ static int spiegeln(const char *dn, Window w, double fps)
 				if (z) {
 					if ((size_t)q->bytes_per_line == zb) memcpy(z, q->data, zb * (size_t)zh_);
 					else for (int y = 0; y < zh_; y++) memcpy(z + zb * (size_t)y, q->data + q->bytes_per_line * y, zb);
-					struct kopf k = {0x46454E54, ++nummer, pl, (uint32_t)zb_, (uint32_t)zh_, (uint32_t)bb, (uint32_t)hh, 0};
-					k.summe = k.nummer ^ k.platz ^ k.breite ^ k.hoehe ^ k.voll_b ^ k.voll_h;
+					struct kopf k = {0x46454E54, ++nummer, pl, (uint32_t)zb_, (uint32_t)zh_, (uint32_t)bb, (uint32_t)hh, 0, (uint32_t)w};
+					k.summe = k.nummer ^ k.platz ^ k.breite ^ k.hoehe ^ k.voll_b ^ k.voll_h ^ k.ziel;
 					if (pwrite(kfd, &k, sizeof k, 0) != sizeof k) return 1;
 					bilder++;
 				}
@@ -759,7 +974,7 @@ static int spiegeln(const char *dn, Window w, double fps)
 		struct pollfd pf[2] = {{0, POLLIN, 0}, {ConnectionNumber(d), POLLIN, 0}};
 		double w8 = schmutz || dmg_ev < 0 ? naechst - jetzt() : .02;
 		poll(pf, 2, w8 > 0 ? (int)(w8 * 1000) + 1 : 0);
-		if ((pf[0].revents & (POLLHUP | POLLERR)) && !(pf[0].revents & POLLIN)) return 0;
+		if ((pf[0].revents & (POLLHUP | POLLERR)) && !(pf[0].revents & POLLIN)) { loslassen(d); return 0; }
 	}
 }
 
@@ -1039,14 +1254,14 @@ int main(int n, char **a)
 	if (n >= 2 && !strcmp(a[1], "mikro")) return mikro(n > 2 ? a[2] : NULL);
 	if (n == 2 && !strcmp(a[1], "mikros")) return mikros();
 	if (!laden()) { puts("fehler X11 fehlt"); return 2; }
-	if (n == 2 && !strcmp(a[1], "liste")) return liste(0);
+	if ((n == 2 || n == 3) && !strcmp(a[1], "liste")) return liste(0, n == 3 ? a[2] : NULL);
 	if (n >= 2 && !strcmp(a[1], "ablage-dienst")) return ablage_dienst(n > 2 && !strcmp(a[2], "teilen"));
 	if (n >= 2 && !strcmp(a[1], "ablage")) return ablage(n > 2 ? a[2] : NULL);
-	if (n == 2 && !strcmp(a[1], "alles")) {
+	if ((n == 2 || n == 3) && !strcmp(a[1], "alles")) {
 		kleinste_b = kleinste_h = 48;
-		return liste(0);
+		return liste(0, n == 3 ? a[2] : NULL);
 	}
-	if (n == 2 && !strcmp(a[1], "uebersicht")) return liste(1);
+	if (n == 2 && !strcmp(a[1], "uebersicht")) return liste(1, NULL);
 	if (n == 6 && !strcmp(a[1], "spiegeln")) {
 		snprintf(pfad, sizeof pfad, "%s", a[4]);
 		signal(SIGTERM, ende);

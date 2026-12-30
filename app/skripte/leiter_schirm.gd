@@ -79,12 +79,14 @@ func _auffrischen() -> void:
 				if m:
 					_kopf.add_child(UI.dehnen(TeamUI.kopf(m, 36)))
 					_kopf.add_child(TeamUI.zustand(m, 26))
+					_kopf.add_child(TeamUI.modell_knopf(flaeche, "leiter", m, true))
 					if m.zustand in ["pause", "fehler"]:
 						_kopf.add_child(UI.knopf("Weiter", func() -> void: Team.weiter(m.id), true, 23))
 					elif m.beschaeftigt():
 						_kopf.add_child(UI.knopf("Pause", func() -> void: Team.pause(m.id), false, 23))
 				else:
 					_kopf.add_child(UI.text("Büroleitung", 40, 720))
+					_kopf.add_child(TeamUI.modell_knopf(flaeche, "leiter"))
 			if m == null:
 				_tut.text = "Der Platz ist frei."
 				_lauf.text = "Setz ein Ziel, dann fängt der Büroleiter an. Er plant, stellt Leute ein, verteilt die Arbeit und meldet sich bei Fragen."

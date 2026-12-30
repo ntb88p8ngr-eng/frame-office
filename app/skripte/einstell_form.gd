@@ -45,9 +45,12 @@ func _ready() -> void:
 		add_child(TeamUI.absatz("Es ist noch kein API-Key hinterlegt. Trag ihn am Chef-PC unter Einstellungen → KI-Zugänge ein, zum Beispiel den von Anthropic.", _s - 1, 500, UI.ROT.lightened(0.25)))
 		return
 	_anbieter = "anthropic" if "anthropic" in da else da[0]
+	if Einst.hole("agent_anbieter") in da:
+		_anbieter = Einst.hole("agent_anbieter")
+		_modell = Einst.hole("agent_modell")
 	var z := UI.zeile(14)
 	add_child(z)
-	z.add_child(TeamUI.wahl(da.map(func(a: String) -> String: return Ki.ANBIETER[a].programm), da, _anbieter, func(a: String) -> void:
+	z.add_child(TeamUI.wahl(da.map(TeamUI.anbietername), da, _anbieter, func(a: String) -> void:
 		_anbieter = a
 		_modell = ""
 		_modelle(), _s - 3))
@@ -95,7 +98,7 @@ func _modelle() -> void:
 			_modellknopf.text = "Übliches Modell"
 			_meldung.text = f
 			return
-	if _modell.is_empty():
+	if _modell.is_empty() or not (Ki.modelle.get(a, []) as Array).any(func(x: Dictionary) -> bool: return x.id == _modell):
 		_modell = Ki.vorschlag(a)
 	_modellknopf.text = Ki.modellname(a, _modell) + "  ▾"
 
@@ -105,6 +108,9 @@ func _hinweis() -> void:
 
 
 func _waehlen() -> void:
+	if not Ki.modelle.has(_anbieter):
+		_modelle()
+		return
 	var v := TeamUI.fenster(_wo, minf(_wo.size.x * 0.6, 900))
 	v.add_child(UI.text("Modell", _s + 8, 700))
 	var l := UI.spalte(8)

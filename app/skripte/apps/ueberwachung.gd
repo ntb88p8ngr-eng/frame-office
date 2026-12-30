@@ -263,6 +263,7 @@ func _mehr(m: Mitarbeiter) -> void:
 	var o := UI.zeile(14)
 	o.add_child(UI.dehnen(TeamUI.kopf(m, 38)))
 	o.add_child(TeamUI.zustand(m, 25))
+	o.add_child(TeamUI.modell_knopf(self, "leiter" if m.ist_leiter() else "agent", m, true))
 	v.add_child(o)
 	var h := UI.zeile(26)
 	h.custom_minimum_size.y = 620
@@ -284,9 +285,11 @@ func _mehr(m: Mitarbeiter) -> void:
 	r.add_child(TeamUI.ueberschrift("Laufender Prompt", 23))
 	var p := TeamUI.absatz(m.prompt if m.prompt else "Noch keiner", 23, 440, Color(1, 1, 1, 0.82))
 	r.add_child(UI.rolle(p))
-	r.add_child(TeamUI.absatz("%s  ·  %s\n%s" % [m.programm, Ki.modellname(m.anbieter, m.modell), TeamUI.verbrauch(m)] + ("\n" + m.hinweis if m.hinweis else ""), 23, 500, UI.LEISE))
+	var details := TeamUI.absatz("", 23, 500, UI.LEISE)
+	r.add_child(details)
 	var schreiben := func(x: Mitarbeiter) -> void:
 		if x == m and is_instance_valid(l):
+			details.text = "%s  ·  %s\n%s" % [m.programm, Ki.modellname(m.anbieter, m.modell), TeamUI.verbrauch(m)] + ("\n" + m.hinweis if m.hinweis else "")
 			l.text = TeamUI.protokoll(m, 80, [], 900)
 	Team.geaendert.connect(schreiben)
 	fenster.tree_exited.connect(func() -> void: Team.geaendert.disconnect(schreiben))
@@ -380,7 +383,7 @@ func _projekte() -> void:
 	var h := UI.zeile(14)
 	v.add_child(h)
 	var r := LineEdit.new()
-	r.placeholder_text = "GitHub-Repo, z. B. name/spiel (freiwillig)"
+	r.placeholder_text = "GitHub-Repo, z. B. name/frame-office (freiwillig)"
 	r.text = Team.projekt.get("repo", "")
 	r.size_flags_horizontal = SIZE_EXPAND_FILL
 	h.add_child(r)
@@ -461,12 +464,9 @@ func _grenzen() -> void:
 		["Leute, die der Büroleiter ohne Rückfrage einstellt", _regler("leiter_ohne_frage", 1, 8, 1, func(w: float) -> String: return "%d" % int(w))],
 	])
 	l.add_child(TeamUI.absatz("Kosten zeigt die App nur, wenn der Anbieter sie meldet. Das ist bei Claude mit eigener Cloud-Maschine so. Beim Büroleiter, bei Gesprächen und bei anderen Programmen siehst du Tokens, ihre Kosten stehen beim Anbieter und zählen hier nicht zum Budget.", 24, 440, UI.LEISE))
-	var da := Ki.verfuegbare()
-	var leiter: Array = [["Programm", TeamUI.wahl(da.map(func(a: String) -> String: return Ki.ANBIETER[a].programm), da, Einst.hole("leiter_anbieter") if Einst.hole("leiter_anbieter") in da else da[0], func(a: String) -> void:
-		Einst.setze("leiter_anbieter", a)
-		Einst.setze("leiter_modell", ""))]] if da else []
+	var leiter: Array = [["Büroleitung", TeamUI.modell_knopf(self, "leiter", Team.leiter)], ["Neue Agents", TeamUI.modell_knopf(self, "agent")]]
 	leiter.append(["Sieht spätestens nach dem Rechten alle", _regler("leiter_takt", 5, 60, 5, func(w: float) -> String: return "%d Min." % int(w))])
-	_gruppe(l, "Büroleiter (gilt ab der nächsten Einstellung)" if da else "Büroleiter", leiter)
+	_gruppe(l, "Modelle und Büroleitung", leiter)
 	_gruppe(l, "Fragen und Stimmen", [
 		["Bei offenen Fragen ins Büro kommen nach", _regler("frage_geduld", 30, 900, 30, func(w: float) -> String: return TeamUI.dauer(int(w)))],
 		["Leute sprechen laut", UI.schalter(Einst.hole("stimme_agents"), func(w: bool) -> void: Einst.setze("stimme_agents", w))],

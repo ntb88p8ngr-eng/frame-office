@@ -654,24 +654,18 @@ func _figuren_wahl(titel: String, schluessel: String, modelle: Array, bilder: St
 func _helfer() -> void:
 	_figuren_wahl("Aussehen von ChefAI", "figur_helfer", Helfer.MODELLE, "wahl_helfer")
 	_figuren_wahl("Aussehen der Mitarbeiter", "figur_team", Figur.MODELLE, "wahl_team")
-	_gruppe("Wo er ist", [["", _wahl(["Schreibtisch", "Folgt mir", "Aus"], "helfer", ["tisch", "folgt", "aus"], 210)], ["Liest Antworten vor", _an_aus("helfer_stimme")]])
-	var m := [["Schnellstes", ""]]
-	for x: Dictionary in Ki.modelle.get(HelferKopf.anbieter(), []):
-		m.append([x.name, x.id])
-	if m.size() > 1:
-		var r := _raster(3)
-		for a: Array in m.slice(0, 9):
-			r.add_child(_kachel(a[0], Einst.hole("helfer_modell") == a[1], func() -> void:
-				Einst.setze("helfer_modell", a[1])
-				zeigen("helfer")))
-		_gruppe("Modell", [["", r]])
+	_gruppe("ChefAI", [
+		["Standort", _wahl(["Schreibtisch", "Folgt mir", "Aus"], "helfer", ["tisch", "folgt", "aus"], 180)],
+		["Anbieter und Modell", TeamUI.modell_knopf(self, "helfer")],
+		["Antworten", _wahl(["Nur Text", "Über OpenAI vorlesen"], "helfer_stimme", [false, true], 190)]])
+	_inhalt.add_child(TeamUI.absatz("Beim Vorlesen sendet ChefAI Antworttexte an OpenAI. Dafür brauchst du einen OpenAI-API-Key. Es können Kosten entstehen. Mikrofon und Stimmen der Agents bleiben unabhängig.", 25, 440, UI.LEISE))
 	_gruppe("Linux und Büro", [["Ohne Rückfrage handeln", _an_aus("helfer_ohne_nachfrage")]])
 	_inhalt.add_child(TeamUI.absatz("Einfache lesende Befehle laufen immer sofort. Mit diesem Schalter startet er auch andere Befehle, schreibt Dateien und vergibt bezahlte Aufträge, ohne zu fragen. Löschen, Systemeingriffe, Downloads, Umleitungen in Dateien, geschützte Dateien und Entlassungen fragen immer nach.", 25, 440, UI.LEISE))
 
 
 func _zugaenge() -> void:
 	_inhalt.add_child(Zugaenge.new())
-	_inhalt.add_child(TeamUI.absatz("Mikrofon und gesprochene Antworten laufen über den OpenAI-Key. Ohne ihn bleibt das Mikrofon ausgeblendet.", 25, 440, UI.LEISE))
+	_inhalt.add_child(TeamUI.absatz("Die Spracherkennung läuft lokal oder über OpenAI. Zum Vorlesen braucht ChefAI deinen OpenAI-Key. Du kannst es unter ChefAI und Figuren einschalten.", 25, 440, UI.LEISE))
 
 
 ## Übernimmt Werte, die anderswo geändert wurden (Bedienfeld, anderer Monitor)

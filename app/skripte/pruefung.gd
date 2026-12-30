@@ -546,7 +546,34 @@ class MitschriftQuelle:
 
 
 ## Taskmanager: Zuordnung an einer nachgestellten Prozessliste
+func _chefos() -> void:
+	var zeilen := Fenster.auswerten(":7\t0x1\t1280\t720\tFrameOffice-twitch\tTwitch\t80\t70\t0x0\t0\t0\n" +
+		":8\t0x1\t1920\t1080\tChrome\tFremd\t11\t10\t0x0\t0\t0\n" +
+		":7\t0x2\t380\t210\tFrameOffice-twitch\tDialog\t80\t70\t0x1\t1\t0\n" +
+		":7\t0x3\t2500\t1600\tChrome\tMenü\t80\t70\t0x1\t0\t1\n")
+	var start := {"web": "https://www.twitch.tv", "klasse": "FrameOffice-twitch"}
+	_soll("Fenster nach Sitzung statt Größe", Programme.auswahl(zeilen, {}, ":7", 70, start, false, 0) == zeilen[0])
+	_soll("Nur neue Fenster desselben Profils", Programme.auswahl(zeilen, {":7/0x1": true}, ":7", 70, start, false, 0) == zeilen[2])
+	_soll("Keine Eingaben an einen fremden Browser", not Programme.auswahl(zeilen, {}, ":8", 70, start, false, 0))
+	_soll("Wiederverwendete XID mit anderer PID", not Programme.gleich(zeilen[0], zeilen[0].merged({"xpid": 99}, true)))
+	var f := zeilen[0].merged({"app": start})
+	_soll("Kein fremder Musikspieler", Steuerung._passend(f, [{"id": "org.mpris.MediaPlayer2.chromium.instance11"}]).is_empty())
+	_soll("Passender Musikspieler", not Steuerung._passend(f, [{"id": "org.mpris.MediaPlayer2.chromium.instance80"}]).is_empty())
+	var link := "https://claude.ai/oauth/authorize?code_challenge=" + "a".repeat(900) + "&state=probe"
+	_soll("Nur vollständige Anmeldelinks", Abo.anmeldelink(link).is_empty() and Abo.anmeldelink("Login " + link + "\n") == link)
+	_soll("Fremde Anmeldeseiten ablehnen", not Programme.anmeldung_ok(link.replace("claude.ai", "claude.ai.example.org")))
+	var app: AppBasis = load("res://skripte/apps/chatgpt.gd").new()
+	_soll("ChatGPT im eigenen Profil", app.vorgabe().id == "web:chatgpt" and app.vorgabe().web == "https://chatgpt.com/")
+	app.free()
+	_soll("Eigene App als Projekt", Team.art_raten("Bitte Chef-OS erweitern") == "office" and Team.art_raten("Frame Office verbessern") == "office" and Projekt.art({"art": "office"}) == "office")
+	_soll("Office-Kontext statt Spielvorgaben", Werk.REGEL_OFFICE in Werk.fuer_art(WerkCloud.SYSTEM, "office") and Werk.REGEL_SPIEL not in Werk.fuer_art(WerkSchleife.SYSTEM, "office"))
+	var rest := {"art": "eigen", "system": false, "name": "Browser", "fenster": {}, "seit": 80, "geprueft": false}
+	_soll("Unvollständige Fensterliste schützt laufende Apps", not Aufgaben.aufraeumbar(rest))
+	_soll("Startphase geschützt", not Aufgaben.aufraeumbar(rest.merged({"geprueft": true, "seit": 2}, true)))
+
+
 func _aufgaben() -> void:
+	_chefos()
 	var roh := "1000\n==\n" + "\n".join(["10 1 1000 900 0.5 9000 steam steam -tenfoot", "20 1 1000 60 2.0 50000 gamescope gamescope --backend headless -W 1 -- sh -c flatpak run org.example.Malen",
 		"21 20 1000 60 3.0 90000 malen /app/bin/malen", "30 1 1000 50 1.0 40000 gamescope gamescope --backend headless -- xclock", "31 30 1000 50 1.0 20000 xclock xclock", "40 1 1000 50 1.0 20000 bwrap bwrap --args", "41 40 1000 50 9.0 70000 radio radio", "50 1 0 5 0 10 root root"]) + \
 		"\n==\n30\tUhr\tD::5\t\n31\tUhr\tD::9\t\n==\n40 41 org.example.Radio\n"

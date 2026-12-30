@@ -13,6 +13,8 @@ var fehler := ""
 var _prueft := false
 var _anmeldung := 0
 var _adresse := ""
+var _link := ""
+var versuch := 0
 
 
 func _ready() -> void:
@@ -73,7 +75,7 @@ func text() -> String:
 	if beschaeftigt == "laedt":
 		return "Claude Code wird geladen …"
 	if beschaeftigt == "meldet an":
-		return "Melde dich im Browserfenster an. Danach geht es hier von selbst weiter."
+		return "Melde dich im Browserfenster an. Danach geht es hier von selbst weiter." if _link else "Warte auf den Anmeldelink von Claude Code …"
 	return {"prueft": "Prüfe …", "fehlt": "Claude Code ist noch nicht installiert.", "abgemeldet": "Installiert, aber noch nicht angemeldet.",
 		"bereit": "Angemeldet%s." % (" mit Claude " + plan.capitalize() if plan else "")}[stand]
 
@@ -100,27 +102,71 @@ func anmelden(oeffnen: Callable) -> void:
 	if beschaeftigt or programm().is_empty():
 		return
 	beschaeftigt = "meldet an"
+	versuch += 1
 	fehler = ""
 	geaendert.emit()
 	var o := ProjectSettings.globalize_path(KiAbo.ORDNER)
 	DirAccess.make_dir_recursive_absolute(o)
-	_adresse = o.path_join("anmelden-%d" % OS.get_process_id())
-	DirAccess.remove_absolute(_adresse)
-	_anmeldung = OS.create_process("env", umgebung() + PackedStringArray(["BROWSER=" + Programme.skript("adresse-merken.sh"), "FRAME_OFFICE_ADRESSE=" + _adresse, "timeout", "600", programm(), "auth", "login"]))
-	if _anmeldung <= 0:
+	_adresse = o.path_join("anmelden-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
+	var prozess := OS.execute_with_pipe("env", umgebung() + PackedStringArray(["BROWSER=" + Programme.skript("adresse-merken.sh"), "FRAME_OFFICE_ADRESSE=" + _adresse, "timeout", "600", programm(), "auth", "login"]), false)
+	var pid := int(prozess.get("pid", 0))
+	_anmeldung = pid
+	if pid <= 0:
 		_anmeldung_ende("Claude Code ließ sich nicht starten.")
 		return
-	var geoeffnet := false
-	while _anmeldung > 0 and OS.is_process_running(_anmeldung):
-		if not geoeffnet and FileAccess.file_exists(_adresse):
-			var a := FileAccess.get_file_as_string(_adresse).strip_edges()
-			if a.begins_with("https://claude.ai/") or a.begins_with("https://claude.com/") or a.begins_with("https://platform.claude.com/"):
-				geoeffnet = true
-				oeffnen.call(a)
+	var bis := Time.get_ticks_msec() + 25000
+	var ausgabe := {"stdio": "", "stderr": ""}
+	while _anmeldung == pid and OS.is_process_running(pid):
+		var a := ""
+		if FileAccess.file_exists(_adresse):
+			a = FileAccess.get_file_as_string(_adresse).strip_edges()
 			DirAccess.remove_absolute(_adresse)
-		await get_tree().create_timer(0.3).timeout
-	if _anmeldung > 0:
+		# Manche Versionen schreiben die URL nur auf die Konsole. Nie in ein Log übernehmen.
+		for kanal: String in ausgabe:
+			var daten := (prozess[kanal] as FileAccess).get_buffer(16384)
+			if not _link and daten.size() and not Programme.anmeldung_ok(a):
+				ausgabe[kanal] = (ausgabe[kanal] + daten.get_string_from_ascii()).right(24576)
+				a = anmeldelink(ausgabe[kanal])
+		if not _link:
+			if Programme.anmeldung_ok(a):
+				_link = a
+				ausgabe = {"stdio": "", "stderr": ""}
+				erneut(oeffnen)
+				geaendert.emit()
+			elif Time.get_ticks_msec() > bis:
+				OS.create_process("kill", [str(pid)])
+				_anmeldung_ende("Claude Code hat keinen gültigen Anmeldelink geliefert. Prüfe Verbindung und Installation und versuch es erneut.")
+				return
+		await get_tree().create_timer(0.15).timeout
+	if _anmeldung == pid:
 		_anmeldung_ende("")
+
+
+static func anmeldelink(text_: String) -> String:
+	# Erst eine abgeschlossene Zeile übernehmen, nie ein abgeschnittenes OAuth-Token.
+	for m in RegEx.create_from_string("https://[^\\s\\x1b]+(?=[\\s\\x1b])").search_all(text_):
+		var url := m.get_string()
+		var pfad := url.get_slice("?", 0)
+		if Programme.anmeldung_ok(url) and ("oauth" in pfad or "authorize" in pfad) and "state=" in url:
+			return url
+	return ""
+
+
+func link_da() -> bool:
+	return _anmeldung > 0 and not _link.is_empty()
+
+
+func aktive_adresse() -> String:
+	return _link if link_da() else ""
+
+
+func erneut(oeffnen: Callable) -> void:
+	if not link_da():
+		return
+	if oeffnen.is_valid():
+		oeffnen.call(_link)
+	elif get_tree().current_scene and get_tree().current_scene.has_method("web_fenster"):
+		get_tree().current_scene.web_fenster(_link)
 
 
 func anmeldung_abbrechen() -> void:
@@ -131,6 +177,7 @@ func anmeldung_abbrechen() -> void:
 
 func _anmeldung_ende(f: String) -> void:
 	_anmeldung = 0
+	_link = ""
 	beschaeftigt = ""
 	fehler = f
 	DirAccess.remove_absolute(_adresse)
@@ -148,4 +195,5 @@ func abmelden() -> void:
 
 func _exit_tree() -> void:
 	if _anmeldung > 0:
+		DirAccess.remove_absolute(_adresse)
 		OS.create_process("kill", [str(_anmeldung)])

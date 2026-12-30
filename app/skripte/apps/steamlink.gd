@@ -151,7 +151,8 @@ func _link_los() -> void:
 			_link_text.text = "Das hat nicht geklappt: " + "".join(aus).strip_edges().right(300)
 			return
 	_link_text.text = "Steam Link startet …"
-	var f: Dictionary = await Programme.starten({"name": "Steam Link", "befehl": "bash " + Programme._q(_skript("steamlink-start.sh")) + " --size 1600x900", "symbol": "", "terminal": false})
+	var auftrag := {}
+	var f: Dictionary = await Programme.starten({"name": "Steam Link", "befehl": "bash " + Programme._q(_skript("steamlink-start.sh")) + " --size 1600x900", "symbol": "", "terminal": false}, "", auftrag)
 	_mond_laeuft = false
 	if f.is_empty():
 		var log_ := FileAccess.get_file_as_string(Programme.protokoll())
@@ -160,7 +161,7 @@ func _link_los() -> void:
 			_link_text.text = "Steam Link ist für Debian gebaut, der Brille fehlen dafür %d Bibliotheken: %s" % [offen.size(), ", ".join(offen).left(200)]
 			os.hinweis("Steam Link", "Es fehlen Bibliotheken. Ich kann sie aus Debian in den Ordner von Steam Link laden, geprüft mit Debians Signatur. Am System ändert das nichts.", "Holen und starten", _teile_holen, 30)
 			return
-		_link_text.text = "Steam Link zeigt kein Fenster. " + Programme.fehler.right(400)
+		_link_text.text = "Steam Link zeigt kein Fenster. " + String(auftrag.fehler).right(400)
 		os.hinweis("Steam Link", "Der Start hat nicht geklappt. Mit dem Bericht lässt sich der Grund finden.", "Bericht kopieren", func() -> void:
 			Zwischenablage.setzen(FileAccess.get_file_as_string(Programme.protokoll()).right(6000)), 20)
 		return
@@ -233,10 +234,11 @@ func _mond_start(pc: String) -> void:
 	e = e.duplicate()
 	if pc:
 		e.befehl += " stream %s Desktop --resolution 1920x1080 --fps 60 --display-mode borderless" % Programme._q(pc)
-	var f: Dictionary = await Programme.starten(e)
+	var auftrag := {}
+	var f: Dictionary = await Programme.starten(e, "", auftrag)
 	_mond_laeuft = false
 	if f.is_empty():
-		_mond_text.text = "Moonlight zeigt kein Fenster. " + Programme.fehler.right(400)
+		_mond_text.text = "Moonlight zeigt kein Fenster. " + String(auftrag.fehler).right(400)
 		return
 	os.fenster.verbinden(f)
 	if os.offen == self:

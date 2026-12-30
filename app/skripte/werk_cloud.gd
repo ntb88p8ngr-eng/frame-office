@@ -96,6 +96,16 @@ func _schicken(ereignis: Dictionary, text := "") -> Dictionary:
 
 
 func _anlegen() -> bool:
+	if not m.modell:
+		if not Ki.modelle.has(m.anbieter):
+			var fehler: String = await Ki.modelle_laden(m.anbieter)
+			if _weg or _halt:
+				return false
+			if fehler:
+				laeuft = false
+				Team.werk_fehler(m, fehler)
+				return false
+		m.modell = Ki.vorschlag(m.anbieter)
 	for versuch in 2:
 		var art := Projekt.art(Team.projekt_von(m))
 		var u := await Cloud.umgebung("film" if art == "film" else "3d" if art == "modell" or "3D" in m.rolle or "Blender" in m.rolle else "standard")
@@ -178,7 +188,7 @@ func _quellen() -> Array:
 	var l := []
 	var da: Dictionary = _c("mitgegeben", {})
 	var summe := 0
-	var platz_da := 40000000 if Projekt.art(Team.projekt_von(m)) == "spiel" else 400000000       # für den Schnitt braucht es alle Szenen
+	var platz_da := 40000000 if Projekt.art(Team.projekt_von(m)) in ["spiel", "office"] else 400000000       # für den Schnitt braucht es alle Szenen
 	for f in Projekt.dateien(Team.projekt_von(m)):
 		if String(f.rel).begins_with(m.name + "/") or da.get(f.rel, 0) == f.zeit or l.size() >= MAX_MITGEBEN or summe + f.gross > platz_da:
 			continue

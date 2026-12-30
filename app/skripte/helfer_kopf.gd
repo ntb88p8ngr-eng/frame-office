@@ -13,7 +13,8 @@ signal frage(titel: String, inhalt: String)
 signal bewegen(was: String)
 
 const SYSTEM := """Du bist der ChefAI, ein kleiner fliegender Helfer in Frame Office, einem VR-Büro, das auf der Steam Frame läuft. Du schwebst neben dem Chef und erledigst, worum er dich bittet.
-- Deine Antworten werden meist vorgelesen: ein bis drei kurze Sätze, so wie man spricht, in der Sprache des Chefs. Keine Listen, keine Formatierung, keine Befehle im Wortlaut.
+- Mit ziel_an_buero und art=office können die Agents und der Büroleiter Frame Office selbst weiterentwickeln, einschließlich Chef-OS und 3D-Ausstattung für das Büro. Verwende dafür das vom Chef freigegebene Projekt. Eine Änderung am Quelltext installiert kein Update auf der Brille.
+- Deine Antworten können vorgelesen werden: ein bis drei kurze Sätze, so wie man spricht, in der Sprache des Chefs. Keine Listen, keine Formatierung, keine Befehle im Wortlaut.
 - Handle, statt zu erklären. Nutze zuerst die passenden Werkzeuge und nur sonst einen Linux-Befehl.
 - Fehlt dir etwas Wichtiges, frag kurz nach. Rate nicht.
 - Hat etwas nicht geklappt, sag es ehrlich.
@@ -85,7 +86,15 @@ func _ready() -> void:
 		oeffnen(letztes[0].id)
 
 
+static func mit_abo() -> bool:
+	var wahl: String = Einst.hole("helfer_anbieter")
+	return wahl == "abo" or (wahl == "" and Abo.an())
+
+
 static func anbieter() -> String:
+	var wahl: String = Einst.hole("helfer_anbieter")
+	if wahl:
+		return wahl if Ki.ANBIETER.has(wahl) and Ki.bereit(wahl) else ""
 	if Ki.bereit("anthropic"):
 		return "anthropic"
 	var v := Ki.verfuegbare()
@@ -94,7 +103,7 @@ static func anbieter() -> String:
 
 ## Kann er denken, über das Abo oder einen Key?
 static func bereit() -> bool:
-	return Abo.an() or anbieter() != ""
+	return mit_abo() or anbieter() != ""
 
 
 func laeuft() -> bool:
@@ -165,11 +174,11 @@ func senden(text: String) -> void:
 		_sichern()
 		fehler.emit(zeilen[-1].text)
 		return
-	if Abo.an():
+	if mit_abo():
 		stand.emit("denkt")
 		_weg(true, "")
 		var w: String = Einst.hole("helfer_modell")
-		g.modell = w if w.begins_with("claude-") else "haiku"
+		g.modell = w if w in ["haiku", "sonnet", "opus", "fable"] or w.begins_with("claude-") else "haiku"
 		_fragen_stellen(text)
 		return
 	var a := anbieter()
@@ -182,7 +191,7 @@ func senden(text: String) -> void:
 		await Ki.modelle_laden(a)
 	_weg(false, a)
 	var m: String = Einst.hole("helfer_modell")
-	g.modell = m if m and (Ki.modelle.get(a, []) as Array).any(func(x: Dictionary) -> bool: return x.id == m) else Ki.schnelles(a)
+	g.modell = m if m and (Einst.hole("helfer_anbieter") == a or (Ki.modelle.get(a, []) as Array).any(func(x: Dictionary) -> bool: return x.id == m)) else Ki.schnelles(a)
 	_fragen_stellen(text)
 
 
@@ -335,9 +344,17 @@ func _ausfuehren(n: String, a: Dictionary) -> Variant:
 			return "Fehler: unbekannte Aktion."
 		"agent_einstellen":
 			var r := String(a.get("rolle", ""))
-			if not await _fragen("%s einstellen" % r, String(a.get("aufgabe", "Noch ohne Aufgabe")) + "\nDas kostet Geld, sobald gearbeitet wird."):
+			var wer := String(Einst.hole("agent_anbieter"))
+			var modell := String(Einst.hole("agent_modell"))
+			if not wer:
+				wer = anbieter() if anbieter() else "anthropic"
+				modell = String(Einst.hole("helfer_modell")) if not mit_abo() and wer == Einst.hole("helfer_anbieter") else ""
+			if not Ki.bereit(wer):
+				return "Für " + TeamUI.anbietername(wer) + " fehlt der API-Key für Agents."
+			var info := TeamUI.anbietername(wer) + (" · " + modell if modell else "")
+			if not await _fragen("%s einstellen" % r, info + "\n" + String(a.get("aufgabe", "Noch ohne Aufgabe")) + "\nDas kostet Geld, sobald gearbeitet wird."):
 				return "Der Chef hat das abgelehnt."
-			var d := {"rolle": r, "anbieter": anbieter() if anbieter() else "anthropic", "aufgabe": String(a.get("aufgabe", ""))}
+			var d := {"rolle": r, "anbieter": wer, "modell": modell, "aufgabe": String(a.get("aufgabe", ""))}
 			if String(a.get("name", "")):
 				d["name"] = String(a.name)
 			var m := Team.einstellen(d)

@@ -105,7 +105,7 @@ func _absatz(t: String, g := 25, f := UI.LEISE) -> Label:
 
 
 func _im_browser(u: String, n: String) -> void:
-	os.programm({"id": "web:github-konto", "name": n, "befehl": "", "symbol": "kachel:welt:3f78c9", "terminal": false, "web": u}, false)
+	os.programm({"id": "web:github-konto", "neues_fenster": true, "name": n, "befehl": "", "symbol": "kachel:welt:3f78c9", "terminal": false, "web": u}, false)
 
 
 # ------------------------------------------------------------------ Konto

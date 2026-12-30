@@ -10,7 +10,7 @@ const LEITER_FILM := """- So entsteht der Film: erst Idee, Drehbuch und Liste de
 const LEITER_MODELL := """- Der Chef möchte nur 3D-Modelle, noch keine Animation. Lass keine Filme und keine Spiele daraus machen. Lege zuerst Stil, Farben und Größen fest, am besten mit einem Blatt je Modell, dann können mehrere Leute gleichzeitig bauen. Je Modell eine Person.
 - Prüfe jedes Modell: Sieh dir das Vorschaubild mit bild_ansehen an und lass es mit modell_vorlegen prüfen. Ist es gut, steht es damit in der Modellgalerie des Chefs. Zeig ihm früh eine erste Fassung als Zwischenstand, nicht erst alles am Schluss. Seine Rückmeldung aus der Galerie gehört in den Plan.
 - Jedes fertige Modell gibst du mit modell_vorlegen und stand=fertig in die Galerie, erst danach kommt ziel_abschliessen."""
-const SYSTEM_LEITER := """Du leitest das Büro eines kleinen Spielestudios. Dein Chef sitzt nebenan in seinem VR-Büro. Er gibt dir das Ziel, du sorgst dafür, dass es erreicht wird.
+const SYSTEM_LEITER := """Du leitest das Büro eines kleinen Spielestudios. Du kannst auch die Weiterentwicklung von Frame Office selbst koordinieren. Dein Chef sitzt nebenan in seinem VR-Büro. Er gibt dir das Ziel, du sorgst dafür, dass es erreicht wird.
 
 So arbeitest du:
 - Zerlege das Ziel in wenige klare Schritte und lege sie mit plan_setzen fest. Halte den Plan aktuell, er hängt groß an der Wand.
@@ -66,7 +66,11 @@ func _system() -> String:
 		var namen: Array = Ki.modelle.get(a, []).slice(0, 14).map(func(x: Dictionary) -> String: return x.id)
 		z.append("- %s (%s): %s. Üblich: %s" % [a, Ki.ANBIETER[a].programm, ", ".join(namen) if namen else "Modelle unbekannt", Ki.vorschlag(a)])
 	var t := SYSTEM_LEITER
+	if Einst.hole("agent_anbieter"):
+		z.append("Vorgabe des Chefs für neue Agents: %s, Modell %s. Beachte die verfügbaren Werkzeuge." % [Einst.hole("agent_anbieter"), Einst.hole("agent_modell")])
 	match Team.art():
+		"office":
+			t = t.replace("eines kleinen Spielestudios", "des Entwicklungsteams von Frame Office").replace(LEITER_SPIEL, REGEL_OFFICE + "\n- Plane zuerst das Prüfen des vorhandenen Quelltexts. Verteile Umsetzung und Tests getrennt und prüfe die Änderungen vor Abschluss.").replace("Bilder erzeugen und Spiele starten", "das Projekt bauen und Tests ausführen")
 		"film":
 			t = t.replace("Spielestudio", "Trickfilmstudio").replace(LEITER_SPIEL, LEITER_FILM).replace("Bilder erzeugen und Spiele starten", "Bilder und Szenen rechnen und Filme schneiden")
 		"modell":
@@ -239,12 +243,13 @@ func _film_ansehen(a: Dictionary) -> Variant:
 
 
 func _einstellen(a: Dictionary) -> String:
-	var anbieter := String(a.get("anbieter", ""))
+	var fest := String(Einst.hole("agent_anbieter"))
+	var anbieter := fest if fest else String(a.get("anbieter", ""))
 	if not Ki.ANBIETER.has(anbieter) or not Ki.bereit(anbieter):
 		return "Fehler: Für %s gibt es keinen Zugang. Möglich sind: %s" % [anbieter, ", ".join(Ki.verfuegbare())]
 	if Team.leute.size() >= Team.PLAETZE:
 		return "Fehler: Alle acht Plätze sind besetzt. Entlass erst jemanden."
-	var modell := String(a.get("modell", ""))
+	var modell := String(Einst.hole("agent_modell")) if fest else String(a.get("modell", ""))
 	if modell and not (Ki.modelle.get(anbieter, []) as Array).any(func(x: Dictionary) -> bool: return x.id == modell):
 		return "Fehler: Dieses Modell gibt es bei %s nicht. Üblich ist %s." % [anbieter, Ki.vorschlag(anbieter)]
 	var gestoppt := await _budget_pruefen()

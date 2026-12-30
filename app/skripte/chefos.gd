@@ -10,6 +10,7 @@ signal app_gewechselt(id: String)
 const APPS := [
 	{"id": "steamlink", "name": "Steam Link", "icon": "steamlink", "farbe": Color(0.07, 0.24, 0.38)},
 	{"id": "fenster", "name": "Fenster", "icon": "fenster", "farbe": Color(0.2, 0.23, 0.3)},
+	{"id": "chatgpt", "name": "ChatGPT", "icon": "chatgpt", "farbe": Color(0.06, 0.4, 0.33)},
 	{"id": "claude", "name": "Claude", "icon": "claude", "farbe": Color(0.75, 0.35, 0.2)},
 	{"id": "ueberwachung", "name": "Überwachung", "icon": "ueberwachung", "farbe": Color(0.24, 0.28, 0.7)},
 	{"id": "programme", "name": "Programme", "icon": "programme", "farbe": Color(0.15, 0.16, 0.2)},
@@ -42,7 +43,7 @@ const TAPETEN := {"wohnen": "apartment_see", "atelier07": "apartment_nacht"}
 ## Monitore, die hochkant stehen. Startseite, Leiste und Tastatur ordnen sich dort neu, Apps stellen ihre Spalten untereinander
 ## (AppBasis.paar) und werden verkleinert, bis sie in die Breite passen.
 const HOCHKANT := ["hochkant07"]
-const APP_BREITE := {"programme": 1240.0, "insight": 1500.0}     ## Mindestbreite in Punkten
+const APP_BREITE := {"programme": 1240.0, "insight": 1500.0, "webapp": 1320.0, "spotify": 1320.0, "chatgpt": 1320.0, "aufgaben": 1240.0}     ## Mindestbreite in Punkten
 const APP_BREITE_SONST := 1080.0
 const PALETTEN := [
 	[Color(0.035, 0.045, 0.095), Color(0.55, 0.20, 0.10), Color(0.10, 0.16, 0.38)],
@@ -260,7 +261,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.has_meta("schirm"):
 		if _tast_an and e.keycode != KEY_ESCAPE:
 			_tastatur_zeigen(false)          # echte Tastatur im Einsatz
-		if e.keycode == KEY_ESCAPE and offen and not (offen.info.id in ["steamlink", "fenster"] and fenster.laeuft()):
+		if e.keycode == KEY_ESCAPE and offen and not (offen.info.id in ["steamlink", "fenster", "spotify", "chatgpt", "webapp"] and fenster.laeuft()):
 			nach_hause()
 			accept_event()
 
@@ -320,6 +321,9 @@ func _startseite() -> void:
 
 ## Startet ein Linux-Programm und zeigt es hier oder schwebend
 func programm(p: Dictionary, schwebend: bool) -> void:
+	if (p.get("web") or p.get("id") == "youtube") and not schwebend:
+		webapp(p)
+		return
 	if _startet:
 		return
 	_startet = true
@@ -346,7 +350,8 @@ func programm(p: Dictionary, schwebend: bool) -> void:
 	var z := UI.zeile(16)
 	z.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(z)
-	z.add_child(UI.knopf("Abbrechen", Programme.abbrechen, false, 28))
+	var auftrag := {}
+	z.add_child(UI.knopf("Abbrechen", func() -> void: auftrag.abbruch = true, false, 28))
 	add_child(g)
 	var seit := Time.get_ticks_msec()
 	var takt := Timer.new()
@@ -354,16 +359,16 @@ func programm(p: Dictionary, schwebend: bool) -> void:
 	takt.autostart = true
 	takt.timeout.connect(func() -> void:
 		_bewegt(700)
-		u.text = "%s · %d Sekunden" % [Programme.schritt, (Time.get_ticks_msec() - seit) / 1000])
+		u.text = "%s · %d Sekunden" % [auftrag.schritt, (Time.get_ticks_msec() - seit) / 1000])
 	g.add_child(takt)
-	var f: Dictionary = await Programme.starten(p)
+	var f: Dictionary = await Programme.starten(p, "", auftrag)
 	_startet = false
 	takt.queue_free()
-	if f.is_empty() and Programme.fehler:
+	if f.is_empty() and auftrag.fehler:
 		t.text = "%s zeigt kein Fenster" % p.name
-		u.text = "Vielleicht läuft es schon in einem anderen Tab: Sieh in der App Fenster nach. Die letzten Meldungen beim Start:"
+		u.text = "Prüfe die offenen Fenster oder versuche es erneut."
 		var k := UI.karte(22, Color(1, 1, 1, 0.07), 20)
-		var l := UI.text(Programme.fehler.left(1200), 21, 430, Color(1, 0.8, 0.65))
+		var l := UI.text(auftrag.fehler.left(1200), 21, 430, Color(1, 0.8, 0.65))
 		l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		l.custom_minimum_size.x = 860
 		k.add_child(l)
@@ -376,7 +381,7 @@ func programm(p: Dictionary, schwebend: bool) -> void:
 			programm(p, schwebend), false, 28))
 		z.add_child(UI.knopf("Fenster ansehen", func() -> void:
 			g.queue_free()
-			oeffnen("fenster"), false, 28))
+			oeffnen("fenster", "liste"), false, 28))
 		return
 	g.queue_free()
 	if f.is_empty():
@@ -388,7 +393,26 @@ func programm(p: Dictionary, schwebend: bool) -> void:
 		Steuerung.jetzt.wie_immer(fenster, p)
 
 
+## Web-Apps bleiben im Chef-OS. Der Wechsel über den Taskmanager geht an dieselbe App.
+func webapp(p: Dictionary, f := {}) -> void:
+	var id: String = {"web:spotify-web": "spotify", "web:chatgpt": "chatgpt"}.get(p.id, "webapp")
+	oeffnen(id, {"programm": p, "fenster": f})
+
+
+func anzeigen(f: Dictionary) -> void:
+	var ziel := Programme.zuordnen(f)
+	var p: Dictionary = ziel.get("app", {})
+	if p.get("web") or p.get("id") == "youtube":
+		webapp(p, ziel)
+	else:
+		oeffnen("fenster", ziel)
+		if fenster.laeuft() and Steuerung.jetzt:
+			Steuerung.jetzt.wie_immer(fenster, p)
+
+
 func info(id: String) -> Dictionary:
+	if id == "webapp":
+		return {"id": id, "name": "Web-App", "icon": "fenster", "farbe": UI.GRUND}
 	for a in APPS:
 		if a.id == id:
 			return a
@@ -517,6 +541,7 @@ func _schliessen(animiert: bool) -> void:
 	var a := offen
 	if fenster.laeuft() and not fenster.flaechen.filter(func(f: Control) -> bool: return is_instance_valid(f) and f.is_visible_in_tree()).is_empty():
 		Steuerung.jetzt.anhalten(fenster)
+		fenster.ruhen()
 	offen = null
 	get_viewport().gui_release_focus()
 	_tastatur_zeigen(false)

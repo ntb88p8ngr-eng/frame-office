@@ -12,6 +12,7 @@ var _chat: ChatAnsicht
 var _frage: VBoxContainer
 var _mikro: Button
 var _mikrotext: Label
+var _stimme: Button
 var _folgen: Button
 var _liste: Control                          ## früherer Gespräche, liegt über dem Chat
 var _unten: Control
@@ -51,7 +52,11 @@ func aufbauen() -> void:
 	u.add_child(_mikro)
 	_mikrotext = TeamUI.absatz("", 23, 500, UI.LEISE, 2)
 	_mikrotext.size_flags_vertical = SIZE_SHRINK_CENTER
-	u.add_child(_mikrotext)
+	u.add_child(UI.dehnen(_mikrotext))
+	_stimme = UI.knopf("", func() -> void: Einst.setze("helfer_stimme", not Einst.hole("helfer_stimme")), false, 21)
+	_stimme.tooltip_text = "Vorlesen sendet Antworttexte an OpenAI und kann Kosten verursachen."
+	u.add_child(_stimme)
+	Ki.schluessel_geaendert.connect(func(_a: String) -> void: _sprachzustand())
 	kopf.stueck.connect(func(t: String) -> void:
 		_chat.stueck(t)
 		bewegt())
@@ -65,7 +70,7 @@ func aufbauen() -> void:
 	kopf.stand.connect(func(_z: String) -> void: _frage_zeigen())
 	Sprache.zustand.connect(func(_z: String) -> void: _sprachzustand())
 	Einst.geaendert.connect(func(n: String) -> void:
-		if n == "helfer":
+		if n in ["helfer", "helfer_stimme"]:
 			_sprachzustand())
 	kopf.gewechselt.connect(_aufschlagen)
 	Abo.geaendert.connect(func() -> void:
@@ -144,6 +149,7 @@ func _frage_zeigen() -> void:
 
 func _sprachzustand() -> void:
 	_folgen.text = "Setz dich" if Einst.hole("helfer") == "folgt" else "Folg mir"
+	_stimme.text = ("OpenAI liest vor" if Sprache.bereit() else "OpenAI-Key fehlt") if Einst.hole("helfer_stimme") else "Nur Text"
 	_mikro.visible = Sprache.hoert()
 	_chat._mikro.visible = false
 	var meins: bool = Sprache.besitzer == kopf

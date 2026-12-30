@@ -52,7 +52,7 @@ func wie_immer(q: Fensterspiegel, programm: Dictionary) -> void:
 	q.set_meta("art", Programme.art_von(programm))
 	q.set_meta("web", programm.get("web", "") != "" or "FreeTube" in String(programm.get("befehl", "")))
 	var w: String = (Einst.hole("steuerung_je_programm") as Dictionary).get(programm.get("name", ""), vorgabe(programm))
-	if w:
+	if w or quelle == q:
 		nehmen(q, w)
 
 
@@ -88,6 +88,8 @@ func nehmen(q: Fensterspiegel, wie: String) -> void:
 		_pad_fehlt = true
 		meldung += " Die Fernbedienung geht."
 		wie = "fern" if art == "fern" and quelle == q else ""
+	_mpris = {}
+	_mpris_naechste = 0.0
 	quelle = q if wie else null
 	art = wie
 	if meldung:
@@ -138,7 +140,7 @@ func _angesehen(schon: bool) -> bool:
 
 ## Gehört der Abzug dieser Hand gerade dem Spiel? Über Leiste, Startknopf und Mitteilungen klickt er immer.
 func haelt_abzug(s: Schirm) -> bool:
-	if art != "pad" or not wirkt or s == null or not is_instance_valid(quelle) or not quelle.gehoert_zu(s):
+	if art != "pad" or not wirkt or s == null or not is_instance_valid(quelle) or not quelle.gehoert_zu(s) or quelle.dialog_offen():
 		return false
 	return quelle.get_parent() == s or s.ansicht.gui_get_hovered_control() is Betrachter
 
@@ -247,20 +249,25 @@ func hinaus(q: Fensterspiegel) -> void:
 func anhalten(q: Fensterspiegel) -> void:
 	if q.get_meta("art", "") != "video" or not Einst.hole("video_anhalten"):
 		return
-	var l := (await Mpris.liste()).filter(func(s: Dictionary) -> bool: return s.laeuft)
-	if l.size() == 1:                       # laufen mehrere, lieber keinen falschen anhalten
-		Mpris.tun(l[0], "anhalten")
+	var f := q.eintrag
+	var player := _passend(f, await Mpris.liste())
+	if player.get("laeuft"):
+		Mpris.tun(player, "anhalten")
 
 
 ## Eine Seite zurück; aus dem Vollbild zuerst ins normale Bild
 func zurueck(q: Fensterspiegel) -> void:
 	if not is_instance_valid(q) or not q.laeuft():
 		return
+	var fenster := q.eintrag
+	if q.dialog_offen():
+		_tippen(q, KEY_ESCAPE)
+		return
 	if q.vollbild:
 		var n := q.vollbild_wechsel
 		_tippen(q, KEY_ESCAPE)
 		await get_tree().create_timer(0.7).timeout
-		if is_instance_valid(q) and q.laeuft() and q.vollbild and q.vollbild_wechsel == n:       # Escape kam nicht an
+		if is_instance_valid(q) and is_same(fenster, q.eintrag) and q.laeuft() and q.vollbild and q.vollbild_wechsel == n:       # Escape kam nicht an
 			_tippen(q, KEY_F11)
 		return
 	if not q.get_meta("web", false):
@@ -271,7 +278,7 @@ func zurueck(q: Fensterspiegel) -> void:
 	_tippen(q, KEY_LEFT)
 	_druecken(q, KEY_ALT, false)
 	await get_tree().create_timer(1.2).timeout
-	if is_instance_valid(q) and q.laeuft() and q.abdruck() == vorher:
+	if is_instance_valid(q) and is_same(fenster, q.eintrag) and q.laeuft() and q.abdruck() == vorher:
 		meldung = "Weiter zurück geht es hier nicht. B halten oder Menütaste: raus."
 		geaendert.emit()
 
@@ -286,13 +293,28 @@ func laser_zurueck(s: Schirm) -> bool:
 	return false
 
 
+## Nie die Musik einer anderen App anhalten, nur weil gerade ein einziger Player läuft.
+static func _passend(f: Dictionary, l: Array[Dictionary]) -> Dictionary:
+	var pid := int(f.get("xpid", 0))
+	var treffer := l.filter(func(s: Dictionary) -> bool:
+		return pid > 0 and String(s.id).ends_with(".instance%d" % pid))
+	if treffer.size() == 1:
+		return treffer[0]
+	return l[0] if not f.get("app") and l.size() == 1 else {}
+
+
+func spieler_fuer(q: Fensterspiegel) -> Dictionary:
+	return _mpris if quelle == q else {}
+
+
 func _spieler_suchen() -> void:
+	var q := quelle
+	if not is_instance_valid(q):
+		return
+	var f := q.eintrag
 	var l := await Mpris.liste()
-	var laufende := l.filter(func(s: Dictionary) -> bool: return s.laeuft)
-	if laufende.size() == 1:
-		_mpris = laufende[0]
-	elif not l.any(func(s: Dictionary) -> bool: return s.id == _mpris.get("id", "")):
-		_mpris = l[0] if l.size() == 1 else {}
+	if quelle == q and is_instance_valid(q) and is_same(f, q.eintrag):
+		_mpris = _passend(f, l)
 
 
 func _medien(w: Dictionary, dt: float) -> void:

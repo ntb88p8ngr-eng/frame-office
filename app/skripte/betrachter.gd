@@ -4,6 +4,8 @@ extends Control
 ## Oben liegt eine Leiste: Sie kommt, sobald der Laser an den oberen Rand zeigt, auch wenn das Programm die Controller hat.
 
 var os: ChefOS
+var appmodus := false
+var ohne_rahmen := false
 var _bild: TextureRect
 var _rand: ColorRect                ## schwarz, wo das Fenster ein anderes Format hat
 var _leiste: PanelContainer
@@ -24,7 +26,7 @@ func _init(os_: ChefOS) -> void:
 
 func _ready() -> void:
 	_rand = ColorRect.new()
-	_rand.color = Color.BLACK
+	_rand.color = UI.GRUND if appmodus else Color.BLACK
 	_rand.set_anchors_preset(PRESET_FULL_RECT)
 	_rand.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_rand)
@@ -37,6 +39,8 @@ func _ready() -> void:
 	os.fenster.flaechen.append(self)
 	focus_mode = FOCUS_ALL
 	set_meta("tasten", true)
+	if appmodus:
+		return
 	_leiste = PanelContainer.new()
 	_leiste.add_theme_stylebox_override("panel", UI.box(Color(0.06, 0.065, 0.085, 0.94), 40, 14))
 	_leiste.set_anchors_preset(PRESET_CENTER_TOP)
@@ -62,6 +66,7 @@ func _ready() -> void:
 		_arten[a] = k
 		z.add_child(k)
 	z.add_child(UI.knopf("Tastatur", func() -> void: SchwebeTastatur.jetzt.umschalten(), false, 24))
+	z.add_child(UI.knopf("Wechseln", func() -> void: os.oeffnen("fenster", "liste"), false, 24))
 	z.add_child(UI.knopf("Trennen", func() -> void: os.fenster.trennen("Stream getrennt. Er läuft in seinem Tab weiter."), false, 24))
 	z.add_child(UI.knopf("Raus", _raus, true, 24))
 	_ecke = UI.zeile(14)
@@ -102,7 +107,7 @@ func _beschriften() -> void:
 
 ## Nichts liegt über dem Bild, und es füllt die Fläche
 func allein() -> bool:
-	return not _leiste.visible and not _ecke.visible and not _rand.visible
+	return (ohne_rahmen if appmodus else not _leiste.visible and not _ecke.visible) and not _rand.visible
 
 
 func zeigen() -> void:
@@ -110,11 +115,16 @@ func zeigen() -> void:
 	_ecke_noch = 4.0
 	_ruhe = 0
 	grab_focus()
-	os.leiste_zeigen(false)
+	os.fenster.aktivieren()
+	os.leiste_zeigen(appmodus)
 
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():
+		return
+	var m := os.fenster.fenstermass
+	_rand.visible = not os.fenster.bereit() or absf(m.x * size.y - m.y * size.x) > size.x * 2.0
+	if appmodus:
 		return
 	_sagt_noch -= dt
 	if _sagt.visible != (_sagt_noch > 0.0):
@@ -128,8 +138,6 @@ func _process(dt: float) -> void:
 	_ecke.modulate.a = move_toward(_ecke.modulate.a, 1.0 if _ecke_noch > 0.0 or _leiste.visible or ueber else 0.0, dt * 6)
 	_ecke.visible = _ecke.modulate.a > 0.01
 	(_ecke.get_child(1) as Control).visible = os.fenster.vollbild or os.fenster.get_meta("web", false) or os.fenster.get_meta("art", "") == "video"
-	var m := os.fenster.fenstermass
-	_rand.visible = os.fenster.textur.get_width() == 0 or absf(m.x * size.y - m.y * size.x) > size.x * 2.0
 	var e := os.fenster.eintrag
 	if e and _leiste.visible:
 		var f := os.fenster
@@ -144,18 +152,20 @@ func _gui_input(e: InputEvent) -> void:
 	if not e is InputEventMouse:
 		return
 	var tex := os.fenster.fenstermass
-	if tex.x < 1:
+	if tex.x < 1 or tex.y < 1 or size.x < 1 or size.y < 1 or not os.fenster.bereit():
 		return
 	_regung(e.position)
 	# oberer Rand holt die Leiste hervor; gehört der Controller dem Spiel, ist er großzügiger
-	var pad := Steuerung.jetzt.an(os.fenster) == "pad"
-	if e.position.y < (110 if pad else 40) or (_leiste.visible and e.position.y < 150):
+	var pad := Steuerung.jetzt.an(os.fenster) == "pad" and not os.fenster.dialog_offen()
+	if not appmodus and (e.position.y < (110 if pad else 40) or (_leiste.visible and e.position.y < 150)):
 		_ruhe = 0
 	if pad:
 		return
 	var k := minf(size.x / tex.x, size.y / tex.y)
 	var p: Vector2 = (e.position - (size - tex * k) / 2) / (tex * k)
 	if not Rect2(0, 0, 1, 1).has_point(p):
+		if e is InputEventMouseButton and not e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			os.fenster.klick(1 if e.button_index == MOUSE_BUTTON_LEFT else 3, false)
 		return
 	if e is InputEventMouseMotion:
 		os.fenster.zeiger(p)

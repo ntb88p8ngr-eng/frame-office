@@ -1,5 +1,5 @@
 extends Node
-## Was gerade spielt: eigene Musik-App, andere Programme (MPRIS) oder Spotify auf irgendeinem Gerät. Autoload "Medien".
+## Was gerade spielt: eigene Musik-App, Web-Player und andere Programme über MPRIS. Autoload "Medien".
 ## Gefragt wird nur, solange ein Widget oder eine App zu sehen ist, die sich mit brauche() gemeldet hat.
 
 signal geaendert                       ## Titel, Zustand oder Auswahl sind anders
@@ -7,7 +7,6 @@ signal geaendert                       ## Titel, Zustand oder Auswahl sind ander
 const TAKT := 2.0
 const SCHLEIFEN := ["None", "Playlist", "Track"]
 
-var spotify := SpotifyDienst.new()
 var jetzt := {}                        ## der ausgewählte Spieler, leer wenn nichts da ist. Felder siehe Mpris._stand
 var alle: Array[Dictionary] = []
 var _lokal: Node                       ## Musik-App, die zuletzt etwas gespielt hat
@@ -15,15 +14,12 @@ var _kunden: Array[Control] = []
 var _wahl := ""
 var _abgefragt := 0
 var _laeuft := false
-var _runde := 0
 var _ruhe := 0
 var _abdruck := ""
 var _gesperrt_bis := 0                 ## kurz nach einem Tastendruck gilt unsere Vermutung
 
 
 func _ready() -> void:
-	add_child(spotify)
-	spotify.geaendert.connect(abfragen)
 	var t := Timer.new()
 	t.wait_time = TAKT
 	t.autostart = true
@@ -62,20 +58,12 @@ func abfragen() -> void:
 	if _laeuft:
 		return
 	_laeuft = true
-	_runde += 1
 	var l: Array[Dictionary] = []
 	if is_instance_valid(_lokal):
 		var s: Dictionary = _lokal.medien_stand()
 		if s:
 			l.append(s)
 	l.append_array(await Mpris.liste())
-	if spotify.verbunden() and (_runde % 3 == 1 or spotify.stand.is_empty()):
-		await spotify.stand_holen()
-	if spotify.verbunden() and spotify.stand:
-		# Spielt das Programm hier auf der Brille, kommt es schon über MPRIS
-		var t: String = spotify.stand.titel
-		if not l.any(func(x: Dictionary) -> bool: return x.quelle == "mpris" and x.titel == t):
-			l.append(spotify.stand)
 	_abgefragt = Time.get_ticks_msec()
 	for s: Dictionary in l:
 		s["wann"] = _abgefragt
@@ -156,12 +144,8 @@ func tun(was: String, wert: Variant = null) -> void:
 				_lokal.medien_tun(was, wert)
 		"mpris":
 			await Mpris.tun(s, was, wert)
-		"spotify":
-			await spotify.tun(was, wert)
 	if was in ["vor", "zurueck", "umschalten"]:
-		await get_tree().create_timer(0.35 if s.quelle != "spotify" else 0.8).timeout
-		if s.quelle == "spotify":
-			await spotify.stand_holen()
+		await get_tree().create_timer(0.35).timeout
 		abfragen()
 
 
@@ -169,7 +153,7 @@ func tun(was: String, wert: Variant = null) -> void:
 func quelle() -> String:
 	if jetzt.is_empty():
 		return ""
-	return "Spotify · %s" % jetzt.geraet if jetzt.quelle == "spotify" and jetzt.get("geraet") else String(jetzt.name)
+	return String(jetzt.name)
 
 
 func _exit_tree() -> void:

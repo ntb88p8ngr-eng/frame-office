@@ -60,7 +60,7 @@ static func pruefen(e: Variant) -> Dictionary:
 	var id: String = e.id
 	var gut := false
 	match e.get("art"):
-		"flathub": gut = flatpak_id_ok(id)
+		"flathub": gut = flatpak_id_ok(id) and id + ".desktop" not in Programme.SPOTIFY_LINUX
 		"android": gut = paket_ok(id)
 		"web": gut = RegEx.create_from_string("^[a-z0-9-]{2,40}$").search(id) != null and Programme.adresse_ok(str(e.get("adresse", "")))
 	if not gut:
@@ -131,6 +131,8 @@ static func treffer(d: Variant) -> Array[Dictionary]:
 	if d is Dictionary and d.get("hits") is Array:
 		for h: Variant in d.hits:
 			if h is Dictionary and flatpak_id_ok(str(h.get("app_id", ""))) and h.get("type") in ["desktop-application", "console-application", "desktop", null]:
+				if String(h.app_id) + ".desktop" in Programme.SPOTIFY_LINUX:
+					continue
 				var bild := str(h.get("icon", ""))
 				l.append({"id": h.app_id, "art": "flathub", "name": str(h.get("name", h.app_id)), "kurz": str(h.get("summary", "")), "text": "", "hinweis": "", "firma": str(h.developer_name) if h.get("developer_name") != null else "",
 					"bild": bild if bild.begins_with("https://") else "", "arm": h.get("arches") == null or "aarch64" in h.arches, "geprueft": h.get("verification_verified") == true})
@@ -250,6 +252,8 @@ func auftrag(e: Dictionary, tun := "installieren") -> void:
 		elif Programme.adresse_ok(e.adresse):
 			Programme.hinzufuegen(starter(e))
 		geaendert.emit()
+		return
+	if e.art == "flathub" and tun != "entfernen" and String(e.id) + ".desktop" in Programme.SPOTIFY_LINUX:
 		return
 	if e.art == "flathub" and not flatpak_id_ok(e.id) or e.art == "android" and not paket_ok(e.id):
 		return

@@ -33,6 +33,8 @@ func _claude_abo() -> Control:
 		var h := UI.zeile(14)
 		v.add_child(h)
 		if Abo.beschaeftigt == "meldet an":
+			if Abo.link_da():
+				h.add_child(UI.knopf("Anmeldung öffnen", Abo.erneut.bind(_browser), true, 26))
 			h.add_child(UI.knopf("Abbrechen", Abo.anmeldung_abbrechen, false, 26))
 		elif Abo.beschaeftigt.is_empty():
 			match Abo.stand:
@@ -55,10 +57,16 @@ func _claude_abo() -> Control:
 	return k
 
 
-## Die Anmeldeseite im Browser des Chefs, als schwebendes Fenster vor ihm
+## Die Anmeldung auf genau dem Monitor öffnen, auf dem sie angefordert wurde.
 func _browser(adresse: String) -> void:
+	var hier: Node = self
+	while hier and not hier is ChefOS:
+		hier = hier.get_parent()
+	if hier is ChefOS:
+		hier.webapp({"id": "web:claude-konto", "name": "Claude-Anmeldung", "anmeldung": true, "web": adresse, "symbol": "kachel:chat:c25a34"})
+		return
 	var h: Node = get_tree().current_scene
-	if h.has_method("web_fenster"):
+	if h and h.has_method("web_fenster"):
 		h.web_fenster(adresse)
 	else:
 		OS.shell_open(adresse)

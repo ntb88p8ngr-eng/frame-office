@@ -34,6 +34,12 @@ const ROLLEN := [
 	{"name": "Tests und Qualität", "text": "Du spielst und prüfst, was die anderen bauen. Schreib automatische Tests, wo es geht, und melde jeden Fehler mit genauen Schritten, Erwartung und Ergebnis."},
 	{"name": "Recherche", "text": "Du findest heraus, was das Team wissen muss: Vergleichsspiele, Technik, freie Materialien und Lizenzen. Nenne immer die Quelle und trenne Fakten von Vermutungen."},
 ]
+const ROLLEN_OFFICE := [
+	{"name": "Chef-OS", "text": "Du entwickelst Godot-Oberflächen, Apps und die Bedienung mit VR-Controllern."},
+	{"name": "Linux und Fenster", "text": "Du betreust den X11-Helfer, Prozessstart, Eingaben und Leistung auf ARM64."},
+	{"name": "Büro und 3D", "text": "Du baust maßstäbliche, sparsame GLB-Modelle mit Materialien für Frame Office und prüfst ihre Einbindung in Godot."},
+	{"name": "Qualitätssicherung", "text": "Du prüfst Änderungen, ergänzt Regressionstests und dokumentierst, was noch auf der Steam Frame zu testen ist."},
+]
 const ROLLEN_FILM := [
 	{"name": "Regie und Drehbuch", "text": "Du entwickelst Idee, Handlung und Rhythmus. Schreib ein kurzes Drehbuch und eine Liste aller Einstellungen mit Nummer, Dauer in Sekunden, Bildinhalt, Bewegung, Kamera und Ton. Erzähle in Bildern, wenig Text, eine klare Pointe."},
 	{"name": "Storyboard und Layout", "text": "Du zeichnest zu jeder Einstellung ein Bild (1280 x 720, PNG, storyboard-01.png und so weiter) und schneidest daraus mit den geplanten Längen ein Animatic als MP4. Achte auf klare Umrisse, Blickführung und Anschlüsse."},
@@ -146,29 +152,31 @@ func fragende() -> Array[Mitarbeiter]:
 
 
 func rollentext(rolle: String) -> String:
-	for r: Dictionary in ROLLEN + ROLLEN_FILM + ROLLEN_MODELL:
+	for r: Dictionary in ROLLEN + ROLLEN_FILM + ROLLEN_MODELL + ROLLEN_OFFICE:
 		if r.name == rolle:
 			return r.text
 	return ""
 
 
-## Was im jetzigen Projekt entsteht: "spiel", "film" oder "modell" (nur 3D-Modelle, keine Animation)
+## Projektart für Arbeitsplatz, Rollen und Werkzeuge.
 func art() -> String:
 	return Projekt.art(projekt)
 
 
 ## Bei Filmen und 3D-Modellen sitzt das Team im Animationsstudio auf Etage 44
 func im_studio() -> bool:
-	return art() != "spiel"
+	return art() in ["film", "modell"]
 
 
 func rollen() -> Array:
-	return {"film": ROLLEN_FILM, "modell": ROLLEN_MODELL}.get(art(), ROLLEN)
+	return {"office": ROLLEN_OFFICE, "film": ROLLEN_FILM, "modell": ROLLEN_MODELL}.get(art(), ROLLEN)
 
 
 ## Ziele kommen auch gesprochen oder über ChefAI: Klingt das nach einem Film oder nach 3D-Modellen?
 static func art_raten(text: String) -> String:
 	var t := text.to_lower()
+	if RegEx.create_from_string("\\b(frame[ -]?office|chef[ -]?os|die eigene app|unsere eigene app)\\b").search(t):
+		return "office"
 	var stelle := func(muster: String) -> int:
 		var m := RegEx.create_from_string(muster).search(t)
 		return m.get_start() if m else 1 << 30
@@ -182,7 +190,7 @@ static func art_raten(text: String) -> String:
 
 
 func stand_text() -> String:
-	var t := "Projekt: %s%s\nZiel: %s\n" % [projekt.get("name", "keins"), {"film": " (Animationsfilm)", "modell": " (nur 3D-Modelle, keine Animation)"}.get(art(), ""), ziel if ziel else "noch keins"]
+	var t := "Projekt: %s%s\nZiel: %s\n" % [projekt.get("name", "keins"), {"office": " (Frame Office weiterentwickeln)", "film": " (Animationsfilm)", "modell": " (nur 3D-Modelle, keine Animation)"}.get(art(), ""), ziel if ziel else "noch keins"]
 	if ziel:
 		t += "Stand: %s, bezahlt %s von %s (nur Kosten, die der Anbieter meldet)\n" % [{"laeuft": "läuft", "pause": "angehalten", "fertig": "abgeschlossen"}.get(ziel_stand, "offen"), TeamUI.geld(ziel_kosten), TeamUI.geld(budget_ziel())]
 	if plan:
@@ -204,7 +212,8 @@ func einstellen(daten: Dictionary) -> Mitarbeiter:
 	if m == null:
 		return null
 	if projekt.is_empty():
-		projekt_neu(String(daten.get("aufgabe", "")).left(40) if daten.get("aufgabe", "") else "Neues Projekt")
+		var aufgabe := String(daten.get("aufgabe", ""))
+		projekt_neu(aufgabe.left(40) if aufgabe else "Neues Projekt", art_raten(aufgabe))
 	leute.append(m)
 	leute.sort_custom(func(a: Mitarbeiter, b: Mitarbeiter) -> bool: return a.platz < b.platz)
 	_werk_bauen(m)
@@ -225,14 +234,46 @@ func _angekommen(m: Mitarbeiter) -> void:
 		melde(m)
 
 
+## Wird kurz vor dem Speichern geprüft. Ein zwischenzeitlich gestarteter Auftrag bleibt unberührt.
+func modell_wechseln(m: Mitarbeiter, anbieter: String, modell: String) -> String:
+	if finden(m.id) != m:
+		return "Diese Person ist nicht mehr im Büro."
+	if not Ki.ANBIETER.has(anbieter) or not Ki.bereit(anbieter) or not (Ki.modelle.get(anbieter, []) as Array).any(func(x: Dictionary) -> bool: return x.id == modell):
+		return "Dieser Zugang oder dieses Modell ist nicht mehr verfügbar."
+	if m.anbieter == anbieter and m.modell == modell:
+		return ""
+	var alt := werk(m.id)
+	if m.zustand not in ["kommt", "bereit", "fehler"] or m.frage or m.warteschlange or alt.laeuft or (alt is WerkSchleife and alt.g.laeuft) or (alt is WerkLeiter and alt.beschaeftigt()) or (_helfer.has(m.id) and _helfer[m.id].laeuft):
+		return "Lass die laufende Aufgabe oder das Gespräch zuerst enden."
+	# Das Archivieren der alten Cloud-Sitzung kann noch laufen, während die neue schon arbeitet.
+	if alt is WerkCloud:
+		alt.m = Mitarbeiter.aus_daten(m.als_daten().duplicate(true))
+	alt.beenden()
+	m.cloud = {}
+	m.anbieter = anbieter
+	m.modell = modell
+	m.programm = Ki.ANBIETER[anbieter].programm
+	m.hinweis = ""
+	if _helfer.has(m.id):
+		_helfer[m.id].g.fortsetzen([])
+		_helfer[m.id].g.anbieter = anbieter
+	_werk_bauen(m)
+	m.notiere("info", "Modell gewechselt auf " + m.programm + " · " + modell)
+	melde(m)
+	sichern()
+	return ""
+
+
 func leiter_einstellen(anbieter := "", modell := "") -> Mitarbeiter:
 	if leiter:
 		return leiter
 	if anbieter.is_empty():
 		anbieter = String(Einst.hole("leiter_anbieter"))
-	if not Ki.ANBIETER.has(anbieter) or not Ki.bereit(anbieter):
+	if anbieter.is_empty():
 		anbieter = Ki.verfuegbare().front() if Ki.verfuegbare() else "anthropic"
-	var m := _anlegen({"rolle": "Büroleitung", "anbieter": anbieter, "modell": modell if modell else String(Einst.hole("leiter_modell")), "name": LEITERNAME}, LEITER)
+	if not modell and anbieter == Einst.hole("leiter_anbieter"):
+		modell = String(Einst.hole("leiter_modell"))
+	var m := _anlegen({"rolle": "Büroleitung", "anbieter": anbieter, "modell": modell, "name": LEITERNAME}, LEITER)
 	if m == null:
 		return null
 	leiter = m
@@ -395,6 +436,8 @@ func anweisen(id: String, text: String) -> void:
 
 func _auftragstext(m: Mitarbeiter, text: String) -> String:
 	var t := "Du heißt %s. Projekt: %s." % [m.name, projekt.get("name", "")]
+	if art() == "office":
+		t += "\n" + Werk.REGEL_OFFICE
 	if ziel:
 		t += "\nZiel des ganzen Büros (nur zur Einordnung): " + ziel
 	if Projekt.mit_github(projekt):
@@ -725,7 +768,7 @@ func assistent(id: String) -> Assistent:
 
 
 # ------------------------------------------------------------------ Ziel und Projekt
-## art_: "spiel", "film" oder "modell"; leer: Ein laufendes Projekt bleibt, was es ist, bei einem neuen entscheidet der Text
+## art_: "spiel", "film", "modell" oder "office"; leer: Ein laufendes Projekt bleibt, was es ist, bei einem neuen entscheidet der Text
 func ziel_setzen(text: String, art_ := "") -> bool:
 	text = text.strip_edges()
 	if text.is_empty():
@@ -733,6 +776,8 @@ func ziel_setzen(text: String, art_ := "") -> bool:
 	if leiter == null and leiter_einstellen() == null:
 		return false
 	var neu := ziel_stand in ["", "fertig"] or ziel.is_empty()
+	if not art_ and neu and art_raten(text) == "office":
+		art_ = "office"
 	if projekt.is_empty() or projekt.get("stand") == "fertig":
 		projekt_neu(text.get_slice("\n", 0).left(44), art_ if art_ else art_raten(text))
 	elif art_ and art_ != art():
@@ -862,6 +907,8 @@ func projekt_repo(repo: String) -> bool:
 	if projekt.is_empty():
 		projekt_neu("Neues Projekt")
 	projekt["repo"] = r
+	if r.to_lower().ends_with("/frame-office") and art() == "spiel" and not ziel:
+		projekt["art"] = "office"
 	Projekt.sichern(projekt)
 	projekt_geaendert.emit()
 	return true
@@ -895,7 +942,7 @@ func modell_vorlegen(rel: String, titel: String, stand: String) -> String:
 
 ## Dasselbe Projekt geht anders weiter: Aus den Modellen wird zum Beispiel ein Film. Alle Dateien bleiben.
 func projekt_art(art_: String) -> void:
-	if projekt and art_ in ["spiel", "film", "modell"] and art() != art_:
+	if projekt and art_ in ["spiel", "film", "modell", "office"] and art() != art_:
 		projekt["art"] = art_
 		Projekt.sichern(projekt)
 		_schmutzig = true
@@ -1104,7 +1151,7 @@ func _exit_tree() -> void:
 func chef_werkzeuge() -> Array[Dictionary]:
 	return [
 		Werk.werkzeug("team_stand", "Zeigt, woran die KI-Leute im Büro arbeiten: Ziel, Plan, Personen, offene Fragen, Kosten.", {}, []),
-		Werk.werkzeug("ziel_an_buero", "Gibt dem Büroleiter ein Ziel. Er plant, stellt Leute ein und verteilt die Arbeit. Kostet Geld, der Nutzer muss es erlauben.", {"ziel": Werk.feld("Das Ziel, vollständig und verständlich"), "art": {"type": "string", "enum": ["spiel", "film", "modell"], "description": "film: Es soll eine Animation, ein Trickfilm oder Video entstehen. modell: nur 3D-Modelle zum Ansehen, noch keine Animation. Sonst spiel."}}, ["ziel"]),
+		Werk.werkzeug("ziel_an_buero", "Gibt dem Büroleiter ein Ziel. Er plant, stellt Leute ein und verteilt die Arbeit. Kostet Geld, der Nutzer muss es erlauben.", {"ziel": Werk.feld("Das Ziel, vollständig und verständlich"), "art": {"type": "string", "enum": ["spiel", "film", "modell", "office"], "description": "office: Frame Office selbst, seine 3D-Ausstattung oder Chef-OS weiterentwickeln. film: Es soll eine Animation, ein Trickfilm oder Video entstehen. modell: nur 3D-Modelle zum Ansehen, noch keine Animation. Sonst spiel."}}, ["ziel"]),
 		Werk.werkzeug("auftrag_an_agent", "Gibt einer eingestellten Person eine Aufgabe. Arbeitet sie noch, kommt der Text in ihre Warteschlange. Kostet Geld, der Nutzer muss es erlauben.", {"name": Werk.feld("Name der Person"), "aufgabe": Werk.feld("Vollständige Aufgabe")}, ["name", "aufgabe"]),
 	]
 
@@ -1118,7 +1165,7 @@ func chef_werkzeug(n: String, a: Dictionary, erlaubt: Callable) -> String:
 			var z := String(a.get("ziel", ""))
 			if not await erlaubt.call("Dem Büro ein Ziel geben (Budget %s)" % TeamUI.geld(budget_ziel()), z):
 				return "Der Nutzer hat das abgelehnt."
-			return "Der Büroleiter hat das Ziel und fängt an." if ziel_setzen(z, String(a.get("art", "")) if a.get("art") in ["spiel", "film", "modell"] else "") else "Fehler: " + letzter_fehler
+			return "Der Büroleiter hat das Ziel und fängt an." if ziel_setzen(z, String(a.get("art", "")) if a.get("art") in ["spiel", "film", "modell", "office"] else "") else "Fehler: " + letzter_fehler
 		"auftrag_an_agent":
 			var m := nach_name(String(a.get("name", "")))
 			if m == null:

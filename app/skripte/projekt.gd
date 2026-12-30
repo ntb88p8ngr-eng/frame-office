@@ -12,7 +12,7 @@ const MAX_LESEN := 60000
 static var github := "https://api.github.com"
 
 
-## art_: "spiel", "film" oder "modell"
+## art_: "spiel", "film", "modell" oder "office"
 static func neu(name_: String, ziel := "", art_ := "spiel") -> Dictionary:
 	var basis := _kennung(name_)
 	var id := basis
@@ -28,7 +28,9 @@ static func neu(name_: String, ziel := "", art_ := "spiel") -> Dictionary:
 
 static func art(p: Dictionary) -> String:
 	var a := String(p.get("art", "spiel"))
-	return a if a in ["film", "modell"] else "spiel"
+	if not p.has("art") and String(p.get("repo", "")).to_lower().ends_with("/frame-office"):
+		return "office"
+	return a if a in ["film", "modell", "office"] else "spiel"
 
 
 ## So groß darf eine Lieferung sein
