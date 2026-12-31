@@ -136,7 +136,7 @@ func _strom() -> void:
 	schreib.call("controller/type", "Battery")
 	schreib.call("controller/scope", "Device")
 	schreib.call("controller/capacity", "7")
-	schreib.call("BAT0/type", "Battery")
+	schreib.call("BAT0/type", "Battery\nRest")          # nur die erste Zeile zählt
 	schreib.call("BAT0/capacity", "18")
 	schreib.call("BAT0/status", "Discharging")
 	var vorher := Strom.ordner

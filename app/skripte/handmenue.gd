@@ -52,7 +52,7 @@ func _ready() -> void:
 	_status = UI.text("", 26, 500, UI.LEISE)
 	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	k.add_child(_status)
-	k.add_child(AkkuSymbol.new(46.0))
+	k.add_child(AkkuSymbol.new(36.0))
 	Strom.geaendert.connect(func() -> void:
 		wecken()
 		if visible and _reiter == "schnell" and _strom != [Strom.sparen(), Strom.flug]:

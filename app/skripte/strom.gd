@@ -21,6 +21,8 @@ var stufe := 0
 var flug := false
 var meldung := ""
 var _naechste := 0.0
+var _flug_naechste := 10.0
+var _akku := ""                    ## Ordner des gefundenen Akkus
 var _nebel := 0.0                  ## die Sichtweite, die gerade gezeigt wird
 var _gezeigt := -1.0
 static var ordner := "/sys/class/power_supply"      ## im Selbsttest ein anderer
@@ -37,14 +39,13 @@ func _ready() -> void:
 func messen() -> void:
 	var p := -1
 	var l := false
-	var d := DirAccess.open(ordner)
-	if d:
-		for n in d.get_directories():
-			var o := ordner.path_join(n)
-			if _lies(o, "type") == "Battery" and _lies(o, "scope") != "Device" and FileAccess.file_exists(o.path_join("capacity")):     # Device: der Akku eines Controllers
-				p = clampi(int(_lies(o, "capacity")), 0, 100)
-				l = _lies(o, "status") in ["Charging", "Full"]
-				break
+	if _akku.get_base_dir() != ordner or not FileAccess.file_exists(_akku.path_join("capacity")):
+		_akku = _akku_suchen()
+	if _akku:
+		var c := _lies(_akku, "capacity")
+		if c.is_valid_int():
+			p = clampi(int(c), 0, 100)
+			l = _lies(_akku, "status") in ["Charging", "Full"]
 	var neu := p != prozent or l != laedt
 	prozent = p
 	laedt = l
@@ -53,8 +54,22 @@ func messen() -> void:
 		geaendert.emit()
 
 
+static func _akku_suchen() -> String:
+	var d := DirAccess.open(ordner)
+	if d:
+		for n in d.get_directories():
+			var o := ordner.path_join(n)
+			if _lies(o, "type") == "Battery" and _lies(o, "scope") != "Device" and FileAccess.file_exists(o.path_join("capacity")):     # Device: der Akku eines Controllers
+				return o
+	return ""
+
+
+## Nur die erste Zeile: sysfs meldet immer 4096 Bytes, get_file_as_string hängt deshalb Speichermüll an den Wert
 static func _lies(o: String, n: String) -> String:
-	return FileAccess.get_file_as_string(o.path_join(n)).strip_edges() if FileAccess.file_exists(o.path_join(n)) else ""
+	if not FileAccess.file_exists(o.path_join(n)):
+		return ""
+	var f := FileAccess.open(o.path_join(n), FileAccess.READ)
+	return f.get_line().strip_edges() if f else ""
 
 
 ## Reine Entscheidung, damit sie sich prüfen lässt
@@ -112,10 +127,12 @@ func _flug_lesen() -> void:
 func _process(dt: float) -> void:
 	_naechste -= dt
 	if _naechste <= 0.0:
-		_naechste = 10.0
+		_naechste = 2.0
 		messen()
-		if Engine.get_process_frames() > 600:
-			_flug_lesen()
+	_flug_naechste -= dt
+	if _flug_naechste <= 0.0:
+		_flug_naechste = 10.0
+		_flug_lesen()
 	# Der Nebel zieht langsam auf und gibt langsam frei
 	var ziel: float = STUFEN[stufe].sicht
 	var h: Node = get_tree().current_scene

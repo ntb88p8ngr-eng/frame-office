@@ -436,11 +436,11 @@ func _statusleiste() -> void:
 	r.alignment = BoxContainer.ALIGNMENT_END
 	for n in ["flug", "wlan"]:
 		var i := UI.bildflaeche(load("res://icons/z_%s.svg" % n))
-		i.custom_minimum_size = Vector2(42, 42)
+		i.custom_minimum_size = Vector2(32, 32)
 		i.size_flags_vertical = SIZE_SHRINK_CENTER
 		_netz[n] = i
 		r.add_child(i)
-	r.add_child(AkkuSymbol.new(46.0))
+	r.add_child(AkkuSymbol.new(36.0))
 	Strom.geaendert.connect(_strom_zeigen)
 	_strom_zeigen()
 	_leiste.add_child(r)
