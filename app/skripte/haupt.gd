@@ -408,6 +408,12 @@ func _greifen(h: Dictionary, an: bool) -> void:
 				_bilder_merken()
 		_gehalten.erase(nr)
 		return
+	# Wie die Fenster über _gehalten reservieren, damit die Hand nichts dahinter greift.
+	if helfer and not h.get("voll", false) and not h.has("ruht"):
+		var nah: bool = h.schirm == null and helfer.global_position.distance_to(h.ziel.global_position) < 0.17
+		if (h.schirm == helfer.ziel or nah) and helfer.packen(h.ziel):
+			_gehalten[nr] = helfer
+			return
 	for t: Schirm in [spieler.menue_tafel, tastatur]:
 		if t.visible and (h.schirm == t or t.global_position.distance_to(h.ziel.global_position) < 0.22):
 			_gehalten[nr] = t

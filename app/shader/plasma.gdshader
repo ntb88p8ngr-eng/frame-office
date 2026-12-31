@@ -25,9 +25,12 @@ void fragment() {
 	float t = TIME * 9.0;
 	float w = rausch(vec2(x * 2.0, y * 9.0 - t)) * 0.7 + rausch(vec2(x * 4.0 + 5.0, y * 17.0 - t * 1.7)) * 0.3;
 	float b = mix(0.62, 0.10, pow(y, 0.75)) * (0.86 + 0.28 * w);
-	float k = smoothstep(b, 0.0, abs(x));
+	float k = 1.0 - smoothstep(0.0, b, abs(x));
 	float raute = 0.75 + 0.25 * cos(y * 30.0);         // Stoßwellen im Strahl
-	float ende = pow(1.0 - y, 1.6) * smoothstep(0.0, 0.03, y);
+	float ende = pow(1.0 - y, 0.85);
+	// Zwei gegenläufige Leuchtfäden um den hellen Kern.
+	float faden = abs(abs(x) - b * abs(sin(y * 13.0 - t * 0.32)));
+	float spirale = (1.0 - smoothstep(0.02, 0.085, faden)) * smoothstep(0.0, 0.12, y);
 	vec3 c = mix(aussen, innen, clamp(k * k * 1.4 * (1.0 - y * 0.8), 0.0, 1.0));
-	ALBEDO = c * k * k * ende * raute * (0.7 + 1.1 * schub);
+	ALBEDO = (c * k * raute + aussen * (0.63 * spirale + k * 0.22)) * ende * (0.9 + 1.1 * schub);
 }

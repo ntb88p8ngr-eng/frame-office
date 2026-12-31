@@ -94,7 +94,11 @@ Im Aufzug **U1** drücken. Unten stehen ein paar Autos, der weiße Sportwagen ge
 
 ### ChefAI
 
-Der fliegende Helfer sitzt auf dem Schreibtisch oder folgt dir. Er bedient Chef-OS, Linux und die Agents. Unter **Einstellungen → ChefAI und Figuren → Gespräch** wählst du den Sprachmodus.
+ChefAI sitzt auf dem Schreibtisch oder fliegt mit dir. Er bedient Chef-OS, Linux und die Agents. Unter **Einstellungen → ChefAI und Figuren → Gespräch** wählst du den Sprachmodus.
+
+Wähle unter **Standort** die Option **Folgt mir**. Zeige mit dem Laser auf ChefAI, halte die **Greiftaste** und bewege ihn an die gewünschte Stelle im Blickfeld. Am Bildschirm ziehst du ihn mit der linken Maustaste. Ein kurzer Klick öffnet wie bisher das Gespräch.
+
+Beim Loslassen merkt sich ChefAI seine Position relativ zur Blickmitte. Wenn du dich drehst, den Kopf neigst oder den Raum wechselst, bleibt er an dieser Stelle im Sichtfeld. In Wandnähe weicht er aus. Der Platz bleibt auch nach einem Neustart und beim Wechsel der Figur erhalten. Mit **Einstellungen → ChefAI und Figuren → Flugposition → Position zurücksetzen** holst du ihn wieder nach rechts unten.
 
 - **Klassisch** ist bei der ersten Einrichtung aktiv. Wähle das Textmodell oder lass ChefAI automatisch zwischen deinen Zugängen wählen. Die Spracherkennung läuft lokal oder über OpenAI. Die Ausgabe startet mit „Nur Text“. „Über OpenAI vorlesen“ übermittelt den Antworttext zur Vertonung an OpenAI, auch wenn Claude den Text geschrieben hat.
 - **OpenAI direkt** verwendet für Mikrofon und Tastatureingaben die [Realtime-API](https://developers.openai.com/api/docs/guides/realtime-conversations). Hinterlege unter **Einstellungen → KI-Zugänge** deinen eigenen OpenAI-API-Key. Wähle Realtime 2.1 Mini für kurze Reaktionszeiten oder Realtime 2.1. Die KI-Stimmen Marin, Cedar und Shimmer sind wählbar. Auch mit „Nur Text“ bleibt ChefAI in diesem Modus bei OpenAI. Claude-Abo, bisherige Modellauswahl und die Einstellungen der Mitarbeiter bleiben erhalten.
@@ -107,7 +111,7 @@ Im Direktmodus gehen während der Aufnahme Mikrofonton, eingegebener Text, Gespr
 
 **Claude über dein Abo:** Unter Einstellungen → KI-Zugänge installierst du auf Wunsch das offizielle [Claude Code](https://code.claude.com/docs/en/setup) und meldest dich dort mit deinem Claude-Konto an (Pro, Max oder höher). Die Claude-App und ChefAI mit automatischer Auswahl verwenden dann dein Abo. Über „Anmeldung öffnen“ kommst du während der Anmeldung wieder zum Browser. Die Anmeldung läuft auf der Seite von Anthropic in deinem Browser, Frame Office sieht keine Zugangsdaten. Claude Code bekommt keine eigenen Werkzeuge für Dateien oder Befehle, nur die von Frame Office mit denselben Rückfragen. Das ist für dich auf deiner eigenen Brille gedacht: Wer die App an andere weitergibt, muss die [Regeln von Anthropic](https://code.claude.com/docs/en/legal-and-compliance) beachten. Die Agents im Büro arbeiten in der Cloud und brauchen weiter einen API-Key.
 
-Unter Einstellungen → ChefAI und Figuren wählst du das Aussehen: ChefAI als Funke, Kugeldrohne oder Lichtgeist, die Mitarbeiter als Büroroboter, Menschen, Astronauten oder gemischt.
+Unter **Einstellungen → ChefAI und Figuren** wählst du für ChefAI **PIP** mit türkisfarbenem Gesicht, **BOLT** mit zwei Plasmadüsen und Greifzangen oder **KITE** mit Flügeln und einem Stern im Gesicht. Alle drei haben bewegliche Arme und ein Monitorgesicht, das beim Zuhören, Nachdenken und Sprechen reagiert. Für die Mitarbeiter stehen Büroroboter, Menschen, Astronauten oder eine Mischung zur Wahl.
 
 Im klassischen Modus laufen einfache lesende Befehle sofort. Alles andere fragt vorher nach. Der Schalter „Ohne Rückfrage handeln“ hebt das auf, außer bei Löschen, Systemeingriffen, Downloads, geschützten Dateien und Entlassungen.
 

@@ -24,7 +24,7 @@ const STANDARD := {
 	"finanzen": [{"art": "etf", "id": "EUNL.DE", "name": "iShares Core MSCI World"}, {"art": "krypto", "id": "bitcoin", "kurz": "BTC", "name": "Bitcoin"}, {"art": "krypto", "id": "ethereum", "kurz": "ETH", "name": "Ethereum"}, {"art": "aktie", "id": "AAPL", "name": "Apple"}, {"art": "aktie", "id": "SAP.DE", "name": "SAP"}],
 	"fenster_neu": [1.4, 0.0, 1.5], "poster": [],
 	"menue": {}, "menue_eigen": {}, "os_farbe": "ff8533", "handmenue_aus": ["app:claude", "app:chatgpt", "app:spotify", "app:ueberwachung", "app:insight", "app:fenster", "app:einstellungen", "ort:statistik", "ort:medi", "ort:kammer", "ort:test", "app:testraum", "ort:atelier", "ort:kino", "app:kino", "ort:galerie", "app:modelle", "ort:garage"], "handmenue_reihe": [],
-	"figur_team": "robo", "figur_helfer": "funke",
+	"figur_team": "robo", "figur_helfer": "funke", "helfer_platz": Vector3(0.55, -0.10, -0.95),
 	"durchsicht_bild": "system", "durchsicht_haende": false, "klar_schaerfe": 1.0, "klar_kontrast": 1.25, "klar_helligkeit": 1.0, "klar_ruhe": 16.0, "klar_fein": 1.5, "klar_versatz": 0.0, "klar_tiefe": true, "klar_ton": "neutral",
 	"helfer": "tisch", "helfer_ohne_nachfrage": false, "helfer_anbieter": "", "helfer_modell": "", "helfer_stimme": false, "wald_gefunden": false, "heim_gefunden": false,
 	"helfer_direkt": false, "direkt_modell": "gpt-realtime-2.1-mini", "direkt_stimme": "marin", "direkt_ton": true, "direkt_weiter": false,

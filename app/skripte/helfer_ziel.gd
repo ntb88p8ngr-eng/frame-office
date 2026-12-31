@@ -50,9 +50,14 @@ func zeigen(_pixel: Vector2) -> void:
 
 
 func druecken(an: bool, _pixel := Vector2.ZERO, _doppelt := false) -> void:
-	if an and not _gedrueckt:
-		gewaehlt.emit()
+	if an == _gedrueckt:
+		return
 	_gedrueckt = an
+	if an:
+		if not helfer.maus_start():
+			gewaehlt.emit()
+	else:
+		helfer.maus_ende()
 
 
 func rollen(_richtung: float) -> void:

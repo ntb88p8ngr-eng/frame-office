@@ -1,9 +1,9 @@
 class_name Helfer
 extends Node3D
 ## ChefAI: ein kleiner fliegender Helfer mit Plasmatriebwerk. Sitzt auf dem Schreibtisch oder fliegt mit.
-## Anklicken: Er kommt näher und hört zu. Ohne Mikrofon öffnet sich nur seine Sprechblase zum Schreiben.
+## Er reagiert auf Klicks und lässt sich im Flug mit der Greiftaste oder der Maus verschieben.
 
-const MODELLE := [["funke", "Funke", "helfer"], ["kugel", "Kugeldrohne", "helfer_kugel"], ["geist", "Lichtgeist", "helfer_geist"]]
+const MODELLE := HelferFigur.MODELLE
 const HOCH := 0.094                 ## Mitte über der Standfläche
 const FARBEN := {"": Color(0.45, 0.88, 1.0), "hoert": Color(0.45, 1.0, 0.62), "denkt": Color(0.72, 0.62, 1.0), "fragt": Color(1.0, 0.72, 0.28), "redet": Color(0.45, 0.88, 1.0)}
 
@@ -15,28 +15,26 @@ var art := "funke"
 var begleiten := false                ## Durchsicht: der Schreibtisch ist nicht zu sehen
 var zustand := ""                   ## "", hoert, denkt, fragt, redet
 var _haupt: Node3D
-var _koerper: Node3D
-var _fluegel: Array[Node3D] = []
-var _haende: Array[Node3D] = []
-var _ring: Node3D
-var _antenne: Node3D
-var _gesicht: ShaderMaterial
-var _strahl: ShaderMaterial
-var _strahlnetz: MeshInstance3D
-var _netze: Array[MeshInstance3D] = []
+var _koerper: HelferFigur
 var _summen: AudioStreamPlayer3D
 var _tempo := Vector3.ZERO
 var _t := 0.0
 var _lid := 1.0
 var _lid_naechst := 2.0
 var _blick := Vector2.ZERO
-var _raum := ""
 var _funke := 0.0
 var _schub := 0.0
 var _freut := 0.0
 var _nah := false                   ## beim Gespräch vor dem Chef
-var _platz := Vector3(0.62, -0.10, -0.95)
-var _platz_naechst := 0.0
+var _platz: Vector3                  ## dauerhaft relativ zur Kamera
+var _anflug := 0.65
+var _griff: Node3D
+var _griff_start: Vector3
+var _versatz: Vector3
+var _maus_zug := false
+var _maus_tiefe := 0.0
+var _zieht := false
+var _vorschau: Vector3
 var _winken := 0.0
 var _an_schreibtisch: Vector3
 var _gesessen := 0.0
@@ -49,6 +47,7 @@ func _init(h: Node3D) -> void:
 
 func _ready() -> void:
 	name = "Helfer"
+	_platz_laden()
 	_bauen()
 	_summen = Klang.schleife("plasma", self, 0.16, 0.5)
 	kopf = HelferKopf.new(_haupt)
@@ -94,7 +93,12 @@ func _ready() -> void:
 		if n in ["helfer_direkt", "direkt_ton", "direkt_weiter", "direkt_modell", "direkt_stimme"]:
 			_folge += 1
 		if n == "helfer":
+			_abbrechen()
+			_nah = false
 			_modus()
+		elif n == "helfer_platz":
+			_platz_laden()
+			_anflug = 0.40
 		elif n == "helfer_stimme" and not Einst.hole("helfer_stimme"):
 			Sprache.verstummen(kopf)
 		elif n == "figur_helfer":
@@ -111,67 +115,10 @@ func _ready() -> void:
 func _bauen() -> void:
 	if _koerper:
 		_koerper.queue_free()
-	_fluegel.clear()
-	_haende.clear()
-	_netze.clear()
 	art = String(Einst.hole("figur_helfer"))
-	var datei := "helfer"
-	for m: Array in MODELLE:
-		if m[0] == art:
-			datei = m[2]
-	var szene: Node = (load("res://assets/%s.glb" % datei) as PackedScene).instantiate()
-	_koerper = Node3D.new()
+	_koerper = HelferFigur.new(art)
 	add_child(_koerper)
-	_teil(szene, "koerper", _koerper)
-	_teil(szene, "rahmen", _koerper)
-	_teil(szene, "duese", _koerper)
-	var v := _teil(szene, "visier", _koerper)
-	_gesicht = ShaderMaterial.new()
-	_gesicht.shader = load("res://shader/helfer_gesicht.gdshader")
-	v.material_override = _gesicht
-	_netze.erase(v)
-	for s in [1, -1]:
-		var a := Node3D.new()
-		a.position = Vector3(s * 0.064, 0.012, -0.004)
-		a.scale.x = s
-		_koerper.add_child(a)
-		_teil(szene, "fluegel", a)
-		_fluegel.append(a)
-		var h := Node3D.new()
-		h.position = Vector3(s * 0.105, -0.03, 0.03)
-		h.scale.x = s
-		_koerper.add_child(h)
-		_teil(szene, "hand", h)
-		_haende.append(h)
-	_ring = Node3D.new()
-	_koerper.add_child(_ring)
-	_teil(szene, "ring", _ring)
-	_antenne = Node3D.new()
-	_antenne.position.y = 0.084
-	_koerper.add_child(_antenne)
-	_teil(szene, "antenne", _antenne)
-	szene.free()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.075, 0.12)
-	q.center_offset = Vector3(0, -0.06, 0)
-	_strahlnetz = MeshInstance3D.new()
-	_strahlnetz.mesh = q
-	_strahl = ShaderMaterial.new()
-	_strahl.shader = load("res://shader/plasma.gdshader")
-	_strahlnetz.material_override = _strahl
-	_strahlnetz.position.y = -0.079
-	_strahlnetz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_strahlnetz.custom_aabb = AABB(Vector3(-0.15, -0.25, -0.15), Vector3(0.3, 0.3, 0.3))
-	_koerper.add_child(_strahlnetz)
-	_raum = ""
-
-
-func _teil(szene: Node, n: String, eltern: Node3D) -> MeshInstance3D:
-	var m: MeshInstance3D = szene.find_child(n, true, false).duplicate()
-	m.transform = Transform3D()
-	eltern.add_child(m)
-	_netze.append(m)
-	return m
+	_koerper.beleuchten(Lager.raum_von(global_position))
 
 
 ## Freie Stelle auf dem Chef-Schreibtisch, rechts vom Monitor
@@ -193,6 +140,7 @@ func schicken(was: String) -> void:
 			Einst.setze("helfer", "tisch")
 			_nah = false
 		"herkommen":
+			_anflug = 0.65
 			_nah = true
 	_freut = 1.2
 
@@ -208,6 +156,8 @@ func rufen() -> void:
 
 
 func klick() -> void:
+	if is_instance_valid(_griff) or _maus_zug:
+		return
 	Klang.spiele("taste", global_position, 0.6, 1.9)
 	if Einst.hole("helfer_direkt"):
 		_oeffnen()
@@ -260,7 +210,9 @@ func _gehoert(t: String) -> void:
 
 
 func _oeffnen() -> void:
-	_nah = true
+	if not _folgt():
+		_nah = true
+		_anflug = 0.65
 	if not tafel.visible:
 		tafel.visible = true
 		tafel.zeichnen()
@@ -315,29 +267,118 @@ func _einfliegen() -> void:
 
 
 # ------------------------------------------------------------------ Fliegen
+## Der Platz wird im Koordinatensystem der Kamera gespeichert, vor der Wandkorrektur.
+## Damit stellen auch Neigen, Drehen und Teleportieren den gewünschten Bildausschnitt wieder her.
+func _folgt() -> bool:
+	return begleiten or Einst.hole("helfer") == "folgt"
+
+
+func _platz_laden() -> void:
+	var wert: Variant = Einst.hole("helfer_platz")
+	_platz = wert if wert is Vector3 and wert.is_finite() and wert.z < -0.1 else Einst.STANDARD.helfer_platz
+
+
+func _beweglich() -> bool:
+	return visible and (_nah or _folgt()) and not _maus_zug and not is_instance_valid(_griff)
+
+
+## Greiftaste in VR. Der Abstand zum Controller bleibt beim Anfassen erhalten.
+func packen(hand: Node3D) -> bool:
+	if not _beweglich():
+		return false
+	_griff = hand
+	_versatz = hand.to_local(global_position)
+	_griff_start = global_position
+	_zieht = false
+	return true
+
+
+func loslassen() -> void:
+	if is_instance_valid(_griff) and (not _griff is XRController3D or (_griff as XRController3D).get_has_tracking_data()):
+		_verschieben(_griff.to_global(_versatz))
+		_ablegen()
+	_abbrechen()
+
+
+## Am Bildschirm steckt hinter dem Mauszeiger eine Ebene parallel zur Kamera.
+func _mauspunkt() -> Vector3:
+	var strahl: Array = _haupt.spieler.strahl()
+	var k: Transform3D = _haupt.spieler.kamera.global_transform
+	var richtung: Vector3 = k.basis.inverse() * strahl[1]
+	return k * (richtung * (_maus_tiefe / maxf(0.01, -richtung.z)))
+
+
+func maus_start() -> bool:
+	if _haupt.spieler.vr or not _beweglich():
+		return false
+	_maus_tiefe = maxf(0.4, -_haupt.spieler.kamera.to_local(global_position).z)
+	_maus_zug = true
+	_zieht = false
+	_griff_start = global_position
+	_versatz = global_position - _mauspunkt()
+	return true
+
+
+func maus_ende() -> void:
+	if not _maus_zug:
+		return
+	_verschieben(_mauspunkt() + _versatz)
+	var klicken := not _zieht
+	_ablegen()
+	_abbrechen()
+	if klicken:
+		klick()
+
+
+func _verschieben(punkt: Vector3) -> void:
+	if not _zieht and punkt.distance_to(_griff_start) < (0.012 if _maus_zug else 0.024):
+		return
+	_zieht = true
+	var k: Transform3D = _haupt.spieler.kamera.global_transform
+	var lokal := k.affine_inverse() * punkt
+	var tiefe := clampf(-lokal.z, 0.48, 1.45)
+	var rand := Vector2(1.05, 0.74) * tiefe
+	_vorschau = Vector3(clampf(lokal.x, -rand.x, rand.x), clampf(lokal.y, -rand.y, rand.y), -tiefe)
+	global_position = _erlaubt(k * _vorschau, k.origin)
+	_tempo = Vector3.ZERO
+
+
+func _ablegen() -> void:
+	if not _zieht:
+		return
+	_nah = false
+	Einst.setze("helfer_platz", _vorschau)
+	if not _folgt():
+		Einst.setze("helfer", "folgt")
+	_anflug = 0.0
+
+
+func _abbrechen() -> void:
+	_griff = null
+	_maus_zug = false
+	_zieht = false
+
+
 func _wunsch(k: Transform3D) -> Vector3:
-	var gier := Basis(Vector3.UP, k.basis.get_euler().y)
 	if _nah:
-		return _erlaubt(k.origin + gier * Vector3(-0.34, -0.05, -0.72), k.origin)
-	if begleiten or Einst.hole("helfer") == "folgt":
-		_platz_naechst -= get_process_delta_time()
-		if _platz_naechst <= 0.0:             # sucht sich ab und zu einen anderen Platz im Blickfeldrand
-			_platz_naechst = randf_range(6.0, 14.0)
-			_platz = Vector3([-1.0, 1.0].pick_random() * randf_range(0.55, 0.85), randf_range(-0.22, 0.16), -randf_range(0.8, 1.25))
-		return _erlaubt(k.origin + gier * _platz, k.origin)
+		return _erlaubt(k * Vector3(-0.34, -0.05, -0.72), k.origin)
+	if _folgt():
+		return _erlaubt(k * _platz, k.origin)
 	return _an_schreibtisch
 
 
-## Nicht durch Wände: so weit Richtung Ziel, wie der Raum frei ist
+## Den Abstand entlang der Blickrichtung verkürzen, damit der Bildpunkt an der Wand erhalten bleibt.
 func _erlaubt(p: Vector3, k: Vector3) -> Vector3:
-	p.y = clampf(p.y, 0.35, 2.6)
+	var hoehe := clampf(p.y, 0.35, 2.6)
+	if hoehe != p.y and k.y > 0.35 and k.y < 2.6:
+		p = k.lerp(p, (hoehe - k.y) / (p.y - k.y))
 	if not Grundriss.innen(Vector2(k.x, k.z)):
 		return p                               # draußen im Wald ist überall Platz
-	for i in 7:
-		var a := Vector2(p.x, p.z).lerp(Vector2(k.x, k.z), i * 0.11)
-		if Grundriss.innen(a, 0.14):
-			return Vector3(a.x, p.y, a.y)
-	return Vector3(k.x, p.y, k.z)
+	for i in 9:
+		var a := p.lerp(k, i * 0.10)
+		if Grundriss.innen(Vector2(a.x, a.z), 0.14):
+			return a
+	return k.lerp(p, 0.15)
 
 
 func _process(dt: float) -> void:
@@ -346,37 +387,58 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
 	var k: Transform3D = _haupt.spieler.kamera.global_transform
-	var am_tisch: bool = not _nah and not begleiten and Einst.hole("helfer") == "tisch"
-	if am_tisch and global_position.distance_to(_an_schreibtisch) > 9.0:
-		global_position = _an_schreibtisch      # weit weg: kein Flug durch die Wände
-		_tempo = Vector3.ZERO
-	elif not am_tisch and global_position.distance_to(k.origin) > 7.0:
-		_einfliegen()
-	var w := _wunsch(k)
-	var weg := w - global_position
-	var sitzt := am_tisch and weg.length() < 0.02
-	if am_tisch and not sitzt and Vector2(weg.x, weg.z).length() > 0.03:
-		w.y += 0.12                             # erst darüber, dann absetzen
-		weg = w - global_position
-	if not sitzt:
-		w += Vector3(sin(_t * 0.9) * 0.03, sin(_t * 1.7) * 0.022, cos(_t * 0.7) * 0.03) * (0.2 if am_tisch else 1.0)
-		weg = w - global_position
-	# Feder mit Dämpfung, nah am Ziel weich
-	_tempo += (weg * 15.0 - _tempo * 6.4) * dt
-	_tempo = _tempo.limit_length(4.5)
-	if sitzt:
-		_tempo = _tempo.lerp(Vector3.ZERO, minf(dt * 14.0, 1.0))
-		global_position = global_position.lerp(_an_schreibtisch, minf(dt * 12.0, 1.0))
-		_gesessen += dt
+	var am_tisch := not _nah and not _folgt()
+	if _maus_zug:
+		_verschieben(_mauspunkt() + _versatz)
+	elif is_instance_valid(_griff):
+		if _griff is XRController3D and not (_griff as XRController3D).get_has_tracking_data():
+			_abbrechen()
+		else:
+			_verschieben(_griff.to_global(_versatz))
+	elif _zieht:
+		_abbrechen()
+
+	var sitzt := false
+	if _zieht:
+		_anflug = 0.65
+	elif not am_tisch:
+		var w := _wunsch(k)
+		if global_position.distance_to(k.origin) > 7.0:
+			_einfliegen()
+			_anflug = 0.65
+		# Beim Rufen weich anfliegen. Danach ohne Verzögerung mit der Kamera mitgehen.
+		_anflug = maxf(0.0, _anflug - dt)
+		if _anflug == 0.0 or global_position.distance_to(w) < 0.025:
+			_anflug = 0.0
+			global_position = w
+			_tempo = Vector3.ZERO
+		else:
+			var vorher := global_position
+			global_position = vorher.lerp(w, maxf(1.0 - exp(-7.5 * dt), dt / (_anflug + dt)))
+			_tempo = ((global_position - vorher) / maxf(dt, 0.001)).limit_length(4.5)
 	else:
-		global_position += _tempo * dt
-		_gesessen = 0.0
+		_anflug = 0.65
+		if global_position.distance_to(_an_schreibtisch) > 9.0:
+			global_position = _an_schreibtisch
+			_tempo = Vector3.ZERO
+		var weg := _an_schreibtisch - global_position
+		sitzt = weg.length() < 0.02
+		if sitzt:
+			_tempo = _tempo.lerp(Vector3.ZERO, minf(dt * 14.0, 1.0))
+			global_position = global_position.lerp(_an_schreibtisch, minf(dt * 12.0, 1.0))
+		else:
+			if Vector2(weg.x, weg.z).length() > 0.03:
+				weg.y += 0.12
+			_tempo = (_tempo + (weg * 15.0 - _tempo * 6.4) * dt).limit_length(4.5)
+			global_position += _tempo * dt
+	_gesessen = _gesessen + dt if sitzt else 0.0
+	_koerper.position.y = 0.004 * sin(_t * 2.4) if not sitzt and not _zieht else 0.0
 	_drehen(k, dt, sitzt)
 	_leben(k, dt, sitzt)
 	if tafel.visible:
 		_tafel_folgt(k, dt)
 	if Engine.get_process_frames() % 20 == 0:
-		_licht()
+		_koerper.beleuchten(Lager.raum_von(global_position))
 
 
 func _drehen(k: Transform3D, dt: float, sitzt: bool) -> void:
@@ -390,8 +452,6 @@ func _drehen(k: Transform3D, dt: float, sitzt: bool) -> void:
 	if not sitzt:                                # legt sich in die Kurve
 		var lokal := soll.inverse() * _tempo
 		soll = soll * Basis.from_euler(Vector3(clampf(lokal.z * 0.22, -0.5, 0.5) - nick * 0.6, 0, clampf(-lokal.x * 0.25, -0.5, 0.5)))
-	else:
-		soll = soll * Basis.from_euler(Vector3(-nick * 0.35, 0, 0))
 	_koerper.basis = Basis(_koerper.basis.get_rotation_quaternion().slerp(soll.get_rotation_quaternion(), minf(dt * 6.0, 1.0)))
 
 
@@ -400,42 +460,11 @@ func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
 	_winken = maxf(_winken - dt, 0.0)
 	var schub := 0.0 if sitzt else clampf(0.35 + _tempo.length() * 0.35 + _tempo.y * 0.3, 0.2, 1.0)
 	_schub = lerpf(_schub, schub, minf(dt * 5.0, 1.0))
-	_strahl.set_shader_parameter("schub", _schub)
-	_strahlnetz.visible = _schub > 0.03 and art != "geist"
 	Klang.dauer(_summen, _schub > 0.05, _schub, 0.8 + 0.5 * _schub)
 	_funke -= dt * _schub
 	if _funke <= 0.0 and _tempo.length() > 0.6:
 		_funke = 0.035
-		Dunst.aus(Dunst.FUNKE, global_position - _koerper.basis.y * 0.12, -_koerper.basis.y * 0.25 + Vector3(randf_range(-0.1, 0.1), 0, randf_range(-0.1, 0.1)), 0.0045, randf_range(0.35, 0.7), 0.9, Color(0.35, 0.72, 1.0))
-	# Flügel, Ring, Hände, Antenne
-	var schlag := 0.10 * sin(_t * (3.0 + 16.0 * _schub)) * (0.3 + _schub) if not sitzt else 0.03 * sin(_t * 1.4)
-	for i in 2:
-		if art == "kugel":                          # Gondeln kippen in Flugrichtung
-			_fluegel[i].rotation = Vector3(clampf((_koerper.global_basis.inverse() * _tempo).z * 0.35, -0.7, 0.7), 0, 0.05 * sin(_t * 1.6 + i))
-		elif art == "geist":                        # große weiche Flügel schlagen langsam
-			_fluegel[i].rotation = Vector3(0, 0.35 + 0.30 * sin(_t * (2.2 + 7.0 * _schub)), schlag * 1.4 - (0.55 if sitzt else 0.0) + 0.25 * _freut)
-		else:
-			_fluegel[i].rotation = Vector3(0, 0.25 * _schub, schlag - (0.35 if sitzt else 0.0) + 0.25 * _freut)
-	_ring.rotation = Vector3(0.16 * sin(_t * 0.8), _ring.rotation.y + dt * (0.5 + _schub * 1.5 + (5.0 if zustand == "denkt" else 0.0)), 0.14 * cos(_t * 0.6))
-	_ring.position.y = -0.014 + 0.006 * sin(_t * 1.3)
-	_antenne.rotation = Vector3(0.10 * sin(_t * 2.3) - _tempo.length() * 0.10, 0, 0.12 * sin(_t * 1.9))
-	for i in 2:
-		var s := 1.0 - i * 2.0
-		var p := Vector3(s * 0.108, -0.030 + 0.006 * sin(_t * 1.8 + i * 2.0), 0.028)
-		var d := Vector3(0, 0, s * -0.9)
-		if i == 0 and (_winken > 0.0 or _freut > 0.0):
-			p = Vector3(0.118, 0.045, 0.03)
-			d = Vector3(0, 0, 1.2 + 0.5 * sin(_t * 13.0))
-		elif zustand == "denkt" and i == 1:
-			p = Vector3(-0.045, -0.018, 0.085)      # Hand am Kinn
-			d = Vector3(0, 0.6, -1.5)
-		elif zustand == "hoert":
-			p = Vector3(s * 0.098, 0.030, 0.012)    # Hände an die Ohren
-			d = Vector3(0, 0, s * 1.4)
-		elif zustand == "redet":
-			p += Vector3(0, 0.022 * sin(_t * 4.1 + i * 1.7), 0.02 + 0.012 * sin(_t * 3.3 + i))
-		_haende[i].position = _haende[i].position.lerp(p, minf(dt * 9.0, 1.0))
-		_haende[i].rotation = _haende[i].rotation.lerp(d, minf(dt * 9.0, 1.0))
+		Dunst.aus(Dunst.FUNKE, global_position - _koerper.basis.y * 0.12, -_koerper.basis.y * 0.25 + Vector3(randf_range(-0.1, 0.1), 0, randf_range(-0.1, 0.1)), 0.0045, randf_range(0.35, 0.7), 0.9, _koerper.farbe)
 	# Gesicht
 	_lid_naechst -= dt
 	if _lid_naechst < 0.0:
@@ -443,19 +472,21 @@ func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
 	_lid = lerpf(_lid, 0.0 if _lid_naechst < 0.12 else 1.0, minf(dt * 30.0, 1.0))
 	var schlaeft := sitzt and zustand == "" and _gesessen > 90.0 and k.origin.distance_to(global_position) > 2.6
 	var miene: float = 4.0 if _freut > 0.0 and zustand in ["", "denkt"] else {"hoert": 1.0, "denkt": 2.0, "redet": 3.0, "fragt": 6.0}.get(zustand, 5.0 if schlaeft else 0.0)
-	_gesicht.set_shader_parameter("miene", miene)
-	_gesicht.set_shader_parameter("lid", _lid)
-	_gesicht.set_shader_parameter("laut", Sprache.pegel if zustand == "hoert" else 0.5 + 0.5 * sin(_t * 11.0) * sin(_t * 7.3))
-	var f: Color = FARBEN.get(zustand, FARBEN[""])
-	_gesicht.set_shader_parameter("farbe", Vector3(f.r, f.g, f.b))
+	_koerper.gesicht.set_shader_parameter("miene", miene)
+	_koerper.gesicht.set_shader_parameter("lid", _lid)
+	_koerper.gesicht.set_shader_parameter("laut", Sprache.pegel if zustand == "hoert" else 0.5 + 0.5 * sin(_t * 11.0) * sin(_t * 7.3))
+	var f: Color = _koerper.farbe if zustand in ["", "redet"] else FARBEN.get(zustand, _koerper.farbe)
+	_koerper.gesicht.set_shader_parameter("farbe", Vector3(f.r, f.g, f.b))
 	var l := (_koerper.global_basis.inverse() * (k.origin - global_position)).normalized()
 	_blick = _blick.lerp(Vector2(l.x, l.y - 0.1).limit_length(1.0), minf(dt * 5.0, 1.0))
-	_gesicht.set_shader_parameter("blick", _blick)
+	_koerper.gesicht.set_shader_parameter("blick", _blick)
+	_koerper.bewegen(_t, dt, _schub, sitzt, _winken > 0.0 or _freut > 0.0, zustand, _blick)
 
 
 func _tafel_folgt(k: Transform3D, dt: float) -> void:
-	# rechts neben ihm, zum Chef gedreht; ruht, solange man sie benutzt
-	var soll := global_position + Basis(Vector3.UP, k.basis.get_euler().y) * Vector3(0.40, 0.0, 0.0)
+	# Die Sprechblase braucht auf der zur Bildmitte gewandten Seite Platz.
+	var seite := -1.0 if (k.affine_inverse() * global_position).x > 0.0 else 1.0
+	var soll := global_position + k.basis.x * (0.40 * seite)
 	soll.y = maxf(global_position.y, 0.6)
 	if tafel.global_position.distance_to(soll) > (0.14 if tafel.has_meta("da") else 0.0):
 		if not tafel.has_meta("da") or tafel.global_position.distance_to(soll) > 3.0:
@@ -466,11 +497,3 @@ func _tafel_folgt(k: Transform3D, dt: float) -> void:
 	if r.length() > 0.1:
 		var b := Basis.looking_at(r, Vector3.UP)
 		tafel.global_basis = Basis(tafel.global_basis.orthonormalized().get_rotation_quaternion().slerp(b.get_rotation_quaternion(), minf(dt * 4.0, 1.0)))
-
-
-func _licht() -> void:
-	var r := Lager.raum_von(global_position)
-	if r != _raum:
-		_raum = r
-		for m in _netze:
-			Lager.beleuchten(m, r)

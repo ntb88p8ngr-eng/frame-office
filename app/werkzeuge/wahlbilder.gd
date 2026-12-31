@@ -21,38 +21,14 @@ func _init() -> void:
 			f.haltung = "winken" if i == 0 else "stehen"
 		var k := _kamera(v, Vector3(0, 1.36, [2.3, 3.0, 3.9][l.size() - 1]), Vector3(0, 1.36, 0), 24)
 		await _bild(v, ziel.path_join("wahl_team_%s.webp" % m))
-	for m: Array in [["funke", "helfer"], ["kugel", "helfer_kugel"], ["geist", "helfer_geist"]]:
+	var modell: GDScript = load("res://skripte/helfer_figur.gd")
+	for m: Array in modell.MODELLE:
 		var v := _buehne(Vector2i(420, 380))
-		var g: Node = (load("res://assets/%s.glb" % m[1]) as PackedScene).instantiate()
-		var L: GDScript = load("res://skripte/dinge/lager.gd")
-		var w := Node3D.new()
-		v.add_child(w)
-		w.rotation.y = 0.32
-		for n: String in ["koerper", "rahmen", "duese", "ring", "antenne", "visier", "fluegel", "hand"]:
-			for s in ([1, -1] if n in ["fluegel", "hand"] else [1]):
-				var o: MeshInstance3D = g.find_child(n, true, false).duplicate()
-				var t := Transform3D()
-				if n == "fluegel":
-					t = Transform3D(Basis(Vector3.BACK, 0.10), Vector3(0.064, 0.012, -0.004))
-				elif n == "hand":
-					t = Transform3D(Basis(Vector3.BACK, 1.1 if s == 1 else -0.8), Vector3(0.118, 0.040 if s == 1 else -0.03, 0.03))
-				elif n == "antenne":
-					t.origin.y = 0.084
-				elif n == "ring":
-					t = Transform3D(Basis.from_euler(Vector3(0.16, 0.3, 0.10)), Vector3(0, -0.014, 0))
-				var h := Node3D.new()
-				h.scale.x = s
-				w.add_child(h)
-				h.add_child(o)
-				o.transform = t
-				if n == "visier":
-					var q := ShaderMaterial.new()
-					q.shader = load("res://shader/helfer_gesicht.gdshader")
-					o.material_override = q
-				else:
-					L.beleuchten(o, "chef")
-		g.free()
-		_kamera(v, Vector3(0, 0.05, 0.72), Vector3(0, 0.005 if m[0] != "geist" else 0.012, 0), 24)
+		var f: Node3D = modell.new(m[0])
+		v.add_child(f)
+		f.rotation.y = 0.24
+		f.bewegen(0.32, 1.0, 0.45, false, false, "", Vector2.ZERO)
+		_kamera(v, Vector3(0, 0.04, 0.78), Vector3(0, -0.012, 0), 24)
 		await _bild(v, ziel.path_join("wahl_helfer_%s.webp" % m[0]))
 	quit()
 

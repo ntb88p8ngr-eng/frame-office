@@ -106,6 +106,21 @@ func _helfer(h: Node3D) -> void:
 	var k: Vector3 = h.spieler.kamera.global_position
 	p._soll("Helfer fliegt hinterher", f.global_position.distance_to(k) < 2.0, f.global_position.distance_to(k))
 	p._soll("Helfer bleibt im Raum", Grundriss.innen(Vector2(f.global_position.x, f.global_position.z)), f.global_position)
+	# Greiftaste über dieselbe Zuordnung wie bei den schwebenden Fenstern testen.
+	var vorher: Vector3 = Einst.hole("helfer_platz")
+	var griff := Node3D.new()
+	h.add_child(griff)
+	griff.global_position = f.global_position
+	var hand := {"ziel": griff, "schirm": f.ziel}
+	h._greifen(hand, true)
+	var platz := Vector3(-0.31, 0.18, -0.92)
+	griff.global_position = h.spieler.kamera.global_transform * platz
+	h._greifen(hand, false)
+	griff.queue_free()
+	p._soll("Greifen speichert den Platz im Blickfeld", f._platz.is_equal_approx(platz) and not f.tafel.visible, f._platz)
+	var sicht := Transform3D(Basis.from_euler(Vector3(0.23, 1.7, -0.14)), Vector3(0, 1.52, 0))
+	p._soll("Der Platz folgt der Kopfdrehung und Neigung", f._wunsch(sicht).is_equal_approx(sicht * platz))
+	Einst.setze("helfer_platz", vorher)
 	f.klick()
 	p._soll("Klick öffnet die Sprechblase", f.tafel.visible and f.tafel in h.spieler.schirme)
 	# ---- Rückfragen
@@ -143,7 +158,12 @@ func _helfer(h: Node3D) -> void:
 	for m: Array in Helfer.MODELLE:                   # Aussehen mitten im Betrieb wechseln
 		Einst.setze("figur_helfer", m[0])
 		await p._warte(0.4)
-		p._soll("ChefAI als " + m[1], f.art == m[0] and f._fluegel.size() == 2 and f._haende.size() == 2 and f.find_children("*", "MeshInstance3D", true, false).size() >= 9)
+		var figur := f._koerper
+		p._soll("ChefAI als " + m[1], f.art == m[0] and figur.arme.size() == 2 and figur.haende.size() == 2
+			and figur.fluegel.size() == (2 if m[0] == "geist" else 0)
+			and figur.zangen.size() == (4 if m[0] == "kugel" else 0)
+			and figur.strahlen.size() == (2 if m[0] == "kugel" else 1)
+			and figur.gesicht.get_shader_parameter("typ") == Helfer.MODELLE.find(m))
 	Einst.setze("figur_helfer", "funke")
 
 
