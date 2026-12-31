@@ -603,6 +603,44 @@ class MitschriftQuelle:
 			tasten.append(e.keycode)
 
 
+class MitschriftRohr:
+	extends Fensterspiegel
+	var befehle := []
+
+	func _init() -> void:
+		set_process(false)
+
+	func _senden(z: String) -> void:
+		befehle.append(z)
+
+
+## Was gedrückt wurde, muss genau so wieder losgelassen werden, sonst kommt jeder Kleinbuchstabe nur einmal an
+func _tasten_ins_programm() -> void:
+	var q := MitschriftRohr.new()
+	var druck := func(code: Key, z: String, um := false, strg := false) -> void:
+		var t := {"keycode": code, "physisch": code}
+		for an in [true, false]:
+			q.taste(Tastenlayout.ereignis(t, an, z, um, strg))
+	for i in 2:
+		druck.call(KEY_A, "a")
+	_soll("Programm: Kleinbuchstaben werden losgelassen", q.befehle == ["k 97 1", "k 97 0", "k 97 1", "k 97 0"], q.befehle)
+	q.befehle.clear()
+	druck.call(KEY_A, "A", true)
+	druck.call(KEY_1, "!", true)
+	druck.call("Ü".unicode_at(0) as Key, "ü")
+	_soll("Programm: Großbuchstaben, Zeichen und Umlaute", q.befehle == ["k 65 1", "k 65 0", "k 33 1", "k 33 0", "k 252 1", "k 252 0"], q.befehle)
+	q.befehle.clear()
+	druck.call(KEY_C, "", false, true)
+	druck.call(KEY_C, "", true, true)
+	_soll("Programm: Strg+C ohne Umschalt", q.befehle == ["k 99 1", "k 99 0", "k 67 1", "k 67 0"], q.befehle)
+	q.befehle.clear()
+	q.eintrag = {"klasse": "Steam", "titel": "streaming_client"}
+	druck.call(KEY_A, "a")
+	_soll("Stream: Tasten werden losgelassen", q.befehle == ["c 38 1", "c 38 0"], q.befehle)
+	q.eintrag = {}
+	q.free()
+
+
 ## Taskmanager: Zuordnung an einer nachgestellten Prozessliste
 func _chefos() -> void:
 	var zeilen := Fenster.auswerten(":7\t0x1\t1280\t720\tFrameOffice-twitch\tTwitch\t80\t70\t0x0\t0\t0\n" +
@@ -634,6 +672,7 @@ func _chefos() -> void:
 
 
 func _aufgaben() -> void:
+	_tasten_ins_programm()
 	_chefos()
 	var roh := "1000\n==\n" + "\n".join(["10 1 1000 900 0.5 9000 steam steam -tenfoot", "20 1 1000 60 2.0 50000 gamescope gamescope --backend headless -W 1 -- sh -c flatpak run org.example.Malen",
 		"21 20 1000 60 3.0 90000 malen /app/bin/malen", "30 1 1000 50 1.0 40000 gamescope gamescope --backend headless -- xclock", "31 30 1000 50 1.0 20000 xclock xclock", "40 1 1000 50 1.0 20000 bwrap bwrap --args", "41 40 1000 50 9.0 70000 radio radio", "50 1 0 5 0 10 root root"]) + \

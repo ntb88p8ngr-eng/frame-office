@@ -32,6 +32,7 @@ var _rate := 0
 var _maus := Vector2i(-9999, -9999)
 var _taste_unten := false
 var _text := ""                   ## wartet noch aufs Tippen
+var _gehalten := {}               ## Stelle der Taste -> Befehl, der sie wieder loslässt
 
 
 func laeuft() -> bool:
@@ -84,6 +85,7 @@ func verbinden(e: Dictionary) -> void:
 	_halt = false
 	_maus = Vector2i(-9999, -9999)
 	_taste_unten = false
+	_gehalten.clear()
 	_text = ""
 	_meldung = ""
 	vollbild = false
@@ -107,6 +109,7 @@ func aktivieren() -> void:
 
 func ruhen() -> void:
 	_text = ""
+	_gehalten.clear()
 	_taste_unten = false
 	_maus = Vector2i(-9999, -9999)
 	if laeuft():
@@ -276,16 +279,35 @@ func rad(hoch: bool) -> void:
 
 
 func taste(e: InputEventKey) -> void:
+	# Beim Loslassen fehlt das Zeichen im Ereignis. Darum merkt sich jede Taste, was sie gedrückt hat, und lässt genau das los.
+	# Sonst gälte „a“ im Helfer als gehalten, und jedes weitere „a“ ginge verloren.
+	var stelle := int(e.physical_keycode)
+	if not e.pressed:
+		if _gehalten.has(stelle):
+			var los: String = _gehalten[stelle]
+			_gehalten.erase(stelle)
+			if los:
+				_senden(los)
+			return
+	elif _gehalten.has(stelle) and not e.echo:         # das Loslassen kam nie an
+		if _gehalten[stelle]:
+			_senden(_gehalten[stelle])
+		_gehalten.erase(stelle)
 	if e.unicode and Fenster.ist_stream(eintrag):      # dort zählt die Stelle der Taste, nicht das Zeichen
 		var w := Tastenlayout.weg(Tastenlayout.aktuell(), String.chr(e.unicode))
 		if w.size() == 1 and not w[0][1] and not w[0][2]:
 			_senden("c %d %d" % [w[0][0], 1 if e.pressed else 0])
+			if e.pressed:
+				_gehalten[stelle] = "c %d 0" % w[0][0]
 		elif e.pressed:
 			_senden(_nach_stellen(String.chr(e.unicode)))
+			_gehalten[stelle] = ""                     # schon losgelassen
 		return
 	var s := _keysym(e)
 	if s:
 		_senden("k %d %d" % [s, 1 if e.pressed else 0])
+		if e.pressed:
+			_gehalten[stelle] = "k %d 0" % s
 
 
 ## Schreibt Text ins Programm, Zeichen für Zeichen wie eine Tastatur. Das geht überall, auch wo Einfügen fehlt.
@@ -347,4 +369,7 @@ static func _keysym(e: InputEventKey) -> int:
 		return 0xffbe + int(e.keycode) - int(KEY_F1)
 	if e.unicode:
 		return e.unicode if e.unicode < 0x100 else 0x01000000 + e.unicode
+	# Kürzel wie Strg+C: Der Tastencode ist immer groß, ein großes C hieße im Programm Strg+Umschalt+C
+	if e.keycode >= KEY_A and e.keycode <= KEY_Z and not e.shift_pressed:
+		return int(e.keycode) + 32
 	return int(e.keycode) if e.keycode < 0x100 else 0
