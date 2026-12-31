@@ -216,6 +216,35 @@ func _laser(ursprung: Node3D) -> void:
 		n.queue_free()
 
 
+## UPDATE_ONCE kostet bei Ebenen jedes Mal einen neuen Puffer: Der Bildschirm flackert
+func _puffer(ursprung: Node3D) -> void:
+	var s := Schirm.new(Vector2i(320, 180), Vector2(1.6, 0.9))
+	ursprung.add_child(s)
+	s.set_process(false)
+	var platz := Scharf.Platz.new(ursprung)
+	platz.nehmen(s)
+	var folge := func(n: int) -> Array:
+		var l := []
+		for i in n:
+			platz.folgen(ursprung)
+			l.append(platz.kopie.render_target_update_mode)
+		return l
+	const AN := SubViewport.UPDATE_ALWAYS
+	const AUS := SubViewport.UPDATE_DISABLED
+	var start: Array = folge.call(4)
+	s.neu_gezeichnet = true
+	var inhalt: Array = folge.call(4)
+	s.visible = false
+	var weg: Array = folge.call(2)
+	s.visible = true
+	var zurueck: Array = folge.call(3)
+	p._soll("Ebenen behalten ihren Puffer und zeichnen nur bei Bedarf", start == [AN, AN, AUS, AUS] and inhalt == start and weg == [AUS, AUS] and zurueck == [AN, AN, AUS],
+		[start, inhalt, weg, zurueck])
+	platz.nehmen(null)
+	for n: Node in [platz.kopie, platz.flach, platz.rund, s]:
+		n.queue_free()
+
+
 ## Schließt man ein Fenster, darf seine scharfe Kopie nicht in der Luft hängen bleiben
 func _kopien() -> void:
 	var h: Node3D = p.get_tree().current_scene
@@ -230,6 +259,7 @@ func _kopien() -> void:
 	await p._warte(0.3)
 	p._soll("Geschlossenes Fenster lässt keine Kopie zurück", da and not platz.flach.visible and not platz.rund.visible and not platz.belegt and platz.flach.layer_viewport == null, [da, platz.flach.visible, platz.rund.visible, platz.belegt])
 	_laser(h.spieler.ursprung)
+	_puffer(h.spieler.ursprung)
 	p._soll("Ebenen auf den Linsen sind ab Werk aus", not Einst.hole("schirm_ebenen"))
 	# Unsichtbare Klickziele sind keine Bildschirme: sonst liegt ein schwarzes Viereck auf der Figur
 	platz.nehmen(h.helfer.ziel)

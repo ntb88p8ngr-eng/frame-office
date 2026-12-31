@@ -14,6 +14,33 @@ var _zuteilen := 0.0
 static var _rund := -1
 
 
+## Zeichnet eine Bildfläche nur bei Bedarf, aber nie mit UPDATE_ONCE: Das hält Godot bei Ebenen für ein Standbild und legt jedes Mal
+## einen neuen Puffer an. Bis der fertig ist, fehlt das Bild, der Bildschirm flackert.
+class Zeichner:
+	extends RefCounted
+	const BILDER := 2                      ## das zweite fängt auf, wenn die Vorlage erst nach der Kopie fertig wurde
+	var flaeche: SubViewport
+	var _noch := 0
+
+	func _init(v: SubViewport) -> void:
+		flaeche = v
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+	func neu() -> void:
+		_noch = BILDER
+
+	func aus() -> void:
+		_noch = 0
+		schritt()
+
+	## Einmal je Bild
+	func schritt() -> void:
+		var m := SubViewport.UPDATE_ALWAYS if _noch > 0 else SubViewport.UPDATE_DISABLED
+		_noch = maxi(_noch - 1, 0)
+		if flaeche.render_target_update_mode != m:
+			flaeche.render_target_update_mode = m
+
+
 class Platz:
 	extends RefCounted
 	var kopie := SubViewport.new()
@@ -23,11 +50,12 @@ class Platz:
 	var schirm: Schirm
 	var belegt := false
 	var _bgr := ShaderMaterial.new()
+	var _zeichner: Zeichner
 
 	func _init(eltern: Node3D) -> void:
 		kopie.disable_3d = true
 		kopie.size = Vector2i(64, 64)
-		kopie.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_zeichner = Zeichner.new(kopie)
 		bild.set_anchors_preset(Control.PRESET_FULL_RECT)
 		bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		bild.stretch_mode = TextureRect.STRETCH_SCALE
@@ -56,7 +84,7 @@ class Platz:
 		for e: OpenXRCompositionLayer in [flach, rund]:
 			e.visible = false
 			e.layer_viewport = null
-		kopie.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_zeichner.aus()
 		if s:
 			s.als_ebene(true)
 
@@ -73,9 +101,11 @@ class Platz:
 		if g.x < 8 or not schirm.is_visible_in_tree():
 			flach.visible = false
 			rund.visible = false
+			_zeichner.aus()
 			return
 		if kopie.size != g:
 			kopie.size = g
+			_zeichner.neu()
 		bild.texture = tex
 		_bgr.set_shader_parameter("bgr", q.bgr)
 		_bgr.set_shader_parameter("helligkeit", q.hell)
@@ -85,7 +115,6 @@ class Platz:
 			a.visible = false
 			a.layer_viewport = null
 			e.layer_viewport = kopie
-			kopie.render_target_update_mode = SubViewport.UPDATE_ONCE
 		var t: Transform3D = ursprung.global_transform.affine_inverse() * q.lage
 		var m := t.basis.get_scale()
 		t = t.orthonormalized()
@@ -97,10 +126,13 @@ class Platz:
 		else:
 			flach.quad_size = Vector2(q.mass.x * m.x, q.mass.y * m.y)
 			flach.transform = t
-		e.visible = true
+		if not e.visible:                  # beim Ausblenden hat Godot den Puffer weggeworfen
+			e.visible = true
+			_zeichner.neu()
 		if schirm.neu_gezeichnet:
 			schirm.neu_gezeichnet = false
-			kopie.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_zeichner.neu()
+		_zeichner.schritt()
 
 
 ## Strahl und Zeigepunkt einer Hand als eigene Ebenen vor den Bildschirmen. Im gerenderten Bild lägen sie dahinter.
@@ -110,6 +142,7 @@ class Laser:
 	const PUNKT := 0.018
 	var strahl: OpenXRCompositionLayerQuad
 	var punkt: OpenXRCompositionLayerQuad
+	var _zeichner := {}                    ## Ebene -> Zeichner
 
 	func _init(eltern: Node3D) -> void:
 		strahl = _ebene(eltern, Vector2i(16, 64), 1, Color(1, 0.62, 0.32, 0.7), false)
@@ -121,7 +154,7 @@ class Laser:
 		v.disable_3d = true
 		v.transparent_bg = true
 		v.size = g
-		v.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var stift := Zeichner.new(v)
 		var weg := Color(farbe, 0.0)
 		var verlauf := Gradient.new()
 		verlauf.offsets = PackedFloat32Array([0.0, 0.7, 0.95] if rund else [0.05, 0.35, 0.65, 0.95])
@@ -145,12 +178,18 @@ class Laser:
 		e.visible = false
 		e.layer_viewport = v
 		eltern.add_child(e)
+		_zeichner[e] = stift
 		return e
 
-	func _zeigen(e: OpenXRCompositionLayerQuad, an: bool) -> void:
+	## da: Diese Hand zeigt gerade. Sonst bleibt die Ebene winzig unter dem Boden, damit ihr Puffer erhalten bleibt.
+	func _zeigen(e: OpenXRCompositionLayerQuad, an: bool, da: bool) -> void:
+		if an and not da:
+			e.quad_size = Vector2(0.001, 0.001)
+			e.transform = Transform3D(Basis(), Vector3(0, -50, 0))
 		if an and not e.visible:
-			e.layer_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_zeichner[e].neu()
 		e.visible = an
+		_zeichner[e].schritt()
 
 	## an: Es liegen gerade Bildschirme auf den Linsen. Sonst zeichnet der Raum den Laser wie immer.
 	func folgen(h: Dictionary, ursprung: Node3D, auge: Vector3, an: bool) -> void:
@@ -170,14 +209,14 @@ class Laser:
 				z = z.normalized()
 				strahl.quad_size = Vector2(BREIT, maxf(t.basis.y.length() / ursprung.global_basis.get_scale().x, 0.001))
 				strahl.transform = (her * Transform3D(Basis(y.cross(z), y, z), t.origin)).orthonormalized()
-		_zeigen(strahl, da)
+		_zeigen(strahl, an, da)
 		da = an and p.is_visible_in_tree()
 		if da:
 			var z := (auge - p.global_position).normalized()
 			var x := (Vector3.UP if absf(z.y) < 0.98 else Vector3.RIGHT).cross(z).normalized()
 			punkt.quad_size = Vector2(PUNKT, PUNKT)
 			punkt.transform = (her * Transform3D(Basis(x, z.cross(x), z), p.global_position + z * 0.004)).orthonormalized()
-		_zeigen(punkt, da)
+		_zeigen(punkt, an, da)
 
 
 func _init(s: Spieler) -> void:
