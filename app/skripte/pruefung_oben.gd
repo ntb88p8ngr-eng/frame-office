@@ -121,8 +121,33 @@ func _helfer(h: Node3D) -> void:
 	var sicht := Transform3D(Basis.from_euler(Vector3(0.23, 1.7, -0.14)), Vector3(0, 1.52, 0))
 	p._soll("Der Platz folgt der Kopfdrehung und Neigung", f._wunsch(sicht).is_equal_approx(sicht * platz))
 	Einst.setze("helfer_platz", vorher)
+	# Mitfliegen: erst zurückbleiben, dann ohne Überschwingen ankommen
+	var kam: Vector3 = h.spieler.kamera.global_position
+	var start := f._wunsch(h.spieler.kamera.global_transform)
+	var neu := start.lerp(kam, 0.3)
+	f.global_position = start
+	f._tempo = Vector3.ZERO
+	f._hinterher(neu, kam, 1.0 / 72.0)
+	var rest := f.global_position.distance_to(neu)
+	p._soll("Helfer zieht verzögert nach", rest > start.distance_to(neu) * 0.8, rest)
+	for i in 108:
+		f._hinterher(neu, kam, 1.0 / 72.0)
+	p._soll("Helfer kommt an seinem Platz an", f.global_position.distance_to(neu) < 0.005, f.global_position.distance_to(neu))
+	f._hinterher(neu + Vector3(0, 0, 3), kam, 1.0 / 72.0)
+	p._soll("Helfer bleibt nie weit zurück", f.global_position.distance_to(neu + Vector3(0, 0, 3)) <= Helfer.RUECKSTAND + 0.01 or not Grundriss.innen(Vector2(neu.x, neu.z + 3)))
 	f.klick()
-	p._soll("Klick öffnet die Sprechblase", f.tafel.visible and f.tafel in h.spieler.schirme)
+	p._soll("Klick öffnet die Sprechblase", f.tafel.visible and f.tafel in h.spieler.schirme and f.ecke in h.spieler.schirme)
+	# Chatfenster aufziehen: Auch der neue Rand muss Klicks annehmen
+	var gross: float = f._fenster
+	f._fenster_setzen(1.0)
+	var randpunkt := f.tafel.global_transform * Vector3(0.36, 0, 0)
+	var vorn := f.tafel.global_basis.z.normalized()
+	var daneben := f.tafel.treffer(randpunkt + vorn, -vorn).is_empty()
+	f._fenster_setzen(1.6)
+	p._soll("Chatfenster lässt sich vergrößern", daneben and not f.tafel.treffer(randpunkt + vorn, -vorn).is_empty())
+	f._fenster_setzen(99.0)
+	p._soll("Chatfenster hat eine Obergrenze", is_equal_approx(f._fenster, Helfer.FENSTER_MAX))
+	f._fenster_setzen(gross)
 	# ---- Rückfragen
 	for b in ["ls -la ~", "df -h", "ps aux | grep godot | head -5", "free -m", "git status", "flatpak list"]:
 		p._soll("liest nur: " + b, HelferKopf.harmlos(b) and not HelferKopf.heikel(b))

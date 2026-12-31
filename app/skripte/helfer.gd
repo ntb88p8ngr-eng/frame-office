@@ -7,8 +7,17 @@ const MODELLE := HelferFigur.MODELLE
 const HOCH := 0.094                 ## Mitte über der Standfläche
 const FARBEN := {"": Color(0.45, 0.88, 1.0), "hoert": Color(0.45, 1.0, 0.62), "denkt": Color(0.72, 0.62, 1.0), "fragt": Color(1.0, 0.72, 0.28), "redet": Color(0.45, 0.88, 1.0)}
 
+const NACHZUG := 8.0                ## Folgt mit rund 2 / NACHZUG Sekunden Verzögerung; größer = straffer
+const RUECKSTAND := 0.45            ## weiter bleibt er nie hinter seinem Platz zurück (Meter)
+const FENSTER := Vector2(0.50, 0.378)
+const FENSTER_MIN := 0.6
+const FENSTER_MAX := 2.4
+
 var kopf: HelferKopf
 var tafel: Schirm
+var ecke: Schirm                    ## Griff zum Aufziehen des Chatfensters
+var _eckt := false
+var _fenster := 1.0                 ## Größe des Chatfensters als Faktor
 var ziel: HelferZiel
 var inhalt: HelferTafel
 var art := "funke"
@@ -63,7 +72,7 @@ func _ready() -> void:
 	ziel = HelferZiel.new(self)
 	add_child(ziel)
 	ziel.gewaehlt.connect(klick)
-	tafel = Schirm.new(Vector2i(820, 620), Vector2(0.50, 0.378))
+	tafel = Schirm.new(Vector2i(820, 620), FENSTER)
 	tafel.top_level = true
 	tafel.visible = false
 	inhalt = HelferTafel.new(kopf)
@@ -73,6 +82,7 @@ func _ready() -> void:
 	tafel.kamera = func() -> Camera3D: return _haupt.spieler.kamera
 	add_child(tafel)
 	inhalt.an_schirm(tafel)
+	_ecke_bauen()
 	inhalt.schliessen.connect(zu)
 	inhalt.wohin.connect(schicken)
 	inhalt.gesprochen.connect(func(_t3: String) -> void: hoeren())
@@ -218,6 +228,7 @@ func zu() -> void:
 		if kopf.g == kopf.direkt:
 			kopf.abbrechen()
 		Sprache.abbrechen(kopf)
+		_ecke_loslassen()
 		tafel.visible = false
 		_haupt._schirme_sammeln()
 
@@ -246,7 +257,53 @@ func schirme() -> Array[Schirm]:
 	var l: Array[Schirm] = [ziel]
 	if tafel.visible:
 		l.append(tafel)
+		l.append(ecke)
 	return l
+
+
+# ------------------------------------------------------------------ Größe des Chatfensters
+## Ecke unten rechts, wie bei den schwebenden Fenstern: anfassen und ziehen
+func _ecke_bauen() -> void:
+	ecke = Schirm.new(Vector2i(96, 96), Vector2(0.045, 0.045))
+	ecke.nimmt_tasten = false
+	ecke.rate = func() -> float: return 2.0
+	tafel.add_child(ecke)
+	var e := Button.new()
+	e.set_anchors_preset(Control.PRESET_FULL_RECT)
+	e.focus_mode = Control.FOCUS_NONE
+	e.icon = load("res://icons/z_groesse.svg")
+	e.expand_icon = true
+	for x: Array in [["normal", Color(0.10, 0.11, 0.14)], ["hover", UI.AKZENT.darkened(0.1)], ["pressed", UI.AKZENT]]:
+		e.add_theme_stylebox_override(x[0], UI.box(x[1], 22, 20))
+	e.button_down.connect(func() -> void: _eckt = true)
+	ecke.ansicht.add_child(e)
+	_fenster_setzen(float(Einst.hole("helfer_fenster")))
+
+
+func _fenster_setzen(f: float) -> void:
+	_fenster = clampf(f, FENSTER_MIN, FENSTER_MAX) if is_finite(f) else 1.0
+	tafel.groesse(_fenster)
+	ecke.position = Vector3(FENSTER.x * _fenster / 2 + 0.012, -FENSTER.y * _fenster / 2 - 0.012, 0.012)
+
+
+## Die Ecke folgt dem Strahl, die Mitte des Fensters bleibt stehen
+func _ecke_ziehen() -> void:
+	var s: Array = _haupt.spieler.strahl()
+	if s.is_empty() or not s[2]:
+		_ecke_loslassen()
+		return
+	var p: Variant = Plane(tafel.global_basis.z.normalized(), ecke.global_position).intersects_ray(s[0], s[1])
+	if p != null:
+		var q := tafel.global_transform.affine_inverse() * (p as Vector3)
+		_fenster_setzen(lerpf(_fenster, maxf((q.x - 0.012) * 2.0 / FENSTER.x, (-q.y - 0.012) * 2.0 / FENSTER.y), 0.5))
+
+
+func _ecke_loslassen() -> void:
+	if not _eckt:
+		return
+	_eckt = false
+	ecke.druecken(false)
+	Einst.setze("helfer_fenster", _fenster)
 
 
 ## Kommt mit einem Funkenschweif an, wenn der Chef weit weg ist (Aufzug, Teleport über Etagen)
@@ -372,6 +429,15 @@ func _erlaubt(p: Vector3, k: Vector3) -> Vector3:
 	return k.lerp(p, 0.15)
 
 
+## Gedämpfte Feder ohne Überschwingen, bei jeder Bildrate gleich: Er zieht weich hinterher.
+func _hinterher(w: Vector3, k: Vector3, dt: float) -> void:
+	var weg := global_position - w
+	var j := (_tempo + weg * NACHZUG) * dt
+	var e := exp(-NACHZUG * dt)
+	_tempo = ((_tempo - j * NACHZUG) * e).limit_length(4.5)
+	global_position = _erlaubt(w + ((weg + j) * e).limit_length(RUECKSTAND), k)
+
+
 func _process(dt: float) -> void:
 	if not visible:
 		return
@@ -397,12 +463,11 @@ func _process(dt: float) -> void:
 		if global_position.distance_to(k.origin) > 7.0:
 			_einfliegen()
 			_anflug = 0.65
-		# Beim Rufen weich anfliegen. Danach ohne Verzögerung mit der Kamera mitgehen.
+		# Beim Rufen weich anfliegen. Danach leicht verzögert mit der Kamera mitgehen.
 		_anflug = maxf(0.0, _anflug - dt)
 		if _anflug == 0.0 or global_position.distance_to(w) < 0.025:
 			_anflug = 0.0
-			global_position = w
-			_tempo = Vector3.ZERO
+			_hinterher(w, k.origin, dt)
 		else:
 			var vorher := global_position
 			global_position = vorher.lerp(w, maxf(1.0 - exp(-7.5 * dt), dt / (_anflug + dt)))
@@ -436,7 +501,7 @@ func _drehen(k: Transform3D, dt: float, sitzt: bool) -> void:
 	var zu_ihm := k.origin - global_position
 	var v := Vector2(_tempo.x, _tempo.z)
 	var schau := zu_ihm
-	if v.length() > 0.7 and zustand == "":
+	if v.length() > 0.7 and zustand == "" and _anflug > 0.0:      # beim Mitfliegen schaut er weiter zum Chef
 		schau = _tempo.lerp(zu_ihm.normalized(), 0.35)
 	var soll := Basis(Vector3.UP, atan2(schau.x, schau.z))
 	var nick := clampf(atan2(zu_ihm.y, Vector2(zu_ihm.x, zu_ihm.z).length()), -0.5, 0.6)
@@ -451,7 +516,7 @@ func _leben(k: Transform3D, dt: float, sitzt: bool, landet: bool) -> void:
 	_schub = lerpf(_schub, schub, minf(dt * 5.0, 1.0))
 	Klang.dauer(_summen, _schub > 0.05, _schub, 0.8 + 0.5 * _schub)
 	_funke -= dt * _schub
-	if _funke <= 0.0 and _tempo.length() > 0.6:
+	if _funke <= 0.0 and _tempo.length() > (0.6 if _anflug > 0.0 else 1.6):
 		_funke = 0.035
 		Dunst.aus(Dunst.FUNKE, global_position - _koerper.basis.y * 0.12, -_koerper.basis.y * 0.25 + Vector3(randf_range(-0.1, 0.1), 0, randf_range(-0.1, 0.1)), 0.0045, randf_range(0.35, 0.7), 0.9, _koerper.farbe)
 	# Gesicht
@@ -474,9 +539,14 @@ func _leben(k: Transform3D, dt: float, sitzt: bool, landet: bool) -> void:
 
 func _tafel_folgt(k: Transform3D, dt: float) -> void:
 	# Die Sprechblase braucht auf der zur Bildmitte gewandten Seite Platz.
-	var seite := -1.0 if (k.affine_inverse() * global_position).x > 0.0 else 1.0
-	var soll := global_position + k.basis.x * (0.40 * seite)
-	soll.y = maxf(global_position.y, 0.6)
+	# Maßgeblich ist sein Platz, nicht wo er gerade nachzieht: Sonst spränge sie bei schnellen Drehungen hin und her.
+	if _eckt:
+		_ecke_ziehen()
+		return
+	var platz := global_position if _zieht else _wunsch(k)
+	var seite := -1.0 if (k.affine_inverse() * platz).x > 0.0 else 1.0
+	var soll := global_position + k.basis.x * ((0.15 + FENSTER.x * _fenster / 2) * seite)
+	soll.y = maxf(global_position.y, 0.411 + FENSTER.y * _fenster / 2)
 	if tafel.global_position.distance_to(soll) > (0.14 if tafel.has_meta("da") else 0.0):
 		if not tafel.has_meta("da") or tafel.global_position.distance_to(soll) > 3.0:
 			tafel.global_position = soll

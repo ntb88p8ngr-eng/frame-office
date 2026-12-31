@@ -684,7 +684,7 @@ func _helfer() -> void:
 		_gruppe("Linux und Büro", [["Ohne Rückfrage handeln", _an_aus("helfer_ohne_nachfrage")]])
 		_inhalt.add_child(TeamUI.absatz("Einfache lesende Befehle laufen immer sofort. Mit diesem Schalter startet er auch andere Befehle, schreibt Dateien und vergibt bezahlte Aufträge, ohne zu fragen. Löschen, Systemeingriffe, Downloads, Umleitungen in Dateien, geschützte Dateien und Entlassungen fragen immer nach.", 25, 440, UI.LEISE))
 	_gruppe("Flugposition", [["Im Blickfeld", UI.knopf("Position zurücksetzen", func() -> void: Einst.setze("helfer_platz", Einst.STANDARD.helfer_platz))]])
-	_inhalt.add_child(TeamUI.absatz("Bei „Folgt mir“ mit dem Laser auf ChefAI zeigen, die Greiftaste halten und ihn verschieben. Am Bildschirm mit der linken Maustaste ziehen. Beim Loslassen merkt sich ChefAI den Platz im Blickfeld.", 24, 440, UI.LEISE))
+	_inhalt.add_child(TeamUI.absatz("Bei „Folgt mir“ mit dem Laser auf ChefAI zeigen, die Greiftaste halten und ihn verschieben. Am Bildschirm mit der linken Maustaste ziehen. Beim Loslassen merkt sich ChefAI den Platz im Blickfeld. Das Chatfenster änderst du an der Ecke unten rechts in der Größe.", 24, 440, UI.LEISE))
 	_figuren_wahl("Aussehen von ChefAI", "figur_helfer", Helfer.MODELLE, "wahl_helfer")
 	_figuren_wahl("Aussehen der Mitarbeiter", "figur_team", Figur.MODELLE, "wahl_team")
 
