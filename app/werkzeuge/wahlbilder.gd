@@ -27,7 +27,7 @@ func _init() -> void:
 		var f: Node3D = modell.new(m[0])
 		v.add_child(f)
 		f.rotation.y = 0.24
-		f.bewegen(0.32, 1.0, 0.45, false, false, "", Vector2.ZERO)
+		f.bewegen(0.32, 1.0, 0.45, false, "", Vector2.ZERO)
 		_kamera(v, Vector3(0, 0.04, 0.78), Vector3(0, -0.012, 0), 24)
 		await _bild(v, ziel.path_join("wahl_helfer_%s.webp" % m[0]))
 	quit()

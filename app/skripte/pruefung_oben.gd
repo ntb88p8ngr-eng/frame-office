@@ -164,6 +164,17 @@ func _helfer(h: Node3D) -> void:
 			and figur.zangen.size() == (4 if m[0] == "kugel" else 0)
 			and figur.strahlen.size() == (2 if m[0] == "kugel" else 1)
 			and figur.gesicht.get_shader_parameter("typ") == Helfer.MODELLE.find(m))
+		# Auf die Figur zeigen und nach den Gesprächsreaktionen wieder in Ruhe wechseln.
+		var mienen := {"hoert": 1.0, "denkt": 2.0, "redet": 3.0, "fragt": 6.0, "": 0.0}
+		for status: String in mienen:
+			f._neuer_stand(status)
+			f.ziel.zeigen(Vector2.ZERO)
+			await p._warte(0.18)
+			p._soll(m[1] + " zeigt die passende Miene " + status, figur.gesicht.get_shader_parameter("miene") == mienen[status])
+			for i in 2:
+				var schulter := figur.to_local(figur.arme[i].global_position)
+				var handgelenk := figur.to_local(figur.haende[i].global_position)
+				p._soll(m[1] + " hält die Hand unter der Schulter", handgelenk.y < schulter.y - 0.015)
 	Einst.setze("figur_helfer", "funke")
 
 

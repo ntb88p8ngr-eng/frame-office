@@ -3,7 +3,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 
 // Gleiche Reaktionen für alle drei Monitore. Die UVs liegen auf der gewölbten Scheibe.
 uniform int typ = 0;           // 0 PIP, 1 BOLT, 2 KITE
-uniform float miene = 0.0;     // 0 ruhig, 1 hört, 2 denkt, 3 redet, 4 froh, 5 schläft, 6 fragt
+uniform float miene = 0.0;     // 0 ruhig, 1 hört, 2 denkt, 3 redet, 5 schläft, 6 fragt
 uniform float laut = 0.0;
 uniform float lid = 1.0;
 uniform vec2 blick = vec2(0.0);
@@ -32,7 +32,15 @@ void fragment() {
 	vec3 glas = mix(vec3(0.002, 0.006, 0.014), vec3(0.027, 0.046, 0.076), pow(1.0 - UV.y, 4.0));
 	float l = 0.0;
 	vec3 extra = vec3(0.0);
-	if (miene == 2.0) {
+	if (miene == 0.0) {
+		// In Ruhe nur blinzeln. Jede Figur behält ihre eigene Augenform.
+		vec2 auge = typ == 0 ? vec2(0.079, 0.143) : (typ == 1 ? vec2(0.147, 0.077) : vec2(0.089, 0.107));
+		auge.y = mix(0.016, auge.y, lid);
+		float radius = min(auge.y, typ == 1 ? 0.047 : auge.x);
+		float mund = typ == 0 ? 0.109 : (typ == 1 ? 0.13 : 0.098);
+		l = licht(balken(e, auge, radius), pixel);
+		l += 0.84 * licht(balken(q + vec2(0.0, 0.153), vec2(mund, 0.019), 0.018), pixel);
+	} else if (miene == 2.0) {
 		for (int i = 0; i < 3; i++) {
 			float s = max(0.0, sin(TIME * 3.4 - float(i) * 0.7));
 			vec2 m = q - vec2((float(i) - 1.0) * 0.26, 0.095 * s);
@@ -47,7 +55,7 @@ void fragment() {
 			augen = min(ring - 0.027, length(e) - 0.048);
 		} else if (miene == 6.0) {
 			augen = balken(e - vec2(0.0, sign(q.x) * 0.053), vec2(0.081, 0.136), 0.078);
-		} else if (typ == 0 || miene == 4.0) {
+		} else if (typ == 0) {
 			augen = abs(length(vec2(e.x, max(e.y, 0.0))) - 0.144) - 0.052;
 			if (e.y < 0.0) {
 				augen = length(vec2(abs(e.x) - 0.144, e.y)) - 0.052;
@@ -68,7 +76,7 @@ void fragment() {
 		if (miene == 3.0) {
 			float h = 0.013 + 0.079 * laut * (0.6 + 0.4 * sin(m.x * 64.0 + TIME * 24.0));
 			l += licht(balken(m, vec2(0.18, h), 0.011), pixel);
-		} else if (typ == 1 && miene != 4.0) {
+		} else if (typ == 1) {
 			l += licht(linie(m, vec2(-0.133, -0.019), vec2(0.142, 0.014)) - 0.024, pixel);
 		} else {
 			vec2 a = vec2(abs(m.x), m.y);

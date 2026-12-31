@@ -3,7 +3,6 @@ extends Schirm
 ## Macht den Helfer anklickbar, wie FigurZiel bei den Agents
 
 signal gewaehlt
-signal gezeigt_auf
 
 var helfer: Node3D
 
@@ -46,7 +45,7 @@ func finger(spitze: Vector3) -> Dictionary:
 
 
 func zeigen(_pixel: Vector2) -> void:
-	gezeigt_auf.emit()
+	pass
 
 
 func druecken(an: bool, _pixel := Vector2.ZERO, _doppelt := false) -> void:

@@ -24,7 +24,6 @@ var _lid_naechst := 2.0
 var _blick := Vector2.ZERO
 var _funke := 0.0
 var _schub := 0.0
-var _freut := 0.0
 var _nah := false                   ## beim Gespräch vor dem Chef
 var _platz: Vector3                  ## dauerhaft relativ zur Kamera
 var _anflug := 0.65
@@ -35,7 +34,6 @@ var _maus_zug := false
 var _maus_tiefe := 0.0
 var _zieht := false
 var _vorschau: Vector3
-var _winken := 0.0
 var _an_schreibtisch: Vector3
 var _gesessen := 0.0
 var _folge := 0
@@ -65,9 +63,6 @@ func _ready() -> void:
 	ziel = HelferZiel.new(self)
 	add_child(ziel)
 	ziel.gewaehlt.connect(klick)
-	ziel.gezeigt_auf.connect(func() -> void:
-		if _winken <= 0.0 and zustand == "":
-			_winken = 1.6)
 	tafel = Schirm.new(Vector2i(820, 620), Vector2(0.50, 0.378))
 	tafel.top_level = true
 	tafel.visible = false
@@ -103,7 +98,6 @@ func _ready() -> void:
 			Sprache.verstummen(kopf)
 		elif n == "figur_helfer":
 			_bauen()
-			_freut = 1.5
 			Dunst.funken(global_position, 14, 0.7, Color(0.5, 0.85, 1.0)))
 	# Neben dem Chef-PC, mit freiem Blick
 	_an_schreibtisch = _tischplatz()
@@ -142,7 +136,6 @@ func schicken(was: String) -> void:
 		"herkommen":
 			_anflug = 0.65
 			_nah = true
-	_freut = 1.2
 
 
 ## Aus dem Handmenü: herkommen und zuhören
@@ -169,7 +162,6 @@ func klick() -> void:
 	if zustand == "hoert":
 		Sprache.umschalten(kopf, _gehoert)
 		return
-	_freut = 0.7
 	if tafel.visible and not Sprache.hoert():
 		zu()
 		return
@@ -235,7 +227,6 @@ func _neuer_stand(z: String) -> void:
 
 
 func _antwort(t: String) -> void:
-	_freut = 1.0
 	if kopf.g == kopf.direkt:
 		if kopf.direkt.per_mikro and Einst.hole("direkt_weiter") and Einst.hole("direkt_ton"):
 			var nr := _folge
@@ -432,9 +423,9 @@ func _process(dt: float) -> void:
 			_tempo = (_tempo + (weg * 15.0 - _tempo * 6.4) * dt).limit_length(4.5)
 			global_position += _tempo * dt
 	_gesessen = _gesessen + dt if sitzt else 0.0
-	_koerper.position.y = 0.004 * sin(_t * 2.4) if not sitzt and not _zieht else 0.0
+	_koerper.position.y = _koerper.schweben(_t) if not sitzt and not _zieht else 0.0
 	_drehen(k, dt, sitzt)
-	_leben(k, dt, sitzt)
+	_leben(k, dt, sitzt, am_tisch and global_position.distance_to(_an_schreibtisch) < 0.22)
 	if tafel.visible:
 		_tafel_folgt(k, dt)
 	if Engine.get_process_frames() % 20 == 0:
@@ -455,9 +446,7 @@ func _drehen(k: Transform3D, dt: float, sitzt: bool) -> void:
 	_koerper.basis = Basis(_koerper.basis.get_rotation_quaternion().slerp(soll.get_rotation_quaternion(), minf(dt * 6.0, 1.0)))
 
 
-func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
-	_freut = maxf(_freut - dt, 0.0)
-	_winken = maxf(_winken - dt, 0.0)
+func _leben(k: Transform3D, dt: float, sitzt: bool, landet: bool) -> void:
 	var schub := 0.0 if sitzt else clampf(0.35 + _tempo.length() * 0.35 + _tempo.y * 0.3, 0.2, 1.0)
 	_schub = lerpf(_schub, schub, minf(dt * 5.0, 1.0))
 	Klang.dauer(_summen, _schub > 0.05, _schub, 0.8 + 0.5 * _schub)
@@ -471,7 +460,7 @@ func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
 		_lid_naechst = randf_range(1.8, 5.5)
 	_lid = lerpf(_lid, 0.0 if _lid_naechst < 0.12 else 1.0, minf(dt * 30.0, 1.0))
 	var schlaeft := sitzt and zustand == "" and _gesessen > 90.0 and k.origin.distance_to(global_position) > 2.6
-	var miene: float = 4.0 if _freut > 0.0 and zustand in ["", "denkt"] else {"hoert": 1.0, "denkt": 2.0, "redet": 3.0, "fragt": 6.0}.get(zustand, 5.0 if schlaeft else 0.0)
+	var miene: float = {"hoert": 1.0, "denkt": 2.0, "redet": 3.0, "fragt": 6.0}.get(zustand, 5.0 if schlaeft else 0.0)
 	_koerper.gesicht.set_shader_parameter("miene", miene)
 	_koerper.gesicht.set_shader_parameter("lid", _lid)
 	_koerper.gesicht.set_shader_parameter("laut", Sprache.pegel if zustand == "hoert" else 0.5 + 0.5 * sin(_t * 11.0) * sin(_t * 7.3))
@@ -480,7 +469,7 @@ func _leben(k: Transform3D, dt: float, sitzt: bool) -> void:
 	var l := (_koerper.global_basis.inverse() * (k.origin - global_position)).normalized()
 	_blick = _blick.lerp(Vector2(l.x, l.y - 0.1).limit_length(1.0), minf(dt * 5.0, 1.0))
 	_koerper.gesicht.set_shader_parameter("blick", _blick)
-	_koerper.bewegen(_t, dt, _schub, sitzt, _winken > 0.0 or _freut > 0.0, zustand, _blick)
+	_koerper.bewegen(_t, dt, _schub, sitzt, "schlaeft" if schlaeft else zustand, _blick, landet)
 
 
 func _tafel_folgt(k: Transform3D, dt: float) -> void:
