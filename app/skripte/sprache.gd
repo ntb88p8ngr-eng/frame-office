@@ -13,7 +13,11 @@ const STIMMEN := ["alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sag
 const MAX_AUFNAHME := 90.0
 const WENIGSTENS := 0.12                   ## so lange muss jemand gesprochen haben, ein „Ja“ reicht
 
+const SICHER := 2.0                        ## von Hand beendet und so lang: immer erkennen, auch wenn Musik die Stimme verdeckt
+
 var besitzer: Object
+var _aufgehoben := PackedByteArray()       ## Aufnahme, die keinen Text ergab. Nur im Arbeitsspeicher, bis zur nächsten.
+var _aufgehoben_von := 0
 var _z := ""
 var _mikro: Mikrofon
 var _fertig := Callable()
@@ -156,7 +160,7 @@ func umschalten(wer: Object, fertig: Callable) -> void:
 	if _direkt:
 		return
 	if _z == "auf":
-		_stoppen()
+		_stoppen(true)
 	elif _z == "":
 		_selbst = false
 		_geduld = float(Einst.hole("sprechpause"))
@@ -211,6 +215,7 @@ func _starten(quelle := Mikrofon.new()) -> void:
 	pegel = 0.0
 	_gemeldet = false
 	_naechste_auswertung = 0
+	_aufgehoben = PackedByteArray()
 	_mikro = quelle
 	_mikro.start(Einst.hole("mikrofon"), self)
 	_setze("auf")
@@ -244,7 +249,13 @@ static func zu_ende(st: PackedFloat32Array, geduld: float) -> bool:
 	return e.still > geduld if e.gesprochen >= WENIGSTENS else st.size() * 0.02 > 9.0
 
 
-func _stoppen() -> void:
+## Lohnt sich der Erkenner, obwohl die Lautstärke allein keine Sprache zeigt? Bei Musik im Raum hebt sich die Stimme kaum ab.
+static func trotzdem(dauer: float, oben: float, von_hand: bool) -> bool:
+	return von_hand and dauer >= SICHER and oben >= 0.00003
+
+
+func _stoppen(von_hand := false) -> void:
+	von_hand = von_hand or not _selbst
 	var m := _mikro
 	_mikro = null
 	m.stopp()
@@ -260,8 +271,13 @@ func _stoppen() -> void:
 		if fertig.is_valid():
 			fertig.call(m.fehler, e.gesprochen >= WENIGSTENS)
 		return
-	if e.gesprochen < WENIGSTENS or not is_instance_valid(besitzer):
+	var leise: bool = e.gesprochen < WENIGSTENS
+	if leise and trotzdem(letzte.dauer, e.oben, von_hand):
+		leise = false
+		e.erst = -1                                # nichts abschneiden, die Grenzen sind hier geraten
+	if leise or not is_instance_valid(besitzer):
 		hoerfehler = m.fehler if m.fehler else "Das Mikrofon liefert nur Stille. Ist es stummgeschaltet?" if e.oben < 0.00003 else "Ich habe nichts gehört."
+		_melden()
 		_setze("")
 		if fertig.is_valid() and is_instance_valid(besitzer):
 			fertig.call("")
@@ -271,11 +287,49 @@ func _stoppen() -> void:
 	var ton: PackedByteArray = await Shell.im_hintergrund(Mikrofon.wav.bind(m.proben, m.stufen, e))
 	if behalten:
 		letzte.ton = ton
+	await _erkennen(ton, fertig)
+
+
+func _erkennen(ton: PackedByteArray, fertig: Callable) -> void:
+	var wer := besitzer.get_instance_id() if is_instance_valid(besitzer) else 0
 	var t := await hoeren(ton)
+	if t:
+		_aufgehoben = PackedByteArray()
+	else:
+		if hoerfehler.is_empty():
+			hoerfehler = "Ich habe nichts verstanden."
+		_aufgehoben = ton
+		_aufgehoben_von = wer
+		_melden()
 	_setze("")
 	if fertig.is_valid():
 		fertig.call(t)
 	_naechster()
+
+
+## Grund und Messwerte ins Log, nie das Gesagte
+func _melden() -> void:
+	print("Spracheingabe ohne Text: %s (%.1f s, davon Sprache %.1f s, laut %.5f, Raum %.5f, Erkenner %s)" % [hoerfehler,
+		letzte.get("dauer", 0.0), letzte.get("gesprochen", 0.0), letzte.get("oben", 0.0), letzte.get("boden", 0.0), erkenner()])
+
+
+## Gibt es von dieser Person eine Aufnahme, die noch einmal erkannt werden kann?
+func hat_aufnahme(wer: Object) -> bool:
+	return not _aufgehoben.is_empty() and _aufgehoben_von == wer.get_instance_id()
+
+
+func nochmal(wer: Object, fertig: Callable) -> void:
+	if _z != "" or _direkt or not hat_aufnahme(wer):
+		return
+	besitzer = wer
+	hoerfehler = ""
+	_setze("schreibt")
+	await _erkennen(_aufgehoben, fertig)
+
+
+func vergessen(wer: Object) -> void:
+	if hat_aufnahme(wer):
+		_aufgehoben = PackedByteArray()
 
 
 # ------------------------------------------------------------------ Verstehen
@@ -381,7 +435,8 @@ func _hier(ton: PackedByteArray) -> String:
 				if t.is_empty():
 					hoerfehler = "Ich habe nichts verstanden."
 				return t
-	hoerfehler = "Der Spracherkenner ist nicht angelaufen."
+	print("Spracherkenner ohne Ergebnis, Code %d" % e.code)
+	hoerfehler = "Der Spracherkenner hat zu lange gebraucht." if e.code == 124 else "Der Spracherkenner hat kein Ergebnis geliefert. Vielleicht ist der Speicher knapp."
 	return ""
 
 

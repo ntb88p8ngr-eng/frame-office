@@ -482,6 +482,8 @@ func _stimmen() -> void:
 	kurz.fill(0.002)
 	kurz[60] = 0.3
 	_soll("Ein Klick ist keine Sprache", not Sprache.zu_ende(kurz, 1.6) and Mikrofon.auswerten(kurz).gesprochen == 0.0)
+	_soll("Lange Aufnahme von Hand geht trotz Musik zum Erkenner", Sprache.trotzdem(20.0, 0.05, true) and not Sprache.trotzdem(20.0, 0.05, false)
+		and not Sprache.trotzdem(1.0, 0.05, true) and not Sprache.trotzdem(20.0, 0.00001, true))
 	_soll("Transkription", "Himmel" in await Sprache.hoeren(PackedByteArray([1, 2, 3])))
 
 

@@ -18,6 +18,9 @@ var _live_faellig := false
 var _denkt: Label
 var _laeuft := false
 var _eingabe: Control
+var _panne: HBoxContainer                ## warum das Sprechen keinen Text ergab
+var _panne_text: Label
+var _nochmal: Button
 
 
 func _init(platzhalter_ := "Nachricht", schrift_ := 28) -> void:
@@ -35,6 +38,15 @@ func _ready() -> void:
 	_denkt = UI.text("", schrift - 4, 480, UI.LEISE)
 	_denkt.visible = false
 	add_child(_denkt)
+	_panne = UI.zeile(14)
+	_panne.visible = false
+	add_child(_panne)
+	_panne_text = UI.text("", schrift - 4, 480, UI.ROT.lightened(0.25))
+	_panne_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_panne_text.size_flags_horizontal = SIZE_EXPAND_FILL
+	_panne.add_child(_panne_text)
+	_nochmal = UI.knopf("Nochmal versuchen", func() -> void: Sprache.nochmal(self, _gehoert), false, schrift - 4)
+	_panne.add_child(_nochmal)
 	var z := UI.zeile(14)
 	_eingabe = z
 	add_child(z)
@@ -58,10 +70,17 @@ func _ready() -> void:
 
 
 func _sprechen() -> void:
-	Sprache.umschalten(self, func(t: String) -> void:
-		if t:
-			_feld.text = (_feld.text + " " + t).strip_edges()
-			_abschicken())
+	Sprache.umschalten(self, _gehoert)
+
+
+func _gehoert(t: String) -> void:
+	if t:
+		_feld.text = (_feld.text + " " + t).strip_edges()
+		_abschicken()
+		return
+	_panne_text.text = Sprache.hoerfehler if Sprache.hoerfehler else "Ich habe nichts verstanden."
+	_nochmal.visible = Sprache.hat_aufnahme(self)
+	_panne.visible = true
 
 
 func _sprachzustand(_z: String) -> void:
@@ -70,6 +89,8 @@ func _sprachzustand(_z: String) -> void:
 	_mikro.visible = Sprache.hoert()
 	var meins: bool = Sprache.besitzer == self
 	_mikro.modulate = Color(1, 0.45, 0.4) if meins and Sprache.nimmt_auf() else Color.WHITE
+	if Sprache.text_zustand():                 # eine neue Aufnahme, egal wo, ersetzt die alte
+		_panne.visible = false
 	if meins and Sprache.text_zustand():
 		_denkt.text = Sprache.text_zustand()
 		_denkt.visible = true
@@ -84,6 +105,8 @@ func _abschicken() -> void:
 	if t.is_empty():
 		return
 	_feld.clear()
+	_panne.visible = false
+	Sprache.vergessen(self)
 	abgeschickt.emit(t)
 
 
