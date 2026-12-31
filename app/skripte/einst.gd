@@ -11,7 +11,7 @@ const STANDARD := {
 	"eingaben": true, "bildrate": 60, "programm_hoehe": 1080, "video_hoehe": 720, "youtube_hoehe": 720, "steuerung_neu": false, "steuerung_medien": false, "video_anhalten": true, "ablage_teilen": true, "strom_sparen": "auto", "strom_ab": 20, "test_spiel": "", "kino_ton": 0.8, "kino_licht": true, "kino_letzter": "", "modell_art": "echt", "zeichnung": 0, "rekord_schlange": 0,
 	"studio_anzahl": 3, "studio_zoll": 34.0, "studio_apps": ["", "", "", "", "", ""],
 	"programme": [], "programme_eigen": true, "stick_links": "laufen", "stick_rechts": "teleport", "sitzpunkte": true, "blende": true, "stehhoehe": true,
-	"claude_modell": "", "claude_zugriff": true,
+	"claude_modell": "", "claude_zugriff": true, "claude_alles_erlauben": false,
 	"tastatur_layout": "de", "tastatur_licht": true, "maus_tempo": 1.0, "hand_haut": "hell", "hand_neigung": 12, "tastatur_art": "schwebend", "eigene_orte": [], "startpunkt": "chef", "letzter_ort": {}, "steuerung_je_programm": {}, "bilder": [],
 	"effekte": 0.8, "umgebung": 0.5, "schritte": true, "flipper_ton": 0.9, "flipper_liste": [], "rekord_boxsack": 0, "rekord_papier": 0.0,
 	"licht_raeume": {}, "wand_inhalt": "dashboard",

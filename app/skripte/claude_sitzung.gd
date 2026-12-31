@@ -241,7 +241,7 @@ func _fragen(titel: String, text: String) -> bool:
 		await _frage_frei
 	if _halt or not laeuft:
 		return false
-	if immer:
+	if immer or Einst.hole("claude_alles_erlauben"):
 		return true
 	frage = {"titel": titel, "text": text}
 	stand_da.emit()

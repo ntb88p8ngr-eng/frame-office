@@ -22,6 +22,7 @@ var _weiter: Button
 var _oben: Control
 var _weg_text: Label
 var _zugriff: Button
+var _erlauben: Button                    ## Schalter: Rückfragen ohne Nachfrage erlauben, gilt für alle Chats
 var _frage: Control
 var _frage_titel: Label
 var _frage_text: Label
@@ -57,6 +58,15 @@ func bauen() -> void:
 	_liste = UI.spalte(8)
 	_liste.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(_liste)
+	var ez := UI.zeile(14)
+	var et := UI.text("Alles erlauben", 26, 560)
+	et.size_flags_horizontal = SIZE_EXPAND_FILL
+	et.size_flags_vertical = SIZE_SHRINK_CENTER
+	ez.add_child(et)
+	_erlauben = UI.schalter(Einst.hole("claude_alles_erlauben"), func(an: bool) -> void: Einst.setze("claude_alles_erlauben", an))
+	ez.add_child(_erlauben)
+	v.add_child(ez)
+	Einst.geaendert.connect(_erlauben_zeigen)
 	v.add_child(UI.knopf("claude.ai öffnen", _web, false, 26))
 	var rand := MarginContainer.new()
 	rand.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -204,6 +214,16 @@ func _stand() -> void:
 	if Ki.bereit("anthropic") and not Ki.modelle.has("anthropic"):
 		await Ki.modelle_laden("anthropic")
 		_modell_zeigen()
+
+
+## Auf allen Monitoren steht der Schalter gleich
+func _erlauben_zeigen(name_: String) -> void:
+	var an: bool = Einst.hole("claude_alles_erlauben")
+	if name_ != "claude_alles_erlauben" or _erlauben.button_pressed == an:
+		return
+	_erlauben.set_pressed_no_signal(an)
+	_erlauben.set_meta("x", 1.0 if an else 0.0)
+	_erlauben.queue_redraw()
 
 
 func _modell_zeigen() -> void:

@@ -408,6 +408,14 @@ func _claude() -> void:
 	_soll("Gelöschter Chat bleibt weg", app._s.kennung != id and zwei._s.kennung != id and not ClaudeSitzung.archiv().kennt(id) and not FileAccess.file_exists(ClaudeSitzung.ORDNER.path_join(id + ".json")))
 	zwei.queue_free()
 	await _warte(0.1)
+	# Schalter „Alles erlauben“
+	app._erlauben.button_pressed = true
+	_soll("Alles erlauben ist gespeichert", Einst.hole("claude_alles_erlauben"))
+	app._chat._feld.text = "Führ einen Befehl aus"
+	app._chat._abschicken()
+	_soll("Alles erlauben führt ohne Rückfrage aus", await _warte_auf(func() -> bool: return not app._s.laeuft) and not app._frage.visible and "Ergebnis: hallo-welt" in texte.call(), texte.call())
+	Einst.setze("claude_alles_erlauben", false)
+	_soll("Schalter folgt der Einstellung", not app._erlauben.button_pressed)
 	Einst.setze("claude_zugriff", false)
 	app._stand()
 	_soll("Zugriff abschaltbar", app._g.werkzeuge.is_empty())
