@@ -72,6 +72,7 @@ func _anmelden(id: String) -> void:
 
 
 func _ready() -> void:
+	Einst.geaendert.connect(_einst_geaendert)
 	_werkzeuge = ChefWerkzeuge.new()
 	_werkzeuge.fragen = _fragen
 	add_child(_werkzeuge)
@@ -253,6 +254,12 @@ func _fragen(titel: String, text: String) -> bool:
 	stand_da.emit()
 	_frage_frei.emit()
 	return ja
+
+
+## „Alles erlauben“ gilt auch für die Rückfrage, die beim Einschalten schon offen ist
+func _einst_geaendert(name_: String) -> void:
+	if name_ == "claude_alles_erlauben" and Einst.hole(name_):
+		entscheiden(true)
 
 
 func entscheiden(ja: bool, ab_jetzt := false) -> void:
