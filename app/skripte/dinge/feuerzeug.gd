@@ -105,7 +105,7 @@ func _process(dt: float) -> void:
 		Klang.dauer(_summ, true)
 		var f := flamme() + Vector3(0, 0.012, 0)
 		for d in Ding.alle:
-			if d is Zigarette and (d as Zigarette).spitze().distance_to(f) < 0.030:
+			if d is Zigarette and (d as Zigarette).spitze().distance_to(f) < (0.060 if (d as Zigarette).im_mund else 0.030):      # vor dem eigenen Gesicht sieht man schlecht hin
 				(d as Zigarette).heizen(dt)
 			elif d.art in ["papierball", "seite"] and d.global_position.distance_to(f) < 0.04 and not d.kaputt:
 				Dunst.aus(Dunst.RAUCH, d.global_position, Vector3(0, 0.15, 0), 0.02, 1.2, 0.3)

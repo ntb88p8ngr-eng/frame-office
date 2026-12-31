@@ -356,11 +356,40 @@ func _rauchen(r: Dictionary, li: Dictionary) -> void:
 	await _fahren(r, Transform3D(Basis.looking_at(Vector3(-1, 0.1, 0)), Vector3(-0.75, 1.0, -0.6)), 0.25)
 	p._soll("Zigarette wird kürzer", z.rest < rest - 0.001, [rest, z.rest])
 	p._soll("Ausatmen macht Rauch", await _warte_auf(func() -> bool: return z.zuege == 1 and Dunst.luft.anzahl() > 6, 120), [z.zuege, Dunst.luft.anzahl()])
-	# Ausdrücken
+	# Am Mund loslassen: Sie bleibt dort, zieht von selbst und lässt sich wieder nehmen
+	var am_mund := Transform3D(Basis(x, y, x.cross(y)), Lebendig.mund()) * rel.affine_inverse()
+	await _fahren(r, am_mund, 0.3)
+	await _los(r)
+	p._soll("Am Mund losgelassen bleibt sie im Mund", z.im_mund and z.get_parent() == h.spieler.kamera and z.haende.is_empty(), [z.im_mund, z.get_parent()])
+	await _fahren(r, Transform3D(Basis.looking_at(Vector3(-1, 0.1, 0)), Vector3(-0.75, 1.0, -0.6)), 0.2)
+	var zuege := z.zuege
+	z._paff = 0.0
+	p._soll("Im Mund zieht man von selbst", await _warte_auf(func() -> bool: return z.zuege > zuege, 400), [z.zuege, z._paff])
+	z.ausmachen(false)
+	await _nimm(li, f)
+	rel = _wo(li).affine_inverse() * f.global_transform
+	await _fahren(li, Transform3D(Basis(), z.spitze() - Feuerzeug.DOCHT - Vector3(0, 0.040, 0)) * rel.affine_inverse(), 0.3)
+	for versuch in 6:
+		_abzug(li, 1.0)
+		if await _warte_auf(func() -> bool: return f.brennt, 40):
+			break
+		_abzug(li, 0.0)
+		await _takt(12)
+	p._soll("Im Mund mit dem Feuerzeug angezündet", await _warte_auf(func() -> bool: return z.an, 220) and z.im_mund, z.spitze().distance_to(f.flamme()))
+	_abzug(li, 0.0)
+	f.zurueck()
+	await _los(li)
+	await _fahren(r, am_mund, 0.3)
+	h.spieler.greifen.emit(r, true)
+	await _takt(14)
+	p._soll("Aus dem Mund wieder in die Hand", not z.im_mund and z.haende.size() == 1 and not z.freeze, [z.im_mund, z.haende.size()])
+	# Abaschen und ausdrücken
 	var a := _ding("aschenbecher")
+	z.asche = 0.006
 	rel = _wo(r).affine_inverse() * z.sicht()
 	var unten := Basis(Vector3.RIGHT, PI * 0.86)
 	await _fahren(r, Transform3D(unten, a.global_position + Vector3(0, 0.016, 0) - unten * Vector3(0, Zigarette.FILTER + z.rest, 0)) * rel.affine_inverse(), 0.35)
+	p._soll("Asche fällt in den Aschenbecher, Zigarette brennt weiter", await _warte_auf(func() -> bool: return a.bild.get_children().any(func(k: Node) -> bool: return k.is_in_group("asche")), 30) and z.an, [z.asche, z.an])
 	p._soll("Im Aschenbecher ausgedrückt", await _warte_auf(func() -> bool: return not z.an, 120), a.global_transform.affine_inverse() * z.spitze())
 	await _los(r)
 	await _takt(5)

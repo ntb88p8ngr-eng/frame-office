@@ -204,6 +204,7 @@ func _process(_dt: float) -> void:
 
 func aufraeumen() -> void:
 	scherben.alles_weg()
+	get_tree().call_group("asche", "queue_free")
 	Flecken.liste.aufwischen()
 	for d: Ding in Ding.alle.duplicate():
 		if is_instance_valid(d) and d.haende.is_empty() and (d.kaputt or d.fluechtig or d.woanders() or d is Gefaess and (d as Gefaess).menge < (d as Gefaess)._voll_heim):

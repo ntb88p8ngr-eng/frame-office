@@ -92,6 +92,10 @@ func suche(h: Hand) -> Dictionary:
 			if d < 0.13 and d < weit:
 				weit = d
 				best = {"griff": g, "abstand": d, "fern": false}
+		var z := Zigarette.mundstueck
+		if is_instance_valid(z) and z != h.haelt and z.greifbar(h) and z.mitte().distance_to(ort) * 0.5 < weit:
+			weit = z.mitte().distance_to(ort) * 0.5
+			best = {"ding": z, "abstand": weit, "fern": false, "punkt": ort}
 		var f := PhysicsShapeQueryParameters3D.new()
 		f.shape = SphereShape3D.new()
 		f.shape.radius = NAH
@@ -107,7 +111,10 @@ func suche(h: Hand) -> Dictionary:
 				best = {"ding": d, "abstand": a, "fern": false, "punkt": ort}
 		if best:
 			return best
-	return _fern(h)
+	var weiter := _fern(h)
+	if weiter.is_empty() and h.maus and is_instance_valid(Zigarette.mundstueck):
+		return {"ding": Zigarette.mundstueck, "abstand": 0.42, "fern": false, "punkt": h.von}
+	return weiter
 
 
 func _abstand(d: Ding, p: Vector3) -> float:
@@ -177,6 +184,10 @@ func zugreifen(h: Hand) -> void:
 	var d: Ding = t.ding
 	d = d_oder_gabe(d, t.punkt)
 	if d == null:
+		return
+	if d is Zigarette and (d as Zigarette).im_mund:
+		h.weite = 0.42
+		d.nehmen(h)
 		return
 	if d is Bauteil:                       # bleibt auf Abstand an der Hand, die zweite Hand ändert die Größe
 		d.nehmen(h)
