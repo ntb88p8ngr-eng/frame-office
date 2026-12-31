@@ -180,3 +180,7 @@ func _gui_input(e: InputEvent) -> void:
 				os.fenster.rad(true)
 			MOUSE_BUTTON_WHEEL_DOWN when e.pressed:
 				os.fenster.rad(false)
+			MOUSE_BUTTON_WHEEL_LEFT when e.pressed:
+				os.fenster.rad_quer(false)
+			MOUSE_BUTTON_WHEEL_RIGHT when e.pressed:
+				os.fenster.rad_quer(true)

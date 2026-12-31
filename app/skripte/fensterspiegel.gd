@@ -278,6 +278,12 @@ func rad(hoch: bool) -> void:
 	klick(4 if hoch else 5, false)
 
 
+## Waagerecht: Für X11 sind das die Knöpfe 6 und 7
+func rad_quer(rechts: bool) -> void:
+	klick(7 if rechts else 6, true)
+	klick(7 if rechts else 6, false)
+
+
 func taste(e: InputEventKey) -> void:
 	# Beim Loslassen fehlt das Zeichen im Ereignis. Darum merkt sich jede Taste, was sie gedrückt hat, und lässt genau das los.
 	# Sonst gälte „a“ im Helfer als gehalten, und jedes weitere „a“ ginge verloren.

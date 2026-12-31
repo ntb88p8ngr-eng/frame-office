@@ -315,6 +315,10 @@ func rollen(_richtung: float) -> void:
 	pass
 
 
+func rollen_quer(_richtung: float) -> void:
+	pass
+
+
 func schreibt() -> bool:
 	return false
 

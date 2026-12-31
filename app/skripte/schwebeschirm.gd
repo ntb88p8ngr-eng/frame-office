@@ -210,6 +210,13 @@ func rollen(richtung: float) -> void:
 	quelle.rad(richtung > 0)
 
 
+func rollen_quer(richtung: float) -> void:
+	if inhalt:
+		super(richtung)
+		return
+	quelle.rad_quer(richtung > 0)
+
+
 func taste(e: InputEvent) -> void:
 	if inhalt:
 		super(e)

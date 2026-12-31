@@ -57,6 +57,10 @@ func rollen(_richtung: float) -> void:
 	pass
 
 
+func rollen_quer(_richtung: float) -> void:
+	pass
+
+
 func taste(_e: InputEvent) -> void:
 	pass
 

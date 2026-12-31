@@ -296,6 +296,14 @@ func rollen(richtung: float) -> void:
 	_taste(k, false, _letzte, false, absf(richtung))
 
 
+## Waagerecht rollen, > 0 ist rechts
+func rollen_quer(richtung: float) -> void:
+	_wecken()
+	var k := MOUSE_BUTTON_WHEEL_RIGHT if richtung > 0 else MOUSE_BUTTON_WHEEL_LEFT
+	_taste(k, true, _letzte, false, absf(richtung))
+	_taste(k, false, _letzte, false, absf(richtung))
+
+
 func _taste(knopf: MouseButton, an: bool, pixel: Vector2, doppelt: bool, kraft := 1.0) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = knopf

@@ -457,7 +457,8 @@ func _zeiger(h: Dictionary, dt: float) -> void:
 		return
 	if da:
 		# Hat ein Programm die Sticks, rollt der Stick dort nicht noch zusätzlich das Mausrad
-		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) else ziel.get_float("trigger"), 0.0 if stick_belegt[_haende.find(h)] else ziel.get_vector2("primary").y, dt)
+		var stick := Vector2.ZERO if stick_belegt[_haende.find(h)] else ziel.get_vector2("primary")
+		fuehren(h, ziel.global_position, -ziel.global_basis.z, 0.0 if h.get("voll", false) else ziel.get_float("trigger"), stick.y, dt, stick.x)
 		if h.get("nah", false):              # Finger tippt gleich: kein Strahl im Weg
 			strahl.visible = false
 
@@ -519,7 +520,7 @@ func zeichen_geben() -> void:
 
 
 ## Wertet einen Zeigestrahl aus: Berührung, Abzug und Rollen
-func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick: float, dt: float) -> void:
+func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick: float, dt: float, quer := 0.0) -> void:
 	var ziel: XRController3D = h.ziel
 	var strahl: MeshInstance3D = h.strahl
 	var punkt: MeshInstance3D = h.punkt
@@ -582,10 +583,15 @@ func fuehren(h: Dictionary, von: Vector3, richtung: Vector3, abzug: float, stick
 			schirm.druecken(druck, pixel)
 			if druck:
 				ziel.trigger_haptic_pulse("haptic", 0, 0.25, 0.015, 0)
-		h.roll = h.roll + dt * absf(stick) * 14.0 if absf(stick) > 0.25 else 0.0
+		var seitlich := absf(quer) > absf(stick)      # nur die stärkere Richtung zählt, sonst rutscht die Seite schräg weg
+		var kraft := quer if seitlich else stick
+		h.roll = h.roll + dt * absf(kraft) * 14.0 if absf(kraft) > 0.25 else 0.0
 		if h.roll > 1.0:
 			h.roll = 0.0
-			schirm.rollen(signf(stick))
+			if seitlich:
+				schirm.rollen_quer(signf(kraft))
+			else:
+				schirm.rollen(signf(kraft))
 	else:
 		h.gedrueckt = false
 		h.halt = null

@@ -54,6 +54,12 @@ func lauf(wer: Node) -> void:
 		await p.get_tree().process_frame
 	await p._warte(0.2)
 	p._soll("Programme: der Stick rollt", _zahl("ButtonPress") > n, _zahl("ButtonPress"))
+	n = _zahl("ButtonPress")
+	for i in 12:
+		sp.fuehren(rechts, _von(), _nach(Vector2(0.5, 0.5)), 0.0, 0.2, 0.03, 1.0)
+		await p.get_tree().process_frame
+	await p._warte(0.2)
+	p._soll("Programme: der Stick rollt auch zur Seite", _zahl("ButtonPress") > n and "button 7" in _text().substr(_text().rfind("ButtonPress event")), _zahl("ButtonPress"))
 
 	# Die andere Hand ruht auf demselben Bildschirm oder schläft ein: der Laser geht weiter
 	await _zeigen(links, Vector2(0.1, 0.9), 0.0)
@@ -204,6 +210,23 @@ func _medien(h: Node3D, os: ChefOS) -> void:
 			h.monitor.druecken(true, pt)
 			await p._warte(0.1)
 			h.monitor.druecken(false, pt)
+		var schieben := func(r: Vector2) -> void:                 # rechter Stick, eine knappe Sekunde lang
+			w = Steuerung.AUS.duplicate()
+			w.rs = r
+			for i in 40:
+				st.auswerten(w, 0.02)
+				await p.get_tree().process_frame
+			st.auswerten(Steuerung.AUS, 0.02)
+			await p._warte(0.8)
+		h.monitor.zeigen(bild.size / 2)
+		await p._warte(0.2)
+		await schieben.call(Vector2(0, -1))
+		p._soll("Medien: rechter Stick rollt die Seite nach unten", await bis.call("Rollen runter"), await titel.call())
+		await schieben.call(Vector2(0, 1))
+		await schieben.call(Vector2(1, 0))
+		p._soll("Medien: rechter Stick rollt die Seite nach rechts", await bis.call("Rollen rechts"), await titel.call())
+		await schieben.call(Vector2(-1, 0))
+		p._soll("Medien: und wieder nach links an den Anfang", await bis.call("Start"), await titel.call())
 		await hin.call(200, 250)
 		p._soll("Medien: Laser öffnet den Film", await bis.call("Film"), await titel.call())
 		await tippe.call("a")

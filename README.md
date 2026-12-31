@@ -24,7 +24,7 @@ Solange das Repo privat ist, braucht die Brille einen GitHub-Token, der dieses R
 |---|---|---|
 | Zeigen und klicken | Controller zeigen, Abzug | Maus, Linksklick |
 | Bildschirm antippen | Controllerspitze ans Glas | – |
-| Rollen | Stick, während du auf den Monitor zeigst | Mausrad |
+| Rollen | Stick, während du auf den Monitor zeigst: hoch, runter und zur Seite. In Web-Apps mit Medien-Steuerung (z. B. Spotify) rollt der rechte Stick, der linke spult | Mausrad |
 | Laufen | linker Stick | W A S D |
 | Teleport | rechten Stick nach vorn halten, zielen, loslassen; Stick drehen bestimmt die Blickrichtung | Reisemenü |
 | Hinsetzen | Laser auf einen Stuhl oder ein Sofa richten: Der Punkt erscheint, Abzug setzt dich hin. Oder den Teleport darauf zielen | Punkt anklicken |

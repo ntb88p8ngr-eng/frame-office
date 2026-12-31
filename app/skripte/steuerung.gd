@@ -3,7 +3,8 @@ extends Node
 ## Wer bekommt die Controller, solange ein Linux-Programm offen ist?
 ##   ""       Laser: Der Strahl ist die Maus, der Abzug klickt, der Stick rollt. Laufen und Menü bleiben dir.
 ##   medien   Für Videos und Webseiten, die keine Fernbedienung kennen: Laser klickt, Stick rollt und spult, A hält an, B geht zurück,
-##            X Vollbild, Y Ton aus.
+##            X Vollbild, Y Ton aus. Auf Webseiten rollt der rechte Stick in alle Richtungen, spulen kann dort der linke;
+##            im Vollbild gibt es nichts zu rollen, da spulen beide.
 ##   fern     Fernbedienung: Stick und Knöpfe werden zu Pfeiltasten, Enter, Zurück. Der Laser bleibt die Maus. Ideal für TV-Oberflächen.
 ##   pad      Gamepad: ein virtueller Controller, den Spiele von selbst erkennen. Der Laser bedient nur noch die Leisten.
 ## Hinaus geht es immer gleich: Menütaste oder B halten (beim Gamepad die Menütaste halten), oder der Knopf oben links im Bild.
@@ -32,6 +33,7 @@ var _loesen := 0.0
 var _mpris := {}                   ## der Spieler, der zum Programm gehört, falls es sich beim System meldet
 var _mpris_naechste := 0.0
 var _rollen := 0.0
+var _seite := 0.0                  ## dasselbe für den rechten Stick auf Webseiten
 var _zurueck := 0.0
 var _pad_fehlt := false            ## die Brille lässt keinen virtuellen Controller zu
 var _erst_los := false             ## nach dem Übernehmen zählt ein Knopf erst, wenn er einmal losgelassen war
@@ -99,7 +101,7 @@ func nehmen(q: Fensterspiegel, wie: String) -> void:
 	elif art == "fern":
 		meldung = "Stick wählt aus, A öffnet, B geht zurück. B halten oder Menütaste: raus."
 	elif art == "medien":
-		meldung = "Laser klickt, Stick rollt und spult. A hält an, B geht zurück, X Vollbild, Y Ton. B halten oder Menütaste: raus."
+		meldung = ("Laser klickt, rechter Stick rollt, linker spult." if q.get_meta("web", false) else "Laser klickt, Stick rollt und spult.") + " A hält an, B geht zurück, X Vollbild, Y Ton. B halten oder Menütaste: raus."
 	_loesen = 0
 	_zurueck = 0
 	_uebernehmen(art != "" and (not spieler.vr or not is_inside_tree() or _angesehen(true)))
@@ -317,8 +319,27 @@ func _spieler_suchen() -> void:
 		_mpris = _passend(f, l)
 
 
+## Rechter Stick auf einer Webseite: rollt hoch, runter und zur Seite, immer nur in die stärkere Richtung
+func _seite_rollen(s: Vector2, dt: float) -> void:
+	var quer := absf(s.x) > absf(s.y)
+	var kraft := s.x if quer else s.y
+	if absf(kraft) < 0.3:
+		_seite = 0.9
+		return
+	_seite += dt * absf(kraft) * 14.0
+	while _seite > 1.0:
+		_seite -= 1.0
+		if quer:
+			quelle.rad_quer(kraft > 0)
+		else:
+			quelle.rad(kraft > 0)
+
+
 func _medien(w: Dictionary, dt: float) -> void:
 	var s: Vector2 = w.ls if (w.ls as Vector2).length() > (w.rs as Vector2).length() else w.rs
+	if quelle.get_meta("web", false) and not quelle.vollbild:
+		_seite_rollen(w.rs, dt)
+		s = w.ls
 	# hoch und runter: rollen, im Vollbild lauter und leiser
 	if absf(s.y) > 0.3 and absf(s.y) > absf(s.x):
 		_rollen += dt * absf(s.y) * (6.0 if quelle.vollbild else 14.0)
