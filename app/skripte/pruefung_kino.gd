@@ -153,6 +153,13 @@ func _app() -> void:
 	await p._warte(1.5)
 	var app: AppBasis = os.offen
 	p._soll("Kino: App öffnet", app != null and app.info.id == "kino")
+	for d: Array in app.DIENSTE:
+		var k: Button = p._knopf(p._haupt.monitor.ansicht, d[1])
+		p._soll("Kino: Knopf " + d[1], k != null and k.is_visible_in_tree() and k.icon != null)
+	p._soll("Kino: ARD und Netflix starten direkt", app.dienst("ard").get("web", "") == "https://www.ardmediathek.de" and app.dienst("netflix").get("web", "") == "https://www.netflix.com", [app.dienst("ard"), app.dienst("netflix")])
+	p._soll("Kino: YouTube in der Fernsehfassung", app.YOUTUBE.eintrag().id == "youtube" and app.YOUTUBE.ID in app.YOUTUBE.eintrag().befehl, app.dienst("youtube"))
+	if OS.get_environment("FO_BILD"):
+		p._haupt.monitor.ansicht.get_texture().get_image().save_png(OS.get_environment("FO_BILD"))
 	var e: Dictionary = Kino.filme()[0]
 	app._oeffnen(e)
 	await p._warte(1.0)

@@ -64,7 +64,12 @@ func _holen() -> void:
 
 
 func _los(schwebend: bool) -> void:
+	os.programm(eintrag(), schwebend)
+
+
+## Fertiger Eintrag für os.programm(), auch für die Reihe in der App Kino
+static func eintrag() -> Dictionary:
 	var p := {"id": "youtube", "name": "YouTube TV", "symbol": "", "terminal": false, "steuerung": "fern", "hoehe": Einst.hole("youtube_hoehe")}
 	var g := Programme.groesse(p)
 	p["befehl"] = "flatpak run %s --width %d --height %d" % [ID, g.x, g.y]
-	os.programm(p, schwebend)
+	return p

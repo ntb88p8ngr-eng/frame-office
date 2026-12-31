@@ -2,6 +2,8 @@ extends AppBasis
 ## Kino: alle Filme aus dem Animationsstudio und eigene Videos. Hier ansehen, auf die Leinwand bringen oder dem Büro sagen, was anders werden soll.
 
 const ZIELE := [["programm", "Programm"]]
+const YOUTUBE := preload("res://skripte/apps/youtube.gd")
+const DIENSTE := [["ard", "ARD Mediathek"], ["netflix", "Netflix"], ["youtube", "YouTube"]]
 
 var _uebersicht: Control
 var _einzeln: Control
@@ -21,6 +23,7 @@ func bauen() -> void:
 	var r := v.get_parent()
 	remove_child(r)
 	_uebersicht.add_child(r)
+	v.add_child(_dienste())
 	var p := Kinoprogramm.new(3, 29)
 	p.gewaehlt.connect(_oeffnen)
 	v.add_child(p)
@@ -54,6 +57,39 @@ func verborgen() -> void:
 	if _film.visible:
 		Kino.film.pause()
 		_film.visible = false
+
+
+## Mediatheken und Streaming: ein Druck öffnet sie gleich hier im Chef-OS.
+func _dienste() -> HBoxContainer:
+	var z := UI.zeile(20)
+	for d: Array in DIENSTE:
+		var b := UI.knopf(d[1], _dienst.bind(d[0]), false, 30)
+		b.name = "Dienst_" + d[0]
+		b.icon = load("res://icons/youtube.svg") if d[0] == "youtube" else Programme.bild(Obstladen.symbol(Obstladen.finden(d[0])))
+		b.add_theme_constant_override("icon_max_width", 56)
+		b.add_theme_constant_override("h_separation", 16)
+		b.custom_minimum_size.y = 92
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		z.add_child(b)
+	return z
+
+
+## Eintrag für os.programm(). Leer, wenn es hier nichts zu starten gibt.
+static func dienst(id: String) -> Dictionary:
+	if id == "youtube":
+		return YOUTUBE.eintrag() if Programme.liste().any(func(p: Dictionary) -> bool: return YOUTUBE.ID in String(p.befehl)) else {}
+	var e := Obstladen.finden(id)
+	return Obstladen.starter(e) if e else {}
+
+
+func _dienst(id: String) -> void:
+	var p := dienst(id)
+	if p:
+		os.programm(p, false)
+	elif id == "youtube":
+		os.oeffnen("youtube")                 # dort lässt sich VacuumTube installieren
+	else:
+		os.oeffnen("fruitbasket")
 
 
 func _zur_uebersicht() -> void:
