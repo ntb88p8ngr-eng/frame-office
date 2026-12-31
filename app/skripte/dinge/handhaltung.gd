@@ -3,8 +3,8 @@ extends RefCounted
 ## Haltungen der Hand in Grad, Aufbau wie in HandModell: je Finger Grund-, Mittel-, Endgelenk, Spreizung; am Ende die Daumendrehung.
 
 const HALTUNGEN := {
-	"offen": [8, 12, 8, -2, 10, 16, 10, 0, 14, 20, 12, 1, 16, 22, 12, 3, 2, 8, 8, 4, -6],
-	"gestreckt": [-2, 2, 2, -6, -2, 2, 2, 0, -2, 3, 2, 5, -2, 3, 2, 9, -8, 0, 0, -6, 0],
+	"offen": [22, 32, 18, -2, 27, 38, 22, 0, 32, 42, 24, 1, 35, 43, 24, 2, 5, 16, 18, 6, -12],
+	"locker": [16, 25, 14, -3, 27, 38, 22, 0, 32, 42, 24, 1, 35, 43, 24, 2, 5, 16, 18, 6, -12],
 	"griff": [42, 50, 30, 0, 52, 62, 36, 0, 58, 64, 36, 0, 60, 60, 34, 0, 7, 4, 5, 18, -24],
 	"faust": [82, 100, 62, 0, 84, 102, 62, 0, 86, 102, 62, 0, 84, 96, 60, -2, 32, 50, 51, -25, -32],
 	"zeigen": [-2, 6, 4, -2, 78, 96, 60, 0, 82, 98, 60, 0, 80, 92, 58, 0, 17, 34, 42, 3, -38],
@@ -24,10 +24,10 @@ static func aus(abzug: float, abzug_beruehrt: int, griff: float, daumen: int, gr
 	var h := PackedFloat32Array(HALTUNGEN.offen)
 	var g := maxf(griff, 0.16 if griff_beruehrt else 0.0)
 	_drei(h, 4, 16, "offen", "griff", "faust", g)
-	# Zeigefinger: gestreckt, wenn er nicht am Abzug liegt
+	# Zeigefinger: locker gebeugt, wenn er nicht am Abzug liegt; gestreckt nur beim Zeigen
 	var am_abzug := abzug > 0.03 or abzug_beruehrt == 1
 	if zeigt or not am_abzug and (abzug_beruehrt == 0 or griff > 0.3):
-		_teil(h, 0, 4, "gestreckt" if griff < 0.3 and not zeigt else "zeigen", 1.0)
+		_teil(h, 0, 4, "locker" if griff < 0.3 and not zeigt else "zeigen", 1.0)
 		if zeigt:
 			_teil(h, 4, 16, "zeigen", maxf(griff, 0.75))
 	elif am_abzug:

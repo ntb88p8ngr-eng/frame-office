@@ -263,5 +263,11 @@ func aktualisieren(h: Hand, dt: float) -> void:
 		var t := XRServer.get_tracker(&"/user/hand_tracker/left" if links else &"/user/hand_tracker/right") as XRHandTracker
 		echte_finger = t != null and t.has_tracking_data
 		if echte_finger and not h.tippt:
+			var ruhig := soll.duplicate()
 			HandHaltung.aus_tracker(t, soll)
+			# Vom Controller nur geschätzte Finger: nie gerader als die lockere Haltung
+			if t.hand_tracking_source == XRHandTracker.HAND_TRACKING_SOURCE_CONTROLLER:
+				for f in 5:
+					for k in 3:
+						soll[f * 4 + k] = maxf(soll[f * 4 + k], ruhig[f * 4 + k])
 	bewegen(dt)

@@ -37,7 +37,7 @@ func _haltungen(q: Dictionary) -> void:
 	d._hin(q, Vector3(-0.6, 1.4, -0.3))
 	_ein(q, {})
 	await _warten(0.5)
-	p._soll("Offene Hand", m.visible and m.ist[5] < 25 and m.ist[1] < 25, m.ist)
+	p._soll("Ruhende Hand ist locker gebeugt", m.visible and m.ist[5] > 30 and m.ist[5] < 45 and m.ist[1] > 20 and m.ist[1] < 40, m.ist)
 	_ein(q, {"trigger": 1.0, "grip": 0.5, "trigger_touch": true, "primary_touch": true})
 	await _warten(0.5)
 	var halb := m.ist[5]
