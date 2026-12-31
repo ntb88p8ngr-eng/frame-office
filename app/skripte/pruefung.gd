@@ -350,6 +350,64 @@ func _claude() -> void:
 	app._chat._feld.text = "Schau auf den Monitor"
 	app._chat._abschicken()
 	_soll("Claude sieht den Monitor", await _warte_auf(func() -> bool: return not app._g.laeuft) and "+Bild" in texte.call(), texte.call())
+	# Mitten in der Antwort einen neuen Chat anfangen: beide bleiben für sich
+	var erster: ClaudeSitzung = app._s
+	var lang := "Lang " + "wort ".repeat(300)
+	app._chat._feld.text = lang
+	app._chat._abschicken()
+	await _warte_auf(func() -> bool: return erster.live.length() > 20)
+	app._neu()
+	_soll("Neuer Chat geht, während der alte antwortet", app._s != erster and erster.laeuft and app._s.zeilen.is_empty() and not app._chat._laeuft)
+	app._chat._feld.text = "Zweiter Chat"
+	app._chat._abschicken()
+	_soll("Neuer Chat bekommt seine Antwort", await _warte_auf(func() -> bool: return not app._s.laeuft) and "Zweiter Chat" in texte.call() and not "Lang wort" in texte.call(), texte.call().left(300))
+	app._laden(erster.kennung)
+	await _warte_auf(func() -> bool: return not app._s.laeuft, 20.0)
+	var vorher: String = texte.call()
+	var id: String = app._s.kennung
+	app._neu()
+	await _warte(0.2)
+	app._laden(id)
+	await _warte(0.2)
+	_soll("Zurück im Chat steht alles wie vorher", texte.call() == vorher and "Lang wort" in vorher and not "Zweiter Chat" in vorher, [vorher.length(), texte.call().length()])
+	# Anhalten: Das Stück bleibt stehen, auch nach dem Neuladen von der Platte, und es geht danach weiter
+	app._neu()
+	app._chat._feld.text = lang
+	app._chat._abschicken()
+	await _warte_auf(func() -> bool: return app._s.live.length() > 20)
+	app._chat._senden.pressed.emit()
+	_soll("Anhalten beendet die Antwort", await _warte_auf(func() -> bool: return not app._s.laeuft) and app._s.zeilen.size() == 3 and app._s.zeilen[1].art == "ki", app._s.zeilen.size())
+	vorher = texte.call()
+	id = app._s.kennung
+	app._neu()
+	_soll("Leerer Chat bleibt nach dem Anhalten leer", await _warte_auf(func() -> bool: return not ClaudeSitzung.offen.has(id)) and app._s.zeilen.is_empty())
+	app._laden(id)
+	_soll("Angehaltener Chat unverändert", texte.call() == vorher)
+	# Zweiter Monitor zeigt denselben Chat
+	var zwei: AppBasis = load("res://skripte/apps/claude.gd").new()
+	zwei.os = _os
+	zwei.info = app.info
+	_os.add_child(zwei)
+	zwei.bauen()
+	zwei._laden(id)
+	app._chat._feld.text = "Weiter bitte"
+	app._chat._abschicken()
+	_soll("Nach dem Anhalten geht es weiter", await _warte_auf(func() -> bool: return not app._s.laeuft) and app._s.zeilen[-1].art == "ki" and "Weiter bitte" in app._s.zeilen[-1].text, app._s.zeilen[-1])
+	_soll("Zwei Monitore zeigen dasselbe", zwei._s == app._s and "\n".join(zwei._chat._liste.find_children("*", "RichTextLabel", true, false).map(func(r: RichTextLabel) -> String: return r.get_parsed_text())) == texte.call())
+	# Rückfrage gehört zu ihrem Chat
+	app._chat._feld.text = "Führ einen Befehl aus"
+	app._chat._abschicken()
+	await _warte_auf(func() -> bool: return app._frage.visible)
+	app._neu()
+	_soll("Rückfrage bleibt in ihrem Chat", not app._frage.visible and zwei._frage.visible)
+	app._laden(id)
+	_soll("Rückfrage ist beim Zurückkommen da", app._frage.visible)
+	# Löschen, während er wartet
+	ClaudeSitzung.archiv().loeschen(id)
+	await _warte(0.6)
+	_soll("Gelöschter Chat bleibt weg", app._s.kennung != id and zwei._s.kennung != id and not ClaudeSitzung.archiv().kennt(id) and not FileAccess.file_exists(ClaudeSitzung.ORDNER.path_join(id + ".json")))
+	zwei.queue_free()
+	await _warte(0.1)
 	Einst.setze("claude_zugriff", false)
 	app._stand()
 	_soll("Zugriff abschaltbar", app._g.werkzeuge.is_empty())

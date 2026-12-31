@@ -66,12 +66,14 @@ func abbrechen() -> void:
 ## Ein gespeichertes Gespräch. Ohne Kennung (es lief vorher über einen API-Key) bekommt Claude den Text als Rückblick.
 func fortsetzen(v: Array) -> void:
 	_beenden()
+	laeuft = false
 	verlauf = _ganze_zahlen(v)
 	_vorher = "" if sitzung else rueckblick(verlauf)
 
 
 func neu() -> void:
 	_beenden()
+	laeuft = false                              # sonst nähme es nie wieder eine Nachricht an
 	verlauf = []
 	sitzung = ""
 	_vorher = ""

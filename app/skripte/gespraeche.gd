@@ -8,6 +8,7 @@ signal geaendert
 const VERZEICHNIS := "verzeichnis.json"
 
 var ordner := ""
+var laufend := {}                           ## Kennungen, in denen gerade geantwortet wird
 var _v := {}                                ## Kennung -> {"titel", "zeit", "zahl", "weg"}
 static var _alle := {}
 
@@ -84,6 +85,10 @@ static func zeilen_aus(verlauf: Array) -> Array:
 				if b.get("type") == "text":
 					l.append({"art": "ki" if m.role == "assistant" else "ich", "text": b.text})
 	return l
+
+
+func kennt(id: String) -> bool:
+	return _v.has(id)
 
 
 func umbenennen(id: String, t: String) -> void:
@@ -191,7 +196,9 @@ func ansicht(gewaehlt: Callable, jetzt: Callable, schrift := 24) -> Control:
 		for e: Dictionary in treffer.slice(0, 80):
 			l.add_child(_eintrag(e, gewaehlt, e.id == jetzt.call(), schrift))
 	feld.text_changed.connect(func(_t: String) -> void: malen.call())
-	var neu := func() -> void: malen.call()
+	var neu := func() -> void:
+		if not l.find_children("*", "LineEdit", true, false).any(func(k: Node) -> bool: return k.has_meta("umbenennen")):      # wer gerade tippt, wird nicht gestört
+			malen.call()
 	geaendert.connect(neu)
 	v.tree_exiting.connect(func() -> void: geaendert.disconnect(neu))
 	malen.call()
@@ -206,7 +213,7 @@ func _eintrag(e: Dictionary, gewaehlt: Callable, an: bool, schrift: int) -> Cont
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text = true
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	b.text = "%s\n%s" % [e.titel, e.stelle if e.get("stelle", "") else wann(int(e.zeit))]
+	b.text = "%s\n%s" % [e.titel, "Antwortet gerade …" if laufend.has(e.id) else e.stelle if e.get("stelle", "") else wann(int(e.zeit))]
 	b.add_theme_font_size_override("font_size", schrift)
 	b.custom_minimum_size.y = schrift * 3.2
 	b.add_theme_stylebox_override("normal", UI.box(Color(UI.AKZENT, 0.35) if an else UI.KARTE_HELL, 20, 18))
@@ -250,17 +257,21 @@ func _umbenennen_feld(z: Control, e: Dictionary, schrift: int) -> void:
 	var f := LineEdit.new()
 	f.text = e.titel
 	f.max_length = 80
+	f.set_meta("umbenennen", true)
 	f.select_all_on_focus = true
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.custom_minimum_size.y = schrift * 3.2
 	f.add_theme_font_size_override("font_size", schrift)
 	z.add_child(f)
 	var fertig := func(_t := "") -> void:
+		f.remove_meta("umbenennen")
 		if f.text.strip_edges():
 			umbenennen(e.id, f.text)
 		else:
 			geaendert.emit()
 	f.text_submitted.connect(fertig)
 	z.add_child(UI.symbol("haken", fertig, int(schrift * 2.6)))
-	z.add_child(UI.symbol("zu", func() -> void: geaendert.emit(), int(schrift * 2.6)))
+	z.add_child(UI.symbol("zu", func() -> void:
+		f.remove_meta("umbenennen")
+		geaendert.emit(), int(schrift * 2.6)))
 	f.grab_focus()

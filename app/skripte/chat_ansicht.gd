@@ -47,7 +47,11 @@ func _ready() -> void:
 	z.add_child(_feld)
 	_mikro = UI.symbol("mikro", _sprechen, schrift * 2 + 16)
 	z.add_child(_mikro)
-	_senden = UI.symbol("senden", _abschicken, schrift * 2 + 16, UI.AKZENT)
+	_senden = UI.symbol("senden", func() -> void:
+		if _laeuft:
+			gestoppt.emit()
+		else:
+			_abschicken(), schrift * 2 + 16, UI.AKZENT)
 	z.add_child(_senden)
 	Sprache.zustand.connect(_sprachzustand)
 	_sprachzustand("")
@@ -74,8 +78,7 @@ func _sprachzustand(_z: String) -> void:
 
 
 func _abschicken() -> void:
-	if _laeuft:
-		gestoppt.emit()
+	if _laeuft:                            # Eingabetaste oder Sprache: der Text wartet, nur der Knopf hält an
 		return
 	var t := _feld.text.strip_edges()
 	if t.is_empty():
