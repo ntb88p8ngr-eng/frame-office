@@ -9,6 +9,7 @@ const WEITE := 5.5
 
 var spieler: Spieler
 var _plaetze: Array[Platz] = []
+var _laser: Array[Laser] = []
 var _zuteilen := 0.0
 static var _rund := -1
 
@@ -102,6 +103,83 @@ class Platz:
 			kopie.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Strahl und Zeigepunkt einer Hand als eigene Ebenen vor den Bildschirmen. Im gerenderten Bild lägen sie dahinter.
+class Laser:
+	extends RefCounted
+	const BREIT := 0.005
+	const PUNKT := 0.018
+	var strahl: OpenXRCompositionLayerQuad
+	var punkt: OpenXRCompositionLayerQuad
+
+	func _init(eltern: Node3D) -> void:
+		strahl = _ebene(eltern, Vector2i(16, 64), 1, Color(1, 0.62, 0.32, 0.7), false)
+		punkt = _ebene(eltern, Vector2i(64, 64), 2, Color(1, 0.8, 0.6, 1), true)
+
+	## Jede Ebene braucht ihre eigene Bildfläche. Sie wird nur beim Einschalten gezeichnet.
+	func _ebene(eltern: Node3D, g: Vector2i, folge: int, farbe: Color, rund: bool) -> OpenXRCompositionLayerQuad:
+		var v := SubViewport.new()
+		v.disable_3d = true
+		v.transparent_bg = true
+		v.size = g
+		v.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var weg := Color(farbe, 0.0)
+		var verlauf := Gradient.new()
+		verlauf.offsets = PackedFloat32Array([0.0, 0.7, 0.95] if rund else [0.05, 0.35, 0.65, 0.95])
+		verlauf.colors = PackedColorArray([farbe, farbe, weg] if rund else [weg, farbe, farbe, weg])
+		var t := GradientTexture2D.new()
+		t.gradient = verlauf
+		t.width = g.x
+		t.height = g.y
+		if rund:
+			t.fill = GradientTexture2D.FILL_RADIAL
+			t.fill_from = Vector2(0.5, 0.5)
+			t.fill_to = Vector2(1.0, 0.5)
+		var b := TextureRect.new()
+		b.texture = t
+		b.size = g
+		v.add_child(b)
+		eltern.add_child(v)
+		var e := OpenXRCompositionLayerQuad.new()
+		e.alpha_blend = true
+		e.sort_order = folge
+		e.visible = false
+		e.layer_viewport = v
+		eltern.add_child(e)
+		return e
+
+	func _zeigen(e: OpenXRCompositionLayerQuad, an: bool) -> void:
+		if an and not e.visible:
+			e.layer_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		e.visible = an
+
+	## an: Es liegen gerade Bildschirme auf den Linsen. Sonst zeichnet der Raum den Laser wie immer.
+	func folgen(h: Dictionary, ursprung: Node3D, auge: Vector3, an: bool) -> void:
+		var s: MeshInstance3D = h.strahl
+		var p: MeshInstance3D = h.punkt
+		s.layers = 0 if an else 1
+		p.layers = 0 if an else 1
+		var her := ursprung.global_transform.affine_inverse()
+		var da := an and s.is_visible_in_tree()
+		if da:
+			var t := s.global_transform
+			var y := t.basis.y.normalized()
+			var z := auge - t.origin
+			z -= y * z.dot(y)                      # flach zum Auge gedreht, ohne die Richtung zu verlassen
+			da = z.length() > 0.001
+			if da:
+				z = z.normalized()
+				strahl.quad_size = Vector2(BREIT, maxf(t.basis.y.length() / ursprung.global_basis.get_scale().x, 0.001))
+				strahl.transform = (her * Transform3D(Basis(y.cross(z), y, z), t.origin)).orthonormalized()
+		_zeigen(strahl, da)
+		da = an and p.is_visible_in_tree()
+		if da:
+			var z := (auge - p.global_position).normalized()
+			var x := (Vector3.UP if absf(z.y) < 0.98 else Vector3.RIGHT).cross(z).normalized()
+			punkt.quad_size = Vector2(PUNKT, PUNKT)
+			punkt.transform = (her * Transform3D(Basis(x, z.cross(x), z), p.global_position + z * 0.004)).orthonormalized()
+		_zeigen(punkt, da)
+
+
 func _init(s: Spieler) -> void:
 	spieler = s
 	process_priority = 100              # nach allen, die Schirme bewegen
@@ -130,6 +208,18 @@ func _process(dt: float) -> void:
 			p.nehmen(null)
 		elif p.schirm != null:
 			p.folgen(spieler.ursprung)
+	_laser_folgen()
+
+
+func _laser_folgen() -> void:
+	var an := anzahl() > 0
+	if _laser.is_empty():
+		if not an:
+			return
+		for h in spieler._haende:
+			_laser.append(Laser.new(spieler.ursprung))
+	for i in _laser.size():
+		_laser[i].folgen(spieler._haende[i], spieler.ursprung, spieler.kamera.global_position, an)
 
 
 func _verteilen() -> void:

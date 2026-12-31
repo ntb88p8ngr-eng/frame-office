@@ -191,6 +191,31 @@ func _alle(d: Dictionary) -> Array:
 	return l
 
 
+## Liegen Bildschirme auf den Linsen, muss der Laser als Ebene davor liegen und genau dort enden, wo er hinzeigt
+func _laser(ursprung: Node3D) -> void:
+	var hand := {"strahl": MeshInstance3D.new(), "punkt": MeshInstance3D.new()}
+	for n: Node3D in hand.values():
+		ursprung.add_child(n)
+	var von := ursprung.global_position + Vector3(0.2, 1.0, -0.3)
+	var nach := ursprung.global_position + Vector3(-0.3, 1.4, -1.6)
+	var y := (nach - von).normalized()
+	var x := y.cross(Vector3.UP).normalized()
+	hand.strahl.global_transform = Transform3D(Basis(x, y * von.distance_to(nach), x.cross(y)), (von + nach) / 2)
+	hand.punkt.global_position = nach
+	var auge := ursprung.global_position + Vector3(0, 1.6, 0)
+	var l := Scharf.Laser.new(ursprung)
+	l.folgen(hand, ursprung, auge, true)
+	var ende := l.strahl.global_transform * Vector3(0, l.strahl.quad_size.y / 2, 0)
+	p._soll("Laser liegt vor den Bildschirmen auf den Linsen", l.strahl.visible and l.punkt.visible and l.strahl.sort_order > 0 and l.punkt.sort_order > l.strahl.sort_order
+		and hand.strahl.layers == 0 and hand.punkt.layers == 0)
+	p._soll("Laser endet am Ziel und schaut zum Auge", ende.distance_to(nach) < 0.002 and l.punkt.global_position.distance_to(nach) < 0.006
+		and l.strahl.global_basis.z.dot(auge - l.strahl.global_position) > 0 and l.punkt.global_basis.z.dot((auge - nach).normalized()) > 0.99, [ende, nach])
+	l.folgen(hand, ursprung, auge, false)
+	p._soll("Ohne Ebenen zeichnet der Raum den Laser wieder", not l.strahl.visible and not l.punkt.visible and hand.strahl.layers == 1 and hand.punkt.layers == 1)
+	for n: Node in hand.values() + [l.strahl.layer_viewport, l.punkt.layer_viewport, l.strahl, l.punkt]:
+		n.queue_free()
+
+
 ## Schließt man ein Fenster, darf seine scharfe Kopie nicht in der Luft hängen bleiben
 func _kopien() -> void:
 	var h: Node3D = p.get_tree().current_scene
@@ -204,6 +229,7 @@ func _kopien() -> void:
 	h._schweben_weg(s)
 	await p._warte(0.3)
 	p._soll("Geschlossenes Fenster lässt keine Kopie zurück", da and not platz.flach.visible and not platz.rund.visible and not platz.belegt and platz.flach.layer_viewport == null, [da, platz.flach.visible, platz.rund.visible, platz.belegt])
+	_laser(h.spieler.ursprung)
 	p._soll("Ebenen auf den Linsen sind ab Werk aus", not Einst.hole("schirm_ebenen"))
 	# Unsichtbare Klickziele sind keine Bildschirme: sonst liegt ein schwarzes Viereck auf der Figur
 	platz.nehmen(h.helfer.ziel)

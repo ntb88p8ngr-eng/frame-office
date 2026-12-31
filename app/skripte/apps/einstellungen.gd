@@ -269,7 +269,7 @@ func _schirme() -> void:
 		["Auflösung", _wahl(["Full HD", "1440p", "4K"], "schirm_schaerfe", [1.0, 1.3333, 2.0])],
 		["Direkt auf die Linsen (Versuch)", _an_aus("schirm_ebenen")],
 	])
-	_inhalt.add_child(UI.text("Direkt auf die Linsen ist am schärfsten, auf der Steam Frame zittern die Bildschirme dabei aber und liegen vor deinen Händen.", 24, 430, UI.LEISE))
+	_inhalt.add_child(UI.text("Direkt auf die Linsen ist am schärfsten, auf der Steam Frame zittern die Bildschirme dabei aber und liegen vor deinen Händen. Der Laser bleibt davor sichtbar.", 24, 430, UI.LEISE))
 	_startapp()
 
 
